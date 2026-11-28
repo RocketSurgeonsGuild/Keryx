@@ -444,11 +444,12 @@ run waited for 30 s with no other dotnet process busy and was watched every 3 s;
 MSBuild node reuse was off. The depth classes did not show the pattern at any commit: at HEAD typed measured 904 and 944 ns, `IMediator`
 910 and 943 ns, the direct call 925 and 969 ns. `SendUnitYieldTask`'s typed row moved once, at bdaf06f, from 1,027 to 1,098 ns (means of
 four rounds) to 1,198 and 1,195 ns at bdaf06f and HEAD, still below `IMediator` (1,222 to 1,277 ns at every commit); bdaf06f changed
-only the benchmark runner. The generated typed paths and handler partials of the six yielding requests are byte-identical at every
-commit, and `DOTNET_JitDisasm` shows the same Tier-1 code for `Keryx_Typed` and `Keryx_Generic` in all three classes at all six
-commits (embedded addresses and PGO counts masked). So the cause is the thread-pool hop of `Task.Yield()`. The README keeps the third
-run's rows, and its notes give the bisect. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed.
-Details: open-questions, OQ-82 (at the end); the reports are in the session scratchpad (`oq82/`).
+only the benchmark runner. The generated typed paths and handler partials of the six yielding requests are byte-identical at all six
+commits (bdaf06f's whole generated tree is 86794a7's), and `DOTNET_JitDisasm` shows the same Tier-1 code for `Keryx_Typed` and
+`Keryx_Generic` in all three classes at each of them (embedded addresses and PGO counts masked). So the cause is the thread-pool hop
+of `Task.Yield()`. The README keeps the third run's rows, and its notes give the bisect. Build, 1,620 tests and `--verify` (352,
+net10.0 and net11.0) pass; no snapshot changed. Details: open-questions, OQ-82 (at the end); the reports are in the session scratchpad
+(`oq82/`).
 
 ## Decisions for the owner
 

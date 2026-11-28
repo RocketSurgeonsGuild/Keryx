@@ -3533,16 +3533,18 @@ and the `IMediator` path that ends in the same pipeline did not.
     ns). In `SendUnitYieldTask` the typed row moved once, at bdaf06f: 1,157 to 1,243 ns in all eight rounds at bdaf06f and HEAD, against 959
     to 1,204 ns in the sixteen rounds at the four commits before it, while `IMediator` and the direct call did not move; the typed overload
     measured 0.81 to 0.88 times `IMediator` before and 0.96 to 0.98 times after, still below it. bdaf06f changed no Keryx code and no
-    generated code, only `test/Keryx.Benchmarks` (the fan-out project references, `Subjects(bool fanOut)`, the fan-out classes, which these
-    classes do not build).
+    generated code (`oq82/gen-bdaf06f` is `oq82/gen-86794a7`, byte for byte), only `test/Keryx.Benchmarks` (the fan-out project
+    references, `Subjects(bool fanOut)`, the fan-out classes, which these classes do not build).
 
 - **Generated code** (`oq82/gen-<commit>`, emitted with `EmitCompilerGeneratedFiles` from each copy's benchmark host): the host
   generator's members for the six yielding requests (the typed `Send` overloads, `__Send7` to `__Send12`, `__Dispatch7` to
   `__Dispatch12` and the link structs, extracted to `oq82/typed-yield-<commit>.cs`) and the six yielding handler partials are
-  byte-identical at 2c97e91, 737ffa7, 4599b45, 86794a7 and 97df404; `src/Keryx` changed only a doc comment (`IMediator.cs`) between
-  2c97e91 and HEAD. At every commit the typed path of `YieldPing0` is `Send` (`ArgumentNullException.ThrowIfNull`), `__Send7`, the
-  handler's `InvokeAsync`, the handler; the yielding pipelines have no context (static handlers, behaviors that inject nothing), so the
-  rework's scope state is never read on them.
+  byte-identical at 2c97e91, 737ffa7, 4599b45, 86794a7, bdaf06f and 97df404 (bdaf06f's copy was built the same way after the measured
+  rounds, not as a measured run; its whole generated tree is byte-identical to 86794a7's, and 97df404's differs from it only in the
+  parameter field names of the handler partials with injected parameters, 6bca1f6, which the yielding handlers do not have); `src/Keryx`
+  changed only a doc comment (`IMediator.cs`) between 2c97e91 and HEAD. At every commit the typed path of `YieldPing0` is `Send`
+  (`ArgumentNullException.ThrowIfNull`), `__Send7`, the handler's `InvokeAsync`, the handler; the yielding pipelines have no context
+  (static handlers, behaviors that inject nothing), so the rework's scope state is never read on them.
 - **JIT** (`oq82/disasm/<commit>`, script `oq82/scripts/disasm.sh`): `DOTNET_JitDisasm` (with `DOTNET_JitDisasmDiffable=1`) of every
   method of the three classes and of `UnitAdapter`, from one short BenchmarkDotNet run per commit (WarmupCount=3, IterationCount=3; not
   a measured run). With the embedded address bits (`movk ..., LSL #32`) and the PGO call counts masked (`norm/`), the Tier-1 code of
