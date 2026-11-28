@@ -14,7 +14,9 @@ namespace Keryx.Tests.Hosts;
 ///     completes synchronously (<c>IsCompletedSuccessfully</c>, then <c>Result</c>) and is measured with
 ///     <c>GC.GetAllocatedBytesForCurrentThread</c>, several times, keeping the smallest: runtime caches shared with the rest of the process
 ///     (generic virtual method and cast caches) can grow on the measuring thread while other code fills them. For the same reason the class
-///     runs alone (<c>[NotInParallel]</c> without a key: no other test runs at the same time).
+///     runs alone (<c>[NotInParallel]</c> without a key: no other test runs at the same time). The probes that measure what a scope costs
+///     use <see cref="ScopeWindows" /> instead (owner decision 51): windows of 1,000 scopes until two consecutive ones allocate the same,
+///     with a cap that fails with the last two windows' bytes.
 /// </remarks>
 [Timeout(ModuleInitializer.TestTimeout)]
 [NotInParallel]
@@ -173,6 +175,63 @@ public class HostAllocationTests : HostTest
         await Assert.That(allocated).IsEqualTo(1_000L * box);
     }
 
+    /// <summary>
+    ///     The scope-window helper every probe that measures what a scope allocates compiles into its host (owner decision 51, OQ-80). A
+    ///     window is 1,000 scopes that each run the scenario's work and are disposed. <c>Measure</c> runs windows until two consecutive ones
+    ///     allocate the same and returns that; after <c>cap</c> windows (100 unless the caller says otherwise) it throws with the last two
+    ///     windows' bytes. The first window of a scenario that resolves a service for the first time carries the container's one-time cost
+    ///     of building that call site (and of queuing its compilation to the thread pool), so it is never the one reported; nor is any other
+    ///     window that allocates differently from the next.
+    /// </summary>
+    private const string ScopeWindows = """
+
+        public static class ScopeWindows
+        {
+            public const int Scopes = 1_000;
+            public const int Cap = 100;
+
+            /// <summary>The bytes of one window of 1,000 scopes once two consecutive windows allocate the same.</summary>
+            public static long Measure<T>(string scenario, IServiceScopeFactory scopes, Func<IServiceProvider, T> work, int cap = Cap)
+            {
+                if (cap < 2)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(cap), cap, "Two windows are the fewest that can agree.");
+                }
+
+                var previous = Window(scopes, work);
+                for (var window = 2; ; window++)
+                {
+                    var current = Window(scopes, work);
+                    if (current == previous)
+                    {
+                        return current;
+                    }
+
+                    if (window == cap)
+                    {
+                        throw new InvalidOperationException(
+                            $"{scenario}: no two consecutive windows of {Scopes} scopes allocated the same in {cap} windows; the last two allocated {previous} B and {current} B."
+                        );
+                    }
+
+                    previous = current;
+                }
+            }
+
+            private static long Window<T>(IServiceScopeFactory scopes, Func<IServiceProvider, T> work)
+            {
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < Scopes; i++)
+                {
+                    using var scope = scopes.CreateScope();
+                    _ = work(scope.ServiceProvider);
+                }
+
+                return GC.GetAllocatedBytesForCurrentThread() - before;
+            }
+        }
+        """;
+
     private const string ScopeProbe = """
 
         public static class ScopeProbe
@@ -183,50 +242,51 @@ public class HostAllocationTests : HostTest
             public static global::System.Collections.Generic.Dictionary<string, long> Measure(IServiceProvider root)
             {
                 var scopes = root.GetRequiredService<IServiceScopeFactory>();
-                return new()
-                {
-                    // A scope alone, then a scope that resolves one mediator, or one of each service type.
-                    ["scope"] = Region(scopes, static services => services),
-                    ["KeryxMediator"] = Region(scopes, static services => services.GetRequiredService<KeryxMediator>()),
-                    ["IMediator"] = Region(scopes, static services => services.GetRequiredService<IMediator>()),
-                    ["ISender"] = Region(scopes, static services => services.GetRequiredService<ISender>()),
-                    ["IPublisher"] = Region(scopes, static services => services.GetRequiredService<IPublisher>()),
-                    ["all four"] = Region(
-                        scopes,
-                        static services =>
-                        {
-                            _ = services.GetRequiredService<IMediator>();
-                            _ = services.GetRequiredService<ISender>();
-                            _ = services.GetRequiredService<IPublisher>();
-                            return services.GetRequiredService<KeryxMediator>();
-                        }
-                    ),
+                var results = new global::System.Collections.Generic.Dictionary<string, long>();
+                void Region(string scenario, Func<IServiceProvider, object> resolve) => results[scenario] = ScopeWindows.Measure(scenario, scopes, resolve);
 
-                    // Resolving, then the scope's normal work: the scope state, the pipeline context, the handler and its scoped service join
-                    // the scope. A second mediator of the scope uses the same state and context.
-                    ["send: KeryxMediator"] = Region(scopes, static services => Send(services.GetRequiredService<KeryxMediator>())),
-                    ["send: IMediator"] = Region(scopes, static services => Send(services.GetRequiredService<IMediator>())),
-                    ["send: ISender"] = Region(scopes, static services => Send(services.GetRequiredService<ISender>())),
-                    ["send: two mediators"] = Region(
-                        scopes,
-                        static services =>
-                        {
-                            _ = Send(services.GetRequiredService<ISender>());
-                            return Send(services.GetRequiredService<IMediator>());
-                        }
-                    ),
-                    ["publish: KeryxMediator"] = Region(scopes, static services => Publish(services.GetRequiredService<KeryxMediator>())),
-                    ["publish: IMediator"] = Region(scopes, static services => Publish(services.GetRequiredService<IMediator>())),
-                    ["publish: IPublisher"] = Region(scopes, static services => Publish(services.GetRequiredService<IPublisher>())),
-                    ["publish: two mediators"] = Region(
-                        scopes,
-                        static services =>
-                        {
-                            _ = Publish(services.GetRequiredService<IPublisher>());
-                            return Publish(services.GetRequiredService<IMediator>());
-                        }
-                    ),
-                };
+                // A scope alone, then a scope that resolves one mediator, or one of each service type.
+                Region("scope", static services => services);
+                Region("KeryxMediator", static services => services.GetRequiredService<KeryxMediator>());
+                Region("IMediator", static services => services.GetRequiredService<IMediator>());
+                Region("ISender", static services => services.GetRequiredService<ISender>());
+                Region("IPublisher", static services => services.GetRequiredService<IPublisher>());
+                Region(
+                    "all four",
+                    static services =>
+                    {
+                        _ = services.GetRequiredService<IMediator>();
+                        _ = services.GetRequiredService<ISender>();
+                        _ = services.GetRequiredService<IPublisher>();
+                        return services.GetRequiredService<KeryxMediator>();
+                    }
+                );
+
+                // Resolving, then the scope's normal work: the scope state, the pipeline context, the handler and its scoped service join
+                // the scope. A second mediator of the scope uses the same state and context.
+                Region("send: KeryxMediator", static services => Send(services.GetRequiredService<KeryxMediator>()));
+                Region("send: IMediator", static services => Send(services.GetRequiredService<IMediator>()));
+                Region("send: ISender", static services => Send(services.GetRequiredService<ISender>()));
+                Region(
+                    "send: two mediators",
+                    static services =>
+                    {
+                        _ = Send(services.GetRequiredService<ISender>());
+                        return Send(services.GetRequiredService<IMediator>());
+                    }
+                );
+                Region("publish: KeryxMediator", static services => Publish(services.GetRequiredService<KeryxMediator>()));
+                Region("publish: IMediator", static services => Publish(services.GetRequiredService<IMediator>()));
+                Region("publish: IPublisher", static services => Publish(services.GetRequiredService<IPublisher>()));
+                Region(
+                    "publish: two mediators",
+                    static services =>
+                    {
+                        _ = Publish(services.GetRequiredService<IPublisher>());
+                        return Publish(services.GetRequiredService<IMediator>());
+                    }
+                );
+                return results;
             }
 
             private static object Send(ISender sender)
@@ -240,31 +300,6 @@ public class HostAllocationTests : HostTest
                 var published = publisher.Publish(RangNotification);
                 return published.IsCompletedSuccessfully ? publisher : throw new InvalidOperationException("The publish did not complete synchronously.");
             }
-
-            /// <summary>The bytes of 1,000 scopes that each resolve and are disposed, the smallest of five repeats after a warm-up.</summary>
-            private static long Region(IServiceScopeFactory scopes, Func<IServiceProvider, object> resolve)
-            {
-                for (var i = 0; i < 100; i++)
-                {
-                    using var scope = scopes.CreateScope();
-                    _ = resolve(scope.ServiceProvider);
-                }
-
-                var smallest = long.MaxValue;
-                for (var repeat = 0; repeat < 5; repeat++)
-                {
-                    var before = GC.GetAllocatedBytesForCurrentThread();
-                    for (var i = 0; i < 1_000; i++)
-                    {
-                        using var scope = scopes.CreateScope();
-                        _ = resolve(scope.ServiceProvider);
-                    }
-
-                    smallest = Math.Min(smallest, GC.GetAllocatedBytesForCurrentThread() - before);
-                }
-
-                return smallest;
-            }
         }
         """;
 
@@ -276,7 +311,7 @@ public class HostAllocationTests : HostTest
         // its state field (four pointers on 64-bit, with the object header), and no entry to the scope's resolved services. The scope state is
         // the scope's one Keryx entry, resolved by the first call that needs a pipeline context and shared by every mediator of the scope, so
         // a second mediator that sends or publishes adds only itself.
-        var host = await CompileHostAsync(Requests + ScopeProbe, cancellationToken);
+        var host = await CompileHostAsync(Requests + ScopeProbe + ScopeWindows, cancellationToken);
         await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
 
         var allocated = Call<Dictionary<string, long>>(host, "Sample.ScopeProbe", "Measure", provider);
@@ -363,45 +398,26 @@ public class HostAllocationTests : HostTest
             public static global::System.Collections.Generic.Dictionary<string, long> Measure(IServiceProvider root)
             {
                 var scopes = root.GetRequiredService<IServiceScopeFactory>();
-                return new()
-                {
-                    ["ping"] = Region(scopes, static mediator => mediator.Send(new Ping())),
-                    ["handler service"] = Region(scopes, static mediator => mediator.Send(new Handled())),
-                    ["behavior service"] = Region(scopes, static mediator => mediator.Send(new Behaved())),
-                    ["shared by handler and behavior"] = Region(scopes, static mediator => mediator.Send(new Both())),
-                    ["one handler"] = Region(scopes, static mediator => Completed(mediator.Publish(new Rung()))),
-                    ["shared by two handlers"] = Region(scopes, static mediator => Completed(mediator.Publish(new Rang()))),
-                };
+                var results = new global::System.Collections.Generic.Dictionary<string, long>();
+
+                // Each scope resolves the mediator and sends or publishes once.
+                void Region(string scenario, Func<KeryxMediator, ValueTask<int>> send) =>
+                    results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Sent(send(services.GetRequiredService<KeryxMediator>())));
+
+                Region("ping", static mediator => mediator.Send(new Ping()));
+                Region("handler service", static mediator => mediator.Send(new Handled()));
+                Region("behavior service", static mediator => mediator.Send(new Behaved()));
+                Region("shared by handler and behavior", static mediator => mediator.Send(new Both()));
+                Region("one handler", static mediator => Completed(mediator.Publish(new Rung())));
+                Region("shared by two handlers", static mediator => Completed(mediator.Publish(new Rang())));
+                return results;
             }
+
+            private static int Sent(ValueTask<int> sent) =>
+                sent.IsCompletedSuccessfully ? sent.Result : throw new InvalidOperationException("The send did not complete synchronously.");
 
             private static ValueTask<int> Completed(ValueTask published) =>
                 published.IsCompletedSuccessfully ? new(0) : throw new InvalidOperationException("The publish did not complete synchronously.");
-
-            /// <summary>The bytes of 1,000 scopes that each send once, the smallest of five repeats after a warm-up.</summary>
-            private static long Region(IServiceScopeFactory scopes, Func<KeryxMediator, ValueTask<int>> send)
-            {
-                for (var i = 0; i < 100; i++)
-                {
-                    using var scope = scopes.CreateScope();
-                    _ = send(scope.ServiceProvider.GetRequiredService<KeryxMediator>()).Result;
-                }
-
-                var smallest = long.MaxValue;
-                for (var repeat = 0; repeat < 5; repeat++)
-                {
-                    var before = GC.GetAllocatedBytesForCurrentThread();
-                    for (var i = 0; i < 1_000; i++)
-                    {
-                        using var scope = scopes.CreateScope();
-                        var sent = send(scope.ServiceProvider.GetRequiredService<KeryxMediator>());
-                        _ = sent.IsCompletedSuccessfully ? sent.Result : throw new InvalidOperationException("The send did not complete synchronously.");
-                    }
-
-                    smallest = Math.Min(smallest, GC.GetAllocatedBytesForCurrentThread() - before);
-                }
-
-                return smallest;
-            }
         }
         """;
 
@@ -411,7 +427,7 @@ public class HostAllocationTests : HostTest
         // Owner decisions 42 and 44: the host's own handler is not registered and never constructed. Its context holds the Clock it injects
         // and calls its static entry, so a scope that sends it allocates exactly what one that sends a request whose behavior injects the
         // Clock does (the scope state, a context of one field, the Clock and its scope entry): no handler object, no scope entry for one.
-        var host = await CompileHostAsync(HandlerServices, cancellationToken);
+        var host = await CompileHostAsync(HandlerServices + ScopeWindows, cancellationToken);
         await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
 
         var allocated = Call<Dictionary<string, long>>(host, "Sample.HandlerProbe", "Measure", provider);
@@ -426,7 +442,7 @@ public class HostAllocationTests : HostTest
         // Owner decision 43: a context resolves each service once for its behaviors and its handlers and holds it in one field. A request
         // whose handler and behavior inject the Clock costs a scope exactly what one whose handler alone injects it costs, and a publish to
         // two handlers that inject it exactly what a publish to one handler costs (the same context size, one Clock, one scope entry).
-        var host = await CompileHostAsync(HandlerServices, cancellationToken);
+        var host = await CompileHostAsync(HandlerServices + ScopeWindows, cancellationToken);
         await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
 
         var allocated = Call<Dictionary<string, long>>(host, "Sample.HandlerProbe", "Measure", provider);
@@ -434,6 +450,58 @@ public class HostAllocationTests : HostTest
         await Assert.That(allocated["shared by handler and behavior"]).IsEqualTo(allocated["handler service"]);
         await Assert.That(allocated["shared by two handlers"]).IsEqualTo(allocated["one handler"]);
         await Assert.That(allocated["one handler"]).IsGreaterThan(allocated["ping"]);
+    }
+
+    [Test]
+    public async Task A_Scope_Window_Measurement_That_Never_Settles_Fails_At_The_Cap_With_The_Last_Two_Windows(CancellationToken cancellationToken)
+    {
+        // Owner decision 51: each scope allocates a byte array one byte longer than the last, so no two windows allocate the same. With a cap
+        // of three windows the helper throws after the third, naming windows two and three: the k-th window's arrays are 1,000 * (k - 1) to
+        // 1,000 * k - 1 bytes long, so window two allocates more than 1,500,000 B and window three exactly 1,000 * 1,000 B more than two (the
+        // scopes themselves cost the same in each window). Every pair of consecutive windows after the first passes those two checks, so the
+        // probe also reports how many scopes ran: exactly three windows' worth, which pins where the cap stops.
+        var host = await CompileHostAsync(
+            Requests
+          + ScopeWindows
+          + """
+
+            public static class GrowingProbe
+            {
+                private static int Calls;
+
+                public static string Measure(IServiceProvider root)
+                {
+                    try
+                    {
+                        _ = ScopeWindows.Measure("growing", root.GetRequiredService<IServiceScopeFactory>(), static _ => new byte[Calls++], cap: 3);
+                        return $"{Calls}|settled";
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        return $"{Calls}|{exception.Message}";
+                    }
+                }
+            }
+            """,
+            cancellationToken
+        );
+        await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
+
+        var result = Call<string>(host, "Sample.GrowingProbe", "Measure", provider);
+        var separator = result.IndexOf('|', StringComparison.Ordinal);
+        var scopes = int.Parse(result[..separator], System.Globalization.CultureInfo.InvariantCulture);
+        var message = result[( separator + 1 )..];
+
+        var match = System.Text.RegularExpressions.Regex.Match(
+            message,
+            @"^growing: no two consecutive windows of 1000 scopes allocated the same in 3 windows; the last two allocated (\d+) B and (\d+) B\.$"
+        );
+        await Assert.That(match.Success).IsTrue().Because(message);
+        var previous = long.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var last = long.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        await Assert.That(previous).IsGreaterThan(1_500_000L);
+        await Assert.That(last - previous).IsEqualTo(1_000L * 1_000);
+        await Assert.That(scopes).IsEqualTo(3 * 1_000).Because(message);
     }
 
     [Test]

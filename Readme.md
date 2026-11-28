@@ -1142,7 +1142,10 @@ dotnet build Keryx.slnx
 dotnet test --solution Keryx.slnx
 ```
 
-Warnings are errors everywhere.
+Warnings are errors everywhere. The allocation tests measure with `GC.GetAllocatedBytesForCurrentThread` inside compiled test hosts
+and run alone. The ones that measure what a scope costs run windows of 1,000 scopes until two consecutive windows allocate the same, so
+a first window that pays the container's one-time cost of a new call site is not the one reported, and fail with the last two windows'
+bytes if 100 windows never agree (open-questions OQ-80).
 
 ## License
 

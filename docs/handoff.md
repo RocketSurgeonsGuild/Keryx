@@ -132,8 +132,9 @@ Do not copy Specular's docs site, multi-Roslyn `*.supports` projects, Uno/MAUI/B
   97 ms and 46 ms for the `SyntaxFactory` emitters, measured the same way.
 - Warnings are errors everywhere. Fix warnings; suppress only with a justification comment.
 - Performance: meet the **Performance contract** in the ADR. Prove it with allocation tests (`GC.GetAllocatedBytesForCurrentThread` over a
-  synchronous region after warm-up; tests of `async` behaviors compile the test host optimized) and BenchmarkDotNet `[MemoryDiagnoser]`
-  numbers.
+  synchronous region after warm-up; tests of `async` behaviors compile the test host optimized; a test of what a scope costs uses the
+  shared scope-window helper, which measures 1,000-scope windows until two consecutive ones allocate the same and fails with both
+  numbers at its cap, OQ-80) and BenchmarkDotNet `[MemoryDiagnoser]` numbers.
 - Tests: generator output as Verify snapshots; analyzer and code-fix tests through `Rocket.Surgery.Extensions.Testing.SourceGenerators`;
   runtime behavior tests compile and run generated code. Test compilations use C# 14 or later. Every test compilation goes through the
   testing library (decided 2026-11-26), the way Dovetail and Specular use it: the shared `GeneratorTestContextBuilder` in a load context

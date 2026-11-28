@@ -107,6 +107,10 @@ parameters keep the handler method's names, assigns the fields through `this.` (
 handler class whose own name is a generated member's (`InvokeAsync`, `__keryx_InvokeAsync`, `__keryx_p_<parameterName>`) still fails
 with CS0542 in the generated partial, OQ-83 (open), and one that inherits an accessible member with such a name gets CS0108 there,
 which KRX015 does not report, OQ-84 (open).
+Amended a twenty-first time 2026-11-28 (owner decision 51, OQ-80): an allocation test that measures what a scope costs runs windows of
+1,000 scopes until two consecutive windows allocate the same, through one helper, and fails with the last two windows' bytes when a
+cap is reached (Performance contract; open-questions, OQ-80). Why one full test run read 28 B per scope too many is not known
+(OQ-85, open).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1535,8 +1539,12 @@ These replace the draft's "minimal allocations" and the handoff's "must not allo
   struct requests (asserting the split above), and streams both with a default token on one side and with two distinct cancellable tokens
   (asserting exactly the one linked `CancellationTokenSource` in total, with a stream behavior outermost). Tests of `async` behaviors
   compile the test host with optimizations on: a Debug build compiles an `async` method's state machine to a class, allocated on every
-  call even when it completes synchronously, and that allocation is the behavior's own. BenchmarkDotNet `[MemoryDiagnoser]` results are
-  the authoritative evidence; the thread-counter tests are regression guards.
+  call even when it completes synchronously, and that allocation is the behavior's own. A test that measures what a scope costs (each
+  scope created, used and disposed in the measured region) warms up until two consecutive windows of 1,000 scopes allocate the same and
+  reports that window, through one helper shared by every such test, and fails with the last two windows' bytes after a cap (100
+  windows); the first window of a scenario that resolves a service for the first time carries the container's one-time cost of that call
+  site (open-questions OQ-80). BenchmarkDotNet `[MemoryDiagnoser]` results are the authoritative evidence; the thread-counter tests are
+  regression guards.
 
 ### Phase 4 gate
 

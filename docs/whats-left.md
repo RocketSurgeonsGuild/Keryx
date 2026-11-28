@@ -15,7 +15,8 @@ KRX025 for a disposable handler class; OQ-79); updated for owner decision 43, wi
 share its services); updated for owner decision 41, with 48 (2026-11-28: publish to 25, 50 and 100 handlers in the benchmarks;
 OQ-80 and OQ-81); updated for the third full benchmark run (2026-11-28, at bdaf06f, after the scope-cost rework: every README table
 refreshed, the fan-out tables added; OQ-81 measured, OQ-82 raised); updated for owner decision 50 (2026-11-28: injected-parameter
-fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84 by its review).
+fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84 by its review); updated for owner decision 51
+(2026-11-28: scope allocation probes warm up until two windows agree, OQ-80 decided; OQ-85 raised).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -363,7 +364,8 @@ byte-identical. Keryx's fan-out rows allocate 2,112, 3,712 and 6,912 B per reque
 direct call 5,792, 12,360 and 26,280 B). No time was measured: the README's tables get the new columns from the next measured run (done
 since: the third full
 benchmark run, below). Build,
-1,612 tests (one full run first failed an allocation test that passed on every re-run: OQ-80) and `--verify` pass; no snapshot changed.
+1,612 tests (one full run first failed an allocation test that passed on every re-run: OQ-80, decided since by decision 51) and
+`--verify` pass; no snapshot changed.
 Whether BenchmarkDotNet's NativeAOT pilot can measure `PublishTo{25,50,100}.Baseline` is not checked (OQ-81). Details: open-questions,
 "Publish to 25, 50 and 100 handlers"; the reports are in the session scratchpad (`fanout/`).
 
@@ -401,7 +403,26 @@ like a generated member still fails with CS0542, OQ-83 (open). KRX015 checks the
 accessible member named `InvokeAsync` or starting with `__keryx_` gets CS0108 in its generated partial, OQ-84 (open, raised by the
 review). Details: open-questions, OQ-79 (at the end).
 
+## Done: scope allocation probes that wait for two equal windows (owner decision 51, 2026-11-28)
+
+The allocation tests that measure what a scope costs (`HostAllocationTests`' `ScopeProbe` and `HandlerProbe`, three tests) share one
+helper compiled into their test hosts, `ScopeWindows.Measure`: it runs windows of 1,000 scopes until two consecutive windows allocate the
+same and reports that window, and after 100 windows fails with the scenario and the last two windows' bytes (OQ-80). A new test checks
+that failure with a scope whose allocation grows every time and a cap of three. The other allocation probes measure calls in one scope
+and are unchanged. In 779 logged settlements, under 2 to 10 stray burners from a load-script fault, under 32 burners and with the
+class run alongside the whole suite, every scenario settled after two or three windows on the same bytes as in every other run; the
+third window is needed where a scenario first resolves a service type, whose first window carries the container's one-time cost of
+that call site. Disabling the container's dynamic
+engine changed no settled value, so OQ-80's inferred cause (measuring before the compiled call sites are in) cannot explain its one
+failure, which the old probe did not repeat in 15 runs under load either; that is OQ-85 (open). Build, 1,620 tests (repeated quiet and
+under load) and `--verify` (352) pass; no snapshot changed, no benchmark was measured. Details: open-questions, OQ-80 (at the end); the
+logs are in the session scratchpad (`oq80/`).
+
 ## Decisions for the owner
+
+**OQ-85** is open ([open-questions.md](adr/open-questions.md)): one full test run read 28 B per scope too many in one scope probe
+(OQ-80), and the cause OQ-80 inferred is ruled out by measurement; the proposal makes the scope probes report each scenario's window
+sequence in the tests' failure messages, so a recurrence shows where the bytes came from.
 
 **OQ-84** is open ([open-questions.md](adr/open-questions.md)): KRX015 checks the members a handler class declares, not those it
 inherits, so a base class member named `InvokeAsync` or starting with `__keryx_` (or a base handler class of the same notification) is
@@ -425,20 +446,16 @@ return `default`, like `PublishTo1.Baseline`, but decision 39's fixed invocation
 NativeAOT run could hit OQ-77's 0 ns pilot failure on them. The third full run measured all three with the pilot (first 16 calls 10 to
 284 ns per call), so the updated proposal leaves `FixedInvocationCount` as it is and closes the entry.
 
-**OQ-80** is open ([open-questions.md](adr/open-questions.md)): `HostAllocationTests.A_Mediator_Adds_Only_Itself_To_A_Scope_And_Shares_The_Scope_State`
-failed once in a full test run (60,008 B where 32,000 B is expected) and passed on every re-run; the proposal warms each measured region
-up until two windows agree.
-
 **OQ-78** is open ([open-questions.md](adr/open-questions.md)): the scope state has one field per pipeline with a context (8 B each, in
 every scope that uses a context) because decision 47's slot cache measured slower on the long-lived path; the proposal keeps the fields
 up to a threshold and measures a lighter slot read or chunked pages above it. Until it is decided, decision 41's 25/50/100-handler
 benchmarks would add 8 B per new pipeline with a context to every Keryx scope-per-request row of the shared benchmark host, so they
 live in a fan-out host of their own.
 
-OQ-76 (decision 38: the `ValidateOnBuild` trade-off
-accepted, no generator warning) and OQ-77 (decision 39: a fixed invocation count for the direct call's NativeAOT `Publish` to one
-handler) are decided (above), as are OQ-74 (decision 35), OQ-72 (decision 33), OQ-73 (decision 34) and OQ-75 (decision 36), and
-decision 37's run is done.
+OQ-80 (decision 51: the scope allocation probes wait for two equal windows) is decided (above). OQ-76 (decision 38: the
+`ValidateOnBuild` trade-off accepted, no generator warning) and OQ-77 (decision 39: a fixed invocation count for the direct call's
+NativeAOT `Publish` to one handler) are decided (above), as are OQ-74 (decision 35), OQ-72 (decision 33), OQ-73 (decision 34)
+and OQ-75 (decision 36), and decision 37's run is done.
 
 OQ-65, OQ-66 and OQ-67 (decision 16), OQ-68 (decision 18), OQ-69 (decision 19), OQ-70 (decision 20), OQ-71 (decision 21), OQ-59
 (decision 23: `ExcludeHandler` names only notification handlers, a request handler is KRX039), OQ-60 (decision 24: no host KRX005), OQ-61

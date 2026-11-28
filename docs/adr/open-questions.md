@@ -37,9 +37,10 @@ state" (owner decisions 46 and 47, 2026-11-28; it supersedes decision 35's one-m
 trade-off) and "Handlers are not registered" (owner decisions 42, 44 and 45, the same day) follow; OQ-78 was raised while implementing
 decision 47 and OQ-79 while implementing decision 44 (OQ-79 is decided, below). "Handlers and behaviors share a context's services" (owner decision
 43, the same day) follows, and "Publish to 25, 50 and 100 handlers" (owner decision 41, with decision 48's note, the same day) comes
-last; OQ-80 and OQ-81 were raised while implementing it, both open. The full run after those decisions is recorded in "Full benchmark
-run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82, open. OQ-79, decided by the owner on 2026-11-28 (decision
-50), comes at the end; OQ-83 was raised while implementing it and OQ-84 by its review, both open.
+last; OQ-80 and OQ-81 were raised while implementing it (OQ-80 is decided, below; OQ-81 is open). The full run after those
+decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82, open. OQ-79, decided
+by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review, both open. OQ-80,
+decided by the owner the same day (decision 51), comes at the end; OQ-85 was raised while implementing it, open.
 
 ## Open
 
@@ -69,25 +70,6 @@ with many pipelines (decision 41's 25, 50 and 100 notification handlers in the b
   others in the non-inlined create method (smaller inlined code; the four-slot chain is the suspect for the generic row, unverified), or
   chunked pages of 16 fields allocated on first use. Alternative: accept the per-field layout for every size and document the 8 B per
   pipeline. Needs a decision.
-
-### OQ-80: An allocation test failed once under the full test run (2026-11-28)
-
-While implementing decision 41 (benchmark projects only; nothing `Keryx.Tests` compiles or references changed), one full
-`dotnet test --solution Keryx.slnx` run failed
-`HostAllocationTests.A_Mediator_Adds_Only_Itself_To_A_Scope_And_Shares_The_Scope_State` on net10.0: `publish: two mediators` minus
-`publish: KeryxMediator` was 60,008 B over 1,000 scopes where the test expects 32,000 (one 32 B mediator per scope). The same test
-passed in the next full run (1,612 of 1,612; the session scratchpad's `fanout/test2.log`) and in three runs of `HostAllocationTests` on
-their own (12 of 12 each, both target frameworks; `fanout/test-hostalloc-{1,2,3}.log`, re-run after the first three, whose output was not
-kept). The probe's `Region` warms up
-with 100 scopes and keeps the smallest of five 1,000-scope repeats; Microsoft.Extensions.DependencyInjection compiles a call site on
-the thread pool after its second resolution and swaps it in when that finishes, so under a busy machine (the full run uses every core)
-a region can be measured before the compiled call sites are in, and two regions compared with each other can then differ by more than
-the mediator. The cause is inferred, not reproduced; no earlier run in this session's logs failed it.
-
-- **Interim:** nothing changes; the test stays as it is, and a run that fails it is re-run.
-- **Proposal:** make `Region` warm up until two consecutive 1,000-scope windows allocate the same (with a cap, failing with both numbers
-  when the cap is reached), so every region is measured on the container's final call sites; the other allocation probes with the same
-  shape get the same helper. Alternative: keep the interim (re-run on failure). Needs a decision.
 
 ### OQ-81: NativeAOT pilot on the fan-out direct-call publish (2026-11-28)
 
@@ -184,6 +166,23 @@ static entry, so a check that skips Keryx-generated members would miss it. The o
   is reported, which is safe but stricter than the compiler; whether a handler class may derive from another handler class at all.
   Alternative: the generator adds `new` to a generated member that hides an inherited one, which compiles but silently hides the base's
   member. Tests: the probe's cases, as `HandlerAnalyzerTests` positives and negatives in a library and a host. Needs a decision.
+
+### OQ-85: Why one full test run read 28 B per scope too many is not known (2026-11-28)
+
+Raised while implementing owner decision 51 (OQ-80, at the end). OQ-80's failure (`publish: two mediators` minus
+`publish: KeryxMediator` read 60,008 B over 1,000 scopes where 32,000 B is expected, so `publish: two mediators` read about 28 B per scope
+more than its steady state, in the smallest of five windows after a 100-scope warm-up) was attributed to a region measured before the
+container's compiled call sites were in. Measuring with the container's dynamic engine disabled shows that compiled and runtime call
+sites allocate the same per scope in every one of these scenarios (OQ-80, "Measured"), so that cause cannot make the steady state
+differ, and the failure did not recur in 10 runs of the class and 5 full runs with the old probe, under load. Something allocated on the
+measuring thread in all five windows of that one region, and it is not known what (28,008 B is not a whole number of objects per
+scope). The scope-window helper reports a window only when the next one allocates the same, so a cost that varies from window to window
+is not reported, but one that repeats exactly in two consecutive windows would be.
+
+- **Interim:** the helper as decided; a run that fails one of these tests is re-run and its log kept.
+- **Proposal:** make the scope probes return each scenario's window sequence with its bytes, and have the three tests include the
+  sequences of the scenarios they compare in their failure messages, so a recurrence shows which windows carried the extra bytes and
+  whether they repeated. Alternative: close this as not reproducible. Needs a decision.
 
 ## Decided
 
@@ -3386,3 +3385,76 @@ host, and the generated partial does not compile (CS0102). Outside a host there 
 Folded into the ADR (status, twentieth amendment; Handler classes; Example; Diagnostics, the KRX015 row), the brief (handlers), the
 README (handler classes, the KRX015 row) and whats-left.md. No term changes. OQ-83 (a handler class named like a generated member) was
 raised while doing it, and OQ-84 (a handler class that inherits a member with a generated member's name) by its review.
+
+### OQ-80: An allocation test failed once under the full test run (2026-11-28)
+
+While implementing decision 41 (benchmark projects only; nothing `Keryx.Tests` compiles or references changed), one full
+`dotnet test --solution Keryx.slnx` run failed
+`HostAllocationTests.A_Mediator_Adds_Only_Itself_To_A_Scope_And_Shares_The_Scope_State` on net10.0: `publish: two mediators` minus
+`publish: KeryxMediator` was 60,008 B over 1,000 scopes where the test expects 32,000 (one 32 B mediator per scope). The same test
+passed in the next full run (1,612 of 1,612; the session scratchpad's `fanout/test2.log`) and in three runs of `HostAllocationTests` on
+their own (12 of 12 each, both target frameworks; `fanout/test-hostalloc-{1,2,3}.log`, re-run after the first three, whose output was not
+kept). The probe's `Region` warms up
+with 100 scopes and keeps the smallest of five 1,000-scope repeats; Microsoft.Extensions.DependencyInjection compiles a call site on
+the thread pool after its second resolution and swaps it in when that finishes, so under a busy machine (the full run uses every core)
+a region can be measured before the compiled call sites are in, and two regions compared with each other can then differ by more than
+the mediator. The cause is inferred, not reproduced; no earlier run in this session's logs failed it.
+
+- **Interim:** nothing changes; the test stays as it is, and a run that fails it is re-run.
+- **Proposal:** make `Region` warm up until two consecutive 1,000-scope windows allocate the same (with a cap, failing with both numbers
+  when the cap is reached), so every region is measured on the container's final call sites; the other allocation probes with the same
+  shape get the same helper. Alternative: keep the interim (re-run on failure). Needs a decision.
+
+- **Decision** (owner decision 51, 2026-11-28): adopt the proposal. The allocation probe's region warms up until two consecutive
+  1,000-scope windows allocate the same (capped; at the cap it fails with both numbers), and every allocation probe with that shape uses
+  the same helper.
+- **Implemented:** `HostAllocationTests.ScopeWindows`, source compiled into each test host that measures what a scope costs.
+  `ScopeWindows.Measure(scenario, scopes, work, cap = 100)` runs windows of 1,000 scopes (each created, given the scenario's work and
+  disposed) and returns the bytes of a window that allocated the same as the one before it; if the `cap`-th window still differs from
+  its predecessor it throws `InvalidOperationException` ("{scenario}: no two consecutive windows of 1000 scopes allocated the same in
+  {cap} windows; the last two allocated {previous} B and {current} B."). The probes with that shape, both in `HostAllocationTests`, use
+  it in place of their own warm-up and smallest-of-five: `ScopeProbe` (14 scenarios, for
+  `A_Mediator_Adds_Only_Itself_To_A_Scope_And_Shares_The_Scope_State`) and `HandlerProbe` (6 scenarios, for
+  `An_Own_Handler_With_Services_Costs_A_Scope_What_A_Behavior_With_Them_Costs` and
+  `A_Service_Shared_In_A_Context_Costs_A_Scope_What_One_Consumer_Costs`). The other allocation probes (`HostAllocationTests.Probe`,
+  `PipelineAllocationTests`, `NotificationAllocationTests`, `StreamAllocationTests`, the `FrozenDictionary` probe, `UnitAdapterTests`)
+  do not have that shape: they measure calls in one scope that resolve nothing inside the region and keep the smallest of several
+  repeats after a warm-up call, so they are unchanged. A new test,
+  `A_Scope_Window_Measurement_That_Never_Settles_Fails_At_The_Cap_With_The_Last_Two_Windows`, gives the helper a scope that allocates a
+  byte array one byte longer each time and a cap of three windows, and checks the message (windows two and three, more than 1,500,000 B
+  and exactly 1,000,000 B apart) and that exactly 3,000 scopes ran, since any later pair of windows also passes the message checks and
+  only the count shows the helper stopped at the cap. No assertion changed.
+- **Measured** (the session scratchpad's `oq80/`; the load is `yes` processes, 32 of them where it says so, on 16 cores; the measured
+  windows were logged by a temporary line in the helper, not kept):
+    - The helper settles after two or three windows. In 779 logged settlements (10 runs of `HostAllocationTests` and 5 full runs with the
+      class's `[NotInParallel]` temporarily removed, so it ran alongside the rest of the suite in one process; some under 32 burners;
+      `windows-quiet.tsv` from `instr-quiet-{1..5}.log`, `windows-b32.tsv` from `instr-b32-{1..5}.log` and `windows-par-new.tsv` from
+      `par-new-{1,2,3}.log` and `par-new-b32-{1,2}.log`, all run before the load-script fault below was fixed, so none was quiet:
+      `windows-quiet.tsv` is a batch with no burners asked for that ran under the fault's 2 to 10 stray ones) every settlement took 2 or 3 windows and every scenario settled on the
+      same bytes in every run, on both target frameworks (for 1,000 scopes: `scope` 128,000 B; `KeryxMediator`, `IMediator`, `ISender`,
+      `IPublisher` 160,000 B; `all four` 256,000 B; every `send:` and `publish:` scenario with one mediator 448,000 B and with two 480,000
+      B; `ping` 184,000 B; the other five `HandlerProbe` scenarios 472,000 B). Three windows were needed exactly where a scenario resolves a
+      service type its host had not resolved before (`KeryxMediator` and the three interfaces, `send: KeryxMediator`,
+      `publish: KeryxMediator`, `ping`, `handler service`) and in 3 of 60 `one handler` settlements.
+    - The call-site compilation does not change what a scope allocates. With the container's dynamic engine disabled
+      (`Microsoft.Extensions.DependencyInjection.DisableDynamicEngine` set in the test runtimeconfig, so every call site stays on the runtime
+      resolver; `windows-rt.tsv`) against the default (`windows-dyn.tsv`), two runs each, every scenario settled on the same bytes; only
+      the first window differs, by the one-time cost of building the new call sites (for `KeryxMediator`, 160,680 to 160,696 B with the
+      dynamic engine, 160,568 to 160,576 B without; the dynamic engine also counts resolutions and queues each compilation to the
+      thread pool, from the measuring thread). So the cause OQ-80 inferred (a region measured before the compiled call sites are in)
+      cannot make two regions differ in steady state here, and the old probe's 100-scope warm-up already absorbed the first-window cost.
+    - The failure was not reproduced with the old probe (HEAD, 6bca1f6): 10 runs of `HostAllocationTests` under 32 burners
+      (`before-host-b32-{1..10}.log`, 12 of 12 each) and 5 full runs with `[NotInParallel]` removed (`par-old-{1,2,3}.log`,
+      `par-old-b32-{1,2}.log`, 1,618 of 1,618 each) passed.
+    - With the helper: 1,620 tests (810 per target framework) pass in every full run: `dotnet test --solution Keryx.slnx` twice
+      (`full-final-{1,2}.log`, the second quiet), twice more quiet (`final-full-quiet-{1,2}.log`), three times under 32 burners
+      (`final-full-b32-{1,2,3}.log`), and five times with `[NotInParallel]` removed and the logging line in (`par-new-{1,2,3}.log`,
+      `par-new-b32-{1,2}.log`); `HostAllocationTests` (7 tests per target framework) passes 10 times quiet
+      (`final-host-quiet-{1..10}.log`) and 10 times under 32 burners (`final-host-b32-{1..10}.log`). A fault in the first version of the
+      load script (`seq 1 0` counts down on macOS) started two burners in runs meant to have none and left some running, so up to ten extra
+      burners ran during the `b32` and `par-` runs, the instrumented ones and `full-final-1.log`; the quiet runs listed here ran after they
+      were stopped. No other dotnet process was busy (sampled before each batch). `--verify` passes (352 benchmarks under the JIT, net10.0 and
+      net11.0; `verify-jit-2.log`, `verify-jit-net11.log`). No benchmark was measured; no snapshot changed.
+
+Folded into the ADR (status, twenty-first amendment; Performance contract), the brief (Performance), the README (Building) and
+whats-left.md. No term changes. OQ-85 (why the one full run read 28 B per scope too many) was raised while doing it.
