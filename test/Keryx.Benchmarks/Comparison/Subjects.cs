@@ -27,7 +27,8 @@ namespace Keryx.Benchmarks.Comparison;
 ///     parallel publish scenario uses two more containers, Mediator with its <c>TaskWhenAllPublisher</c> (its own assembly) and MediatR with
 ///     its <c>TaskWhenAllPublisher</c>. Every container's SQLite connection is opened here, before any benchmark call. In a NativeAOT build the
 ///     containers of the libraries that are n/a there (<see cref="NativeAot" />) are not built. The fan-out scenarios (<see cref="FanOutBenchmark" />)
-///     also get the fan-out projects' containers (<see cref="FanOut" />), which no other scenario builds.
+///     also get the fan-out projects' containers (<see cref="FanOut" />), which no other scenario builds, and each dispatch-scaling scenario
+///     (<see cref="DispatchScaleBenchmark" />) builds its own size's containers through <see cref="Dispatch" />.
 /// </summary>
 internal sealed class Subjects : IDisposable
 {
@@ -101,6 +102,9 @@ internal sealed class Subjects : IDisposable
     /// <summary>An Immediate.Handlers generated handler class, from the scope that lives as long as the benchmark.</summary>
     public T Immediate<T>() where T : notnull => LongLived(Library.ImmediateHandlers).GetRequiredService<T>();
 
+    /// <summary>The root provider of <paramref name="library" />'s container, for a singleton an application resolves from the root.</summary>
+    public IServiceProvider Root(Library library) => _containers[library].Root;
+
     /// <summary>The provider of <paramref name="library" />'s scope that lives as long as the benchmark.</summary>
     public IServiceProvider LongLived(Library library) => _containers[library].LongLived;
 
@@ -126,11 +130,23 @@ internal sealed class Subjects : IDisposable
     ///     Builds the container, validated, opens its SQLite connection (creating and seeding the database the first time in the process), and
     ///     creates its long-lived scope; returns that scope's provider.
     /// </summary>
-    private IServiceProvider Container(Library library, IServiceCollection services)
+    private IServiceProvider Container(Library library, IServiceCollection services) => Container(library, services, openDatabase: true);
+
+    /// <summary>
+    ///     Builds a dispatch-scaling scenario's container (owner decision 54) like the others, validated and with its long-lived scope, but
+    ///     without the SQLite database, which those subjects do not register; returns the long-lived scope's provider.
+    /// </summary>
+    public IServiceProvider Dispatch(Library library, IServiceCollection services) => Container(library, services, openDatabase: false);
+
+    private IServiceProvider Container(Library library, IServiceCollection services, bool openDatabase)
     {
         var root = services.BuildServiceProvider(Validated);
         _owned.Add(root);
-        root.OpenPongDatabase();
+        if (openDatabase)
+        {
+            root.OpenPongDatabase();
+        }
+
         var scope = root.CreateScope();
         _owned.Add(scope);
         _containers.Add(library, (root, scope.ServiceProvider));
@@ -211,4 +227,9 @@ internal enum Library
     MediatRFanOut,
     MediatRParallelFanOut,
     ZeroAllocFanOut,
+    KeryxDispatch,
+    MediatorScopedDispatch,
+    MediatorSingletonDispatch,
+    MediatRDispatch,
+    ZeroAllocDispatch,
 }

@@ -864,6 +864,21 @@ with 100 the direct call measures 197 ns and Keryx 272 and 277 ns, against Media
 path's 291 ns. Every subject allocates 0 B except ZeroAlloc.Mediator's `IMediator` (600, 1,200 and 2,400 B) and MediatR (6,944, 13,472
 and 26,512 B).
 
+### Send across 20, 50, 100 and 1,000 request types
+
+`DispatchScale20`, `DispatchScale50`, `DispatchScale100` and `DispatchScale1000` (owner decision 54) send through each library's generic
+entry point in a host with that many request types, each with its own synchronous handler and the same handler body, so only the
+dispatch differs. Each call sends the next of 1,024 requests from a random sequence over the types with a fixed seed, the same for
+every library at a given size, so the branch predictor cannot learn one target; the times are per call, from the long-lived scope. Each
+size is a compilation of its own per library (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written by
+`test/benchmark-subjects/GenerateDispatchScale.cs`), since the dispatch a generator writes depends on how many requests there are:
+Keryx's generic `Send` tests a type pattern per sealed request type up to 32 types (`DispatchThreshold`) and above that looks the type
+up in a `FrozenDictionary<Type, int>` and jumps on the index, so 20 is below the threshold and 50, 100 and 1,000 are above it. Mediator
+looks the request's handler wrapper up in a `FrozenDictionary<Type, object>` at every size, and MediatR in a `ConcurrentDictionary`. The
+hand-written direct call is the floor: Keryx's dispatch at each size written by hand over the same types, calling the handlers
+directly. ZeroAlloc.Mediator's `IMediator` has an overload per request type and no generic `Send`, so its row sends through that same
+hand-written dispatch to its typed overloads (open-questions OQ-86); Immediate.Handlers has no generic entry point (n/a).
+
 ### NativeAOT
 
 The same comparison scenarios also run with BenchmarkDotNet's NativeAOT toolchain on net10.0 (owner decision 29), each benchmark compiled

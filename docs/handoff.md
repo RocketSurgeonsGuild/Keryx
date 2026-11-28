@@ -92,7 +92,9 @@ src/Keryx.Analyzers/            generators + DiagnosticAnalyzers + CodeFixProvid
 test/Keryx.Tests/               TUnit, TUnit.Assertions.Should, Verify.TUnit, Rocket.Surgery.Extensions.Testing.SourceGenerators
 test/Keryx.Benchmarks/          BenchmarkDotNet; Prototype/ for the Phase 4 gate prototype, Comparison/ for the comparison suite
 test/benchmark-subjects/        one small project per compared library (Keryx host, baseline, Mediator, MediatR, ...), and one
-                                fan-out project per library (Keryx.Benchmarks.FanOut.*) that GenerateFanOut.cs writes
+                                fan-out project per library (Keryx.Benchmarks.FanOut.*) that GenerateFanOut.cs writes, and one
+                                dispatch-scaling project per library and size (Keryx.Benchmarks.Dispatch{N}.*) that
+                                GenerateDispatchScale.cs writes
 samples/hosts/, samples/libraries/
 docs/adr/, CONTEXT.md
 ```
@@ -519,8 +521,15 @@ fan-out projects of their own, one per library and configuration (`test/benchmar
 subject's generated code or scope state changes; OQ-78), whose code and benchmark classes `test/benchmark-subjects/GenerateFanOut.cs`
 writes from one list (`dotnet run --file test/benchmark-subjects/GenerateFanOut.cs`; CI runs it with `-- --check`); `Subjects` builds
 their containers only for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut`
-(open-questions, "Publish to 25, 50 and 100 handlers"). The same bodies
-in every subject, 104 real-world benchmarks that `--verify` counts (352 comparison benchmarks in all with the fan-out ones), the setup confirmed by the owner (decision 33, OQ-72) and written in
+(open-questions, "Publish to 25, 50 and 100 handlers"). `DispatchScale{20,50,100,1000}` (owner decision 54) send a fixed-seed sequence of
+1,024 requests over that many request types through each library's generic entry point, from one project per library and size
+(`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written with the classes by `test/benchmark-subjects/GenerateDispatchScale.cs`,
+which CI also runs with `-- --check`, failing also on files, folders and `Keryx.slnx` entries in the subject folders it does not
+write), against a hand-written dispatch of Keryx's shape as the floor; `--verify` also runs the whole sequence and checks that every
+call reaches its own request type's handler (`Probe.TakeLastHandler`) and each handler's hits, and ZeroAlloc.Mediator, whose `IMediator` has no generic `Send`, sends through a caller-side
+dispatch (OQ-86, open); the NativeAOT Dry job's non-zero bytes for some Keryx rows are the benchmark process's per-iteration
+floor, not Keryx's code, whose source is not known (OQ-87, open). The same bodies
+in every subject, 104 real-world benchmarks that `--verify` counts (376 comparison benchmarks in all with the fan-out and dispatch-scaling ones), the setup confirmed by the owner (decision 33, OQ-72) and written in
 the ADR's Benchmarks section ("Real-world setup rules"); every logging behavior and the baseline read the message type's name once per type
 through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36, OQ-75). The comparison suite also runs with
 BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a subject that cannot run there is n/a with

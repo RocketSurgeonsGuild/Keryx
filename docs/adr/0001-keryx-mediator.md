@@ -1602,7 +1602,7 @@ A failed gate does **not** stop implementation (decided 2026-11-26). The measure
 
 Scenarios: `Send` through the typed overload and the generic entry point; 0, 1, 3 and 8 behaviors; synchronous and `Task.Yield` handlers;
 `Stream` of 100 items with 0 and 3 stream behaviors; `Publish` to 1, 5, 25, 50 and 100 handlers (the last three: owner decision 41,
-below). Keryx also runs `SendUnitYieldValueTask` and
+below); the generic `Send` across 20, 50, 100 and 1,000 request types (owner decision 54, below). Keryx also runs `SendUnitYieldValueTask` and
 `SendUnitYieldTask` (an `IRequest` whose `ValueTask`/`Task` handler yields, against the same handler awaited directly), the benchmark the
 Performance contract names for `UnitAdapter.ToUnit`.
 
@@ -1706,6 +1706,26 @@ above:
   subject has the same handlers; its handlers are named `Handler001` to `Handler100`. The runner builds the fan-out containers only for the
   fan-out scenarios, and references ZeroAlloc.Mediator's fan-out project under an extern alias (its generated types are internal with the
   same names in every assembly).
+- **Dispatch scaling (20, 50, 100 and 1,000 request types, owner decision 54).** `Send` of the next request of a sequence of 1,024
+  (`DispatchSequence`: every type once and random picks for the rest, shuffled, all from one fixed seed, so every library at a given size
+  sends the same requests in the same order and every handler is reached), one request per call, from the long-lived scope, to
+  synchronous handlers with the same body (`Value * 2`, and a probe call with the handler's number). Each size is its own compilation per
+  library (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`; one program, `test/benchmark-subjects/GenerateDispatchScale.cs`,
+  writes their code and project files, the runner's references to them and the benchmark classes `DispatchScale{20,50,100,1000}`), because
+  a generator's dispatch depends on the number of requests in its assembly: Keryx's generic `Send` is the type-pattern switch at 20 types
+  and the `FrozenDictionary` index switch at 50, 100 and 1,000. The subjects are each library's generic entry point: Keryx's `IMediator`,
+  Mediator's `IMediator` scoped and singleton (a `FrozenDictionary<Type, object>` lookup of the request's handler wrapper at every size)
+  and MediatR's `IMediator` (a `ConcurrentDictionary` of wrappers by request type). Immediate.Handlers has no generic entry point (n/a);
+  ZeroAlloc.Mediator's `IMediator` has an overload per request type and none either, so its row sends through a caller-side dispatch of
+  the baseline's shape (open-questions OQ-86). The baseline, the floor, is that hand-written dispatch over the same types calling static
+  handlers directly: Keryx's shape at each size, the handlers not inlined (an inlined handler would put its `ValueTask` in the dispatching
+  method's frame, one per type, zeroed on every call) and the throw for an unknown type in a helper that is not inlined (its interpolated
+  string's handler, an address-taken local, would keep every arm from being a tail call). `--verify` also runs every subject over the
+  whole sequence once and checks, for every call, that the handler reached is its request type's (`Probe.TakeLastHandler`), and each
+  handler's hits against its type's count in the sequence. MediatR is n/a under NativeAOT, as in every scenario.
+  `GenerateDispatchScale.cs -- --check` also fails on a `.cs` or `.csproj` file in a `Keryx.Benchmarks.Dispatch*` folder it does not
+  write, on such a folder of a size it does not generate, and on a `Keryx.slnx` entry for one, since the SDK would compile the file into
+  the subject and change the dispatch being measured.
 - **n/a cells**, each checked by building or running it: Mediator singleton in the behavior scenarios and the per-request publish (its
   singleton handlers cannot take the scoped repository and validator); ZeroAlloc.Mediator's static class in the behavior scenarios (its
   static `Send` passes no services to behaviors) and in every per-request scenario (it has no scope); every library but Keryx in the
@@ -1736,7 +1756,8 @@ scenario is missing from the list. The benchmark and subject projects build with
 NativeAOT publish, warnings in Keryx and the subject projects are errors and none are suppressed, while the package assemblies' warnings
 (BenchmarkDotNet and its dependencies, MediatR) stay warnings.
 
-CI checks that the fan-out projects are what `GenerateFanOut.cs` writes (`-- --check`), builds the benchmarks, runs
+CI checks that the fan-out projects are what `GenerateFanOut.cs` writes and the dispatch-scaling projects what
+`GenerateDispatchScale.cs` writes (`-- --check`), builds the benchmarks, runs
 `Keryx.Benchmarks --verify` (every comparison benchmark is called with a call counter on, and the run fails when a library does not run
 the scenario's handlers and behaviors), and runs every benchmark, the real-world scenarios included, with `--job Dry` only. Its NativeAOT job (Linux, with the ILCompiler's prerequisites installed) publishes the suite with NativeAOT, runs
 `--verify` in that binary, and runs every benchmark but the JIT-only prototype once with `--job Dry --runtimes nativeaot10.0`, so

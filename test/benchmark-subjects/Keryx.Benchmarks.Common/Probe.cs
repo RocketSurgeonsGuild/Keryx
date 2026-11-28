@@ -17,7 +17,18 @@ public static class Probe
     /// <summary>The <see cref="AppContext" /> switch that turns the probe on. Set it before anything touches <see cref="Probe" />.</summary>
     public const string SwitchName = "Keryx.Benchmarks.Probe";
 
+    /// <summary>The highest handler number <see cref="Hit(int)" /> takes: the largest dispatch-scaling host has 1,000 request types.</summary>
+    public const int MaxHandler = 1000;
+
     private static int _hits;
+
+#if !KERYX_BENCHMARKS_NO_PROBE
+    // Calls per handler number (index 0 unused), for the dispatch-scaling scenarios (owner decision 54).
+    private static readonly int[] HandlerHits = new int[MaxHandler + 1];
+
+    // The handler number of the last Hit(int) (0 after TakeLastHandler), so --verify can check which handler each single call reached.
+    private static int _lastHandler;
+#endif
 
 #if KERYX_BENCHMARKS_NO_PROBE
     /// <summary>Whether calls are counted: never in a build with <c>KeryxBenchmarksProbe=false</c> (the benchmark builds).</summary>
@@ -40,6 +51,27 @@ public static class Probe
     }
 
     /// <summary>
+    ///     Records one call of the handler numbered <paramref name="handler" /> (1 to <see cref="MaxHandler" />), counted both in the total
+    ///     <see cref="Take" /> reads and per handler (<see cref="TakeHandlers" />): the dispatch-scaling scenarios' handlers (owner decision 54)
+    ///     each pass their own number, so <c>--verify</c> can check that every request reached its own handler. Empty, like <see cref="Hit()" />,
+    ///     in a build with <c>KeryxBenchmarksProbe=false</c>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void Hit(int handler)
+    {
+#if KERYX_BENCHMARKS_NO_PROBE
+        _ = handler;
+#else
+        if (Enabled)
+        {
+            Interlocked.Increment(ref _hits);
+            Interlocked.Increment(ref HandlerHits[handler]);
+            Interlocked.Exchange(ref _lastHandler, handler);
+        }
+#endif
+    }
+
+    /// <summary>
     ///     Whether this build has no probe (built with <c>KeryxBenchmarksProbe=false</c>, as the builds BenchmarkDotNet makes are). Every
     ///     comparison benchmark's <c>[GlobalSetup]</c> fails unless it is true, so a benchmark run (the CI Dry jobs included, JIT and
     ///     NativeAOT) fails when the property does not reach BenchmarkDotNet's build. A method rather than a <c>const</c>, which would make
@@ -56,6 +88,40 @@ public static class Probe
 
     /// <summary>Returns the calls recorded since the last call and starts counting again.</summary>
     public static int Take() => Interlocked.Exchange(ref _hits, 0);
+
+    /// <summary>
+    ///     Returns the calls of each handler number recorded by <see cref="Hit(int)" /> since the last call (index <c>i</c> holds handler
+    ///     <c>i</c>'s; index 0 is always 0) and starts counting them again. Empty in a build without the probe.
+    /// </summary>
+    public static int[] TakeHandlers()
+    {
+#if KERYX_BENCHMARKS_NO_PROBE
+        return [];
+#else
+        var hits = new int[MaxHandler + 1];
+        for (var handler = 0; handler < hits.Length; handler++)
+        {
+            hits[handler] = Interlocked.Exchange(ref HandlerHits[handler], 0);
+        }
+
+        return hits;
+#endif
+    }
+
+    /// <summary>
+    ///     Returns the number of the handler the last <see cref="Hit(int)" /> since the previous call recorded (0 when there was none) and
+    ///     clears it: <c>--verify</c> clears it before each call of a dispatch-scaling sequence and reads it after, so a dispatch that sends
+    ///     one request type to another type's handler fails even when the two types appear equally often. Always 0 in a build without the
+    ///     probe.
+    /// </summary>
+    public static int TakeLastHandler()
+    {
+#if KERYX_BENCHMARKS_NO_PROBE
+        return 0;
+#else
+        return Interlocked.Exchange(ref _lastHandler, 0);
+#endif
+    }
 
     /// <summary>
     ///     Throws unless calls are being counted: the probe must be compiled in (no <c>KeryxBenchmarksProbe=false</c>) and its switch set.

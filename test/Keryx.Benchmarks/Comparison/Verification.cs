@@ -11,7 +11,9 @@ namespace Keryx.Benchmarks.Comparison;
 ///     real-world scenarios also validator calls, repository lookups, SQLite queries and formatted log messages) against the scenario's
 ///     <see cref="ExpectAttribute" />, so a library that is not configured to run the scenario's behaviors fails here instead of looking fast
 ///     in the results. The same check runs in the NativeAOT build (this project published with NativeAOT and run with <c>--verify</c>), where a
-///     subject that is n/a under NativeAOT (<see cref="NativeAot" />) is reported and skipped instead of called.
+///     subject that is n/a under NativeAOT (<see cref="NativeAot" />) is reported and skipped instead of called. Each dispatch-scaling benchmark
+///     (<see cref="DispatchScaleBenchmark" />) also runs its whole request sequence once, and every handler's hits must match its request
+///     type's count in the sequence (<see cref="CheckSequenceAsync" />).
 /// </summary>
 internal static class Verification
 {
@@ -21,6 +23,10 @@ internal static class Verification
     /// </summary>
     public static readonly IReadOnlyList<Scenario> Scenarios =
     [
+        Scenario.Of<DispatchScale100>(),
+        Scenario.Of<DispatchScale1000>(),
+        Scenario.Of<DispatchScale20>(),
+        Scenario.Of<DispatchScale50>(),
         Scenario.Of<PublishTo1>(),
         Scenario.Of<PublishTo100>(),
         Scenario.Of<PublishTo25>(),
@@ -113,6 +119,11 @@ internal static class Verification
                         }
                     }
 
+                    if (benchmark is DispatchScaleBenchmark dispatch)
+                    {
+                        failures.AddRange(await CheckSequenceAsync(dispatch, method, expect));
+                    }
+
                     checkedCount++;
                 }
             }
@@ -136,6 +147,77 @@ internal static class Verification
         var outcome = failures.Count == 0 ? "all passed" : $"{failures.Count} failed";
         Console.WriteLine($"Verified {checkedCount} comparison benchmarks ({runtime}{skipped}): {outcome}.");
         return failures.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    ///     A dispatch-scaling benchmark (owner decision 54) over its whole request sequence, once from the start: every call returns the
+    ///     expected result and reaches the handler of its own request type (each handler passes its own number to
+    ///     <see cref="Probe.Hit(int)" />, read back per call with <see cref="Probe.TakeLastHandler" />), and each handler is hit exactly as
+    ///     often as its request type appears in the sequence, so a library that sends a request to another type's handler fails here, even
+    ///     when two crossed types appear equally often.
+    /// </summary>
+    private static async Task<List<string>> CheckSequenceAsync(DispatchScaleBenchmark benchmark, MethodInfo method, ExpectAttribute expect)
+    {
+        var failures = new List<string>();
+        var name = $"{benchmark.GetType().Name}.{method.Name} (sequence)";
+        var expected = new int[Probe.MaxHandler + 1];
+        foreach (var handler in benchmark.Handlers)
+        {
+            expected[handler]++;
+        }
+
+        benchmark.Rewind();
+        _ = Probe.Take();
+        _ = Probe.TakeHandlers();
+        try
+        {
+            var crossed = 0;
+            for (var call = 0; call < benchmark.Handlers.Length; call++)
+            {
+                _ = Probe.TakeLastHandler();
+                var (result, _) = await InvokeAsync(benchmark, method);
+                if (result != expect.Result)
+                {
+                    failures.Add($"{name}: call {call + 1} returned {result}, expected {expect.Result}");
+                    break;
+                }
+
+                // Rewind set the position to 0, so call i sends a request of type Handlers[i].
+                var hit = Probe.TakeLastHandler();
+                if (hit != benchmark.Handlers[call] && crossed++ < 5)
+                {
+                    failures.Add($"{name}: call {call + 1}: request of type {benchmark.Handlers[call]} reached handler {hit}");
+                }
+            }
+
+            if (crossed > 5)
+            {
+                failures.Add($"{name}: {crossed} calls in all reached another type's handler");
+            }
+        }
+        catch (Exception exception)
+        {
+            var thrown = exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
+            failures.Add($"{name}: threw {thrown}");
+            return failures;
+        }
+
+        var total = Probe.Take();
+        if (total != benchmark.Handlers.Length * expect.Hits)
+        {
+            failures.Add($"{name}: {total} hits over {benchmark.Handlers.Length} calls, expected {benchmark.Handlers.Length * expect.Hits}");
+        }
+
+        var actual = Probe.TakeHandlers();
+        var wrong = Enumerable.Range(1, Probe.MaxHandler).Where(handler => actual[handler] != expected[handler]).ToList();
+        if (wrong.Count > 0)
+        {
+            var shown = string.Join(", ", wrong.Take(5).Select(handler => $"handler {handler} hit {actual[handler]}, expected {expected[handler]}"));
+            failures.Add($"{name}: {wrong.Count} handlers hit the wrong number of times ({shown}{( wrong.Count > 5 ? ", ..." : "" )})");
+        }
+
+        benchmark.Rewind();
+        return failures;
     }
 
     private static async ValueTask<(int Result, string? Name)> InvokeAsync(ComparisonBenchmark benchmark, MethodInfo method) =>

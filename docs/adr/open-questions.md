@@ -42,7 +42,8 @@ decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measur
 OQ-79, decided by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review, both open.
 OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
 the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78, decided by the owner the
-same day (decision 49), comes at the end.
+same day (decision 49), comes at the end. OQ-86 was raised while implementing owner decision 54 (the dispatch-scaling benchmarks, the
+same day), open, and OQ-87 by its review, open.
 
 ## Open
 
@@ -110,6 +111,53 @@ is not reported, but one that repeats exactly in two consecutive windows would b
 - **Proposal:** make the scope probes return each scenario's window sequence with its bytes, and have the three tests include the
   sequences of the scenarios they compare in their failure messages, so a recurrence shows which windows carried the extra bytes and
   whether they repeated. Alternative: close this as not reproducible. Needs a decision.
+
+### OQ-86: ZeroAlloc.Mediator has no generic `Send` for the dispatch-scaling benchmarks (2026-11-28)
+
+Raised while implementing owner decision 54 (the dispatch-scaling benchmarks: `Send` of a seeded sequence of 1,024 requests over 20, 50,
+100 and 1,000 request types through each library's generic entry point). The decision lists ZeroAlloc.Mediator's `IMediator` among the
+generic entry points, but ZeroAlloc.Mediator 7.0.1 has none: its generated `IMediator` and static `Mediator` class have one `Send`
+overload per request type, chosen at compile time, and no `Send(IRequest<TResponse>)` or `Send(object)`. Checked in the generator's
+output for `Keryx.Benchmarks.ZeroAllocMediator` and for the 1,000-type subject (2,000 `Send` methods, an overload per type in the static
+class and in `MediatorService`, none generic), and in the package's README ("Dispatch is a generated, strongly-typed overload per request
+type"). A request whose type is known only at run time, as every request of the scenario's sequence is, cannot be sent through it
+without a dispatch the caller writes. Immediate.Handlers, which the decision makes n/a for having no generic entry point, is in the same
+position.
+
+- **Interim:** the `ZeroAlloc_IMediator` rows stay, behind a caller-side dispatch generated into each ZeroAlloc.Mediator subject
+  (`ZeroAllocDispatch.cs`, `ZeroAllocDispatch.Send(IMediator, IRequest<int>)`): the baseline's dispatch (a type pattern per sealed type
+  up to 32 types, a `FrozenDictionary<Type, int>` index switch above, as Keryx's generated `Send`), each arm calling `IMediator`'s
+  overload for its type in a method that is not inlined. Those rows measure the baseline's dispatch plus ZeroAlloc.Mediator's typed
+  `IMediator` call, not a dispatch of the library's own; the scenario classes' summaries and the subject's header say so.
+- **Proposal:** keep the rows, labelled in the README as ZeroAlloc.Mediator's `IMediator` behind a hand-written dispatch: they show what
+  an application that sends requests of run-time types pays with that library. Alternative: n/a, as Immediate.Handlers (drop the
+  benchmark method and `ZeroAllocDispatch.cs`; the ZeroAlloc.Mediator subject projects then have no use and go too). Needs a decision.
+
+### OQ-87: What allocates the NativeAOT benchmark process's per-iteration floor is not known (2026-11-28)
+
+Raised by the review of owner decision 54's code. The NativeAOT Dry job reported 720 B for `DispatchScale1000.Keryx_Generic` (0 B for
+the baseline at the same size and for Keryx at 20, 50 and 100 types, and under the JIT); a rerun of the four classes from the same build
+reported 1,008 B for Keryx at 100 and 1,000 types and 0 B at 20 and 50, and moved MediatorScoped's 20-type row from 3,192 to 8,048 B.
+The Dry job's GC line is BenchmarkDotNet's extra statistics iteration, one call made after the measured one, so the first call, which
+builds Keryx's static `FrozenDictionary<Type, int>` (215,840 B at 1,000 types, 29,720 B at 100), is not in it. Checked:
+
+- A NativeAOT probe (the `Dispatch1000.KeryxHost`, `Dispatch100.KeryxHost` and `Dispatch1000.Baseline` subjects published with
+  `KeryxBenchmarksProbe=false`, the seed-54 sequence, `GC.GetTotalAllocatedBytes(precise: true)` around each `Send`, three runs) reads
+  0 B for every call after the first, for Keryx and the baseline, in the first pass and the second.
+- The alloc-check runs (NativeAOT, 102,400 calls per iteration) give Keryx and the baseline identical GC lines at every size: 672 B per
+  iteration at 20 types, 1,008 B at 50, 100 and 1,000.
+
+So the bytes are not allocated by Keryx's dispatch: they are a per-iteration amount of the BenchmarkDotNet NativeAOT process (its
+`GetTotalAllocatedBytes` is process-wide), the same for a row that allocates nothing, and with one call per iteration it shows up in the
+rounded column of whichever rows it lands on. What allocates it (a runtime or BenchmarkDotNet thread, and why it differs between 20 and
+50 types and from run to run) is not known.
+
+- **Interim:** the README's NativeAOT tables for the dispatch-scaling rows take bytes from the GC lines over the measured run's
+  invocations (the `tables.py` approach), set against the baseline's at the same size; a row whose bytes equal the baseline's allocates
+  0 B per call. The Dry job's `Allocated` column is not read as a per-call allocation.
+- **Proposal:** keep the interim rule and, before the measured run, look for the floor's source with an allocation listener in the
+  NativeAOT benchmark process (an `EventListener` on the GC's `AllocationTick` events around the Baseline row's iterations), and record
+  it here. Needs a decision only if the floor turns out to come from the measured code.
 
 ## Decided
 

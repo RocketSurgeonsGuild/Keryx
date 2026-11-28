@@ -19,7 +19,8 @@ fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84
 (2026-11-28: scope allocation probes warm up until two windows agree, OQ-80 decided; OQ-85 raised); updated for owner decision 52
 (2026-11-28: fixed NativeAOT invocation counts for the direct call's publish to 25, 50 and 100 handlers, OQ-81 decided); updated for
 owner decision 53 (2026-11-28: the typed `Send` with a yielding handler bisected, the thread-pool hop, OQ-82 decided); updated for owner
-decision 49 (2026-11-28: bounded scope state layouts above 32 pipelines with a context measured and not adopted, OQ-78 decided).
+decision 49 (2026-11-28: bounded scope state layouts above 32 pipelines with a context measured and not adopted, OQ-78 decided);
+updated for owner decision 54 (2026-11-28: the dispatch-scaling benchmark code, not yet measured; OQ-86 and OQ-87 raised).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -474,7 +475,50 @@ check that each scope starts empty and builds its own contexts was added after t
 Build, 1,622 tests and `--verify` (352, net10.0 and net11.0, and padded) pass; no snapshot changed. Details: open-questions, OQ-78 (at the
 end); the reports are in the session scratchpad (`oq78/`, `results.md`).
 
+## Done: the dispatch-scaling benchmark code (owner decision 54, 2026-11-28; not yet measured)
+
+`DispatchScale20`, `DispatchScale50`, `DispatchScale100` and `DispatchScale1000` (`Comparison/DispatchScaleBenchmarks.cs`) send the next
+request of a 1,024-request sequence (`Comparison/DispatchScaleBenchmark.cs`, `DispatchSequence`: every type once plus random picks,
+shuffled, from one fixed seed, so every library at a size sends the same sequence) through each library's generic entry point from the
+long-lived scope: `Baseline` (the floor, a hand-written dispatch of Keryx's shape over the same types calling static handlers that are not
+inlined), `Keryx_Generic`, `MediatorScoped_Generic`, `MediatorSingleton_Generic` (from the root), `MediatR_Generic` and
+`ZeroAlloc_IMediator` (behind a caller-side dispatch: its `IMediator` has no generic `Send`, OQ-86, open); Immediate.Handlers is n/a.
+Each size is one project per library (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, 24 projects in `Keryx.slnx`), written
+with their project files, `test/Keryx.Benchmarks/DispatchScaleSubjects.props` and the classes by
+`test/benchmark-subjects/GenerateDispatchScale.cs`, whose `-- --check` (which also checks that `Keryx.slnx` lists every project) CI runs in
+the step that checks the fan-out files. Keryx's generic `Send` is the type-pattern switch at 20 and the index switch at 50, 100 and 1,000;
+Mediator 3.0.2 looks up a `FrozenDictionary<Type, object>` of handler wrappers at every size; MediatR is reflection and n/a under NativeAOT.
+`Probe.Hit(int)` counts per handler number and keeps the last one (`Probe.TakeLastHandler`), and `--verify` runs every subject over its
+whole sequence and checks, call by call, that each request reached its own type's handler, then each handler's hits (crossing two
+handlers' probe numbers in the `Dispatch1000.Baseline` and `Dispatch20.KeryxHost` subjects, two types that appear equally often, fails
+it; the totals alone did not); `GenerateDispatchScale.cs -- --check` also fails on a `.cs` or `.csproj` file, folder or `Keryx.slnx`
+entry under `Keryx.Benchmarks.Dispatch*` it does not write (without `--check` it deletes the files and folders):
+376 comparison benchmarks pass under the JIT (net10.0 and net11.0), 337 under NativeAOT with 39 n/a. Build and 1,622 tests pass. Dry runs
+of the four classes pass under the JIT (24 benchmarks, 42 s) and NativeAOT (20, 113 s, one native build of 107 s). The solution's clean
+build went from 16 to 38 s (no-op 2.3 to 3.3 s; the 1,000-type ZeroAlloc.Mediator subject's generator is the longest project), the test
+run from 48 to 52 s, CI's benchmark build from 16 to 33 s and the NativeAOT publish from 47 to 104 s. The README's tables for them come
+with the measured run. The NativeAOT Dry job's `Allocated` column is not 0 B for some Keryx rows (720 B for
+`DispatchScale1000.Keryx_Generic` in the first Dry run, 1,008 B for `DispatchScale100` and `DispatchScale1000` and 0 B for the others
+in a rerun; MediatorScoped's 20-type row 3,192 B, then 8,048 B), and it is not Keryx's code: the Dry job's GC line covers one call made
+after the measured one (BenchmarkDotNet's extra statistics iteration), not the first call, which builds the static type table (215,840 B
+at 1,000 types, 29,720 B at 100); a NativeAOT probe of the same subjects (`GC.GetTotalAllocatedBytes(precise: true)` around each `Send`
+of the seed-54 sequence, three runs) reads 0 B for every later call of Keryx and of the baseline at 100 and 1,000 types; and in the
+alloc-check runs (102,400 calls per iteration) Keryx's GC lines equal the baseline's byte for byte at every size, 672 B per iteration
+at 20 types and 1,008 B at 50, 100 and 1,000, the NativeAOT process's per-iteration floor. What allocates that floor in BenchmarkDotNet's
+NativeAOT process is not known (OQ-87, open). The measured run's README tables take Keryx's bytes from the GC lines (the `tables.py`
+approach) and set them against the baseline's at the same size, not from the rounded column.
+
 ## Decisions for the owner
+
+**OQ-87** is open ([open-questions.md](adr/open-questions.md)): the NativeAOT Dry job shows 720 B or 1,008 B for some Keryx
+dispatch-scaling rows; a NativeAOT probe reads 0 B per call for Keryx and the baseline, and the alloc-check runs give them identical GC
+lines (672 B per iteration at 20 types, 1,008 B above), so the bytes are the benchmark process's per-iteration floor, whose source is
+not known; the proposal reads Keryx's bytes from the GC lines against the baseline's and looks for the floor's source with an
+allocation listener before the measured run.
+
+**OQ-86** is open ([open-questions.md](adr/open-questions.md)): decision 54 lists ZeroAlloc.Mediator's `IMediator` as a generic entry
+point, but it has only an overload per request type; its dispatch-scaling rows send through a caller-side dispatch of the baseline's
+shape for now, and the proposal keeps them so labelled (alternative: n/a, as Immediate.Handlers).
 
 **OQ-85** is open ([open-questions.md](adr/open-questions.md)): one full test run read 28 B per scope too many in one scope probe
 (OQ-80), and the cause OQ-80 inferred is ruled out by measurement; the proposal makes the scope probes report each scenario's window
