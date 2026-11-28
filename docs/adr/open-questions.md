@@ -38,10 +38,10 @@ trade-off) and "Handlers are not registered" (owner decisions 42, 44 and 45, the
 decision 47 and OQ-79 while implementing decision 44 (OQ-79 is decided, below). "Handlers and behaviors share a context's services" (owner decision
 43, the same day) follows, and "Publish to 25, 50 and 100 handlers" (owner decision 41, with decision 48's note, the same day) comes
 last; OQ-80 and OQ-81 were raised while implementing it (both decided, below). The full run after those
-decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82, open. OQ-79, decided
-by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review, both open. OQ-80,
-decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
-the same day (decision 52), comes at the end.
+decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82 (decided, below).
+OQ-79, decided by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review, both open.
+OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
+the same day (decision 52), follows, and OQ-82, decided by the owner the same day (decision 53), comes at the end.
 
 ## Open
 
@@ -71,30 +71,6 @@ with many pipelines (decision 41's 25, 50 and 100 notification handlers in the b
   others in the non-inlined create method (smaller inlined code; the four-slot chain is the suspect for the generic row, unverified), or
   chunked pages of 16 fields allocated on first use. Alternative: accept the per-field layout for every size and document the 8 B per
   pipeline. Needs a decision.
-
-### OQ-82: Keryx's typed `Send` with a yielding handler measures slower under the JIT (2026-11-28)
-
-The full run after the scope-cost rework ("Full benchmark run", third run, at bdaf06f) shows a pattern decision 37's run showed in one class
-only (below): under the JIT, Keryx's typed overload measured 1,064 to 1,180 ns in all six yielding classes (`SendYieldDepth0`, `1`, `3`,
-`8`, `SendUnitYieldValueTask`, `SendUnitYieldTask`), 1.11 to 1.47 times the direct call (796 to 966 ns), while its `IMediator` rows measured
-862 to 946 ns and every other subject 804 to 1,006 ns; the allocations are the same as the direct call's (112 to 113 B, 96 B). A re-run of
-`SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask` on the quiet machine reproduced it: typed 1,259.8, 1,221.5 and 1,176.4 ns
-(standard deviations 110.8, 78.0 and 54.3 ns), `IMediator` 880.3, 837.8 and 878.0 ns, the direct call 929.8, 895.6 and 860.5 ns (the session
-scratchpad's `bench-final-3/jit/yield-check`). Decision 37's run at 3575a50 showed it in one class only (`SendUnitYieldTask`: typed 1,202
-ns, the direct call 907 ns, 1.33 times); in the other five typed was below the direct call or within 3% of it (`SendUnitYieldValueTask`:
-1,229 ns against 1,195 ns), and `IMediator` measured above typed in all six (typed 1,202 to 1,297 ns, the direct call 907 to 1,391 ns,
-`IMediator` 1,304 to 1,730 ns), so the evidence that the pattern is new to the rework rests on five classes; the NativeAOT run of bdaf06f
-does not show it (typed 771 to 839 ns, the direct call 676 to 895 ns). The commits between the two runs are the scope-cost rework (737ffa7,
-decision 46; 4599b45, decisions 42, 44 and 45; 86794a7, decision 43) and the fan-out benchmarks (bdaf06f, which changed no code the yielding
-classes run). The time of these rows is a thread-pool hop of `Task.Yield()` and moves by a few hundred nanoseconds between runs, so this may
-be how the hop lands for the typed benchmark method rather than work Keryx adds, but it is the only row that moved in every class, twice,
-and the `IMediator` path that ends in the same pipeline did not.
-
-- **Interim:** nothing changes. The README reports it in the notes on reading the yielding rows; the release run checks it again.
-- **Proposal:** measure the three classes at 737ffa7, 4599b45 and 86794a7 (and 2c97e91, before the rework) interleaved on a quiet
-  machine to find the commit, then compare the typed `Send` path the yielding pipeline compiles to (generated source and a
-  `DOTNET_JitDisasm` listing of the benchmark method) before and after it, and fix it if the generated code is the cause; if it is not
-  (the same code, the hop alone), record that and close this. Needs a decision.
 
 ### OQ-83: A handler class named like a generated member (2026-11-28)
 
@@ -2473,7 +2449,8 @@ rewritten for the rework. Done:
   for every row; the sync publish to 100 handlers 272 ns (the direct call 197 ns, Mediator 340 to 381 ns); the async publishes within
   10% of the direct call for every subject.
 - **Found:** Keryx's typed overload with a yielding handler measured 1.11 to 1.47 times the direct call in all six yielding classes
-  under the JIT, while `IMediator` did not, and a re-run of three of them reproduced it (`bench-final-3/jit/yield-check`); OQ-82, open.
+  under the JIT, while `IMediator` did not, and a re-run of three of them reproduced it (`bench-final-3/jit/yield-check`); OQ-82,
+  decided by the owner (decision 53, at the end): the same generated and Tier-1 code at every commit, the thread-pool hop.
   Generic `Stream` at depth 0 does not show decision 22's slowdown (`IMediator` 630.3 ns, typed 629.5 ns, the direct call 630.4 ns).
 
 Folded into the README (Benchmarks: every table, the date, commit and run notes, the fan-out tables, the scope-per-request and NativeAOT
@@ -3497,3 +3474,95 @@ included them, and nothing tests or guards against it: the Dry job runs one invo
 
 Folded into the ADR (status, twenty-second amendment; Benchmarks, NativeAOT), the brief (Phase 8), the README (Benchmarks, the
 NativeAOT notes, the 100 handler direct-call cell and the run instructions) and whats-left.md. No term changes.
+
+### OQ-82: Keryx's typed `Send` with a yielding handler measures slower under the JIT (2026-11-28)
+
+The full run after the scope-cost rework ("Full benchmark run", third run, at bdaf06f) shows a pattern decision 37's run showed in one class
+only (above): under the JIT, Keryx's typed overload measured 1,064 to 1,180 ns in all six yielding classes (`SendYieldDepth0`, `1`, `3`,
+`8`, `SendUnitYieldValueTask`, `SendUnitYieldTask`), 1.11 to 1.47 times the direct call (796 to 966 ns), while its `IMediator` rows measured
+862 to 946 ns and every other subject 804 to 1,006 ns; the allocations are the same as the direct call's (112 to 113 B, 96 B). A re-run of
+`SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask` on the quiet machine reproduced it: typed 1,259.8, 1,221.5 and 1,176.4 ns
+(standard deviations 110.8, 78.0 and 54.3 ns), `IMediator` 880.3, 837.8 and 878.0 ns, the direct call 929.8, 895.6 and 860.5 ns (the session
+scratchpad's `bench-final-3/jit/yield-check`). Decision 37's run at 3575a50 showed it in one class only (`SendUnitYieldTask`: typed 1,202
+ns, the direct call 907 ns, 1.33 times); in the other five typed was below the direct call or within 3% of it (`SendUnitYieldValueTask`:
+1,229 ns against 1,195 ns), and `IMediator` measured above typed in all six (typed 1,202 to 1,297 ns, the direct call 907 to 1,391 ns,
+`IMediator` 1,304 to 1,730 ns), so the evidence that the pattern is new to the rework rests on five classes; the NativeAOT run of bdaf06f
+does not show it (typed 771 to 839 ns, the direct call 676 to 895 ns). The commits between the two runs are the scope-cost rework (737ffa7,
+decision 46; 4599b45, decisions 42, 44 and 45; 86794a7, decision 43) and the fan-out benchmarks (bdaf06f, which changed no code the yielding
+classes run). The time of these rows is a thread-pool hop of `Task.Yield()` and moves by a few hundred nanoseconds between runs, so this may
+be how the hop lands for the typed benchmark method rather than work Keryx adds, but it is the only row that moved in every class, twice,
+and the `IMediator` path that ends in the same pipeline did not.
+
+- **Interim:** nothing changes. The README reports it in the notes on reading the yielding rows; the release run checks it again.
+- **Proposal:** measure the three classes at 737ffa7, 4599b45 and 86794a7 (and 2c97e91, before the rework) interleaved on a quiet
+  machine to find the commit, then compare the typed `Send` path the yielding pipeline compiles to (generated source and a
+  `DOTNET_JitDisasm` listing of the benchmark method) before and after it, and fix it if the generated code is the cause; if it is not
+  (the same code, the hop alone), record that and close this. Needs a decision.
+- **Decision** (owner decision 53, 2026-11-28): bisect and fix. Measure `SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask`
+  under the JIT at 2c97e91, 737ffa7, 4599b45 and 86794a7 (and HEAD), interleaved, on a quiet machine, to find the commit where the typed
+  `Send` with a yielding handler slows; compare the generated typed path and a `DOTNET_JitDisasm` listing of the benchmark method
+  before and after; fix it if the generated code is the cause (no regression elsewhere), else record that it is the thread-pool hop
+  and close.
+- **Measured** (2026-11-28, 12:31 to 13:12; the session scratchpad's `oq82/`, script `oq82/scripts/run.sh`). Each commit ran from a
+  `git archive` copy (`oq82/src-<commit>`): the five above, with 97df404 as HEAD, and bdaf06f, the one commit between 86794a7 and HEAD
+  that changed the benchmark runner (the fan-out classes). Four rounds; each round ran every commit once, the order rotated and reversed
+  from round to round; one BenchmarkDotNet invocation per commit per round ran the `Baseline`, `Keryx_Typed` and `Keryx_Generic` rows of
+  the three classes (`--filter`) with the README's settings (LaunchCount=1, WarmupCount=5, IterationCount=15, IterationTime=200ms).
+  Before each invocation the script waited until no dotnet-related process was busy (three samples 10 s apart), and a watcher sampled
+  every 3 s for a busy build, test or benchmark process outside its own process tree; MSBuild node reuse, the MSBuild server and shared
+  compilation were off. The watcher saw one sample in the 41 minutes (12:36:38, another process's MSBuild node at 31% CPU), between two
+  invocations (4599b45 ended at 12:36:23, 86794a7 started at 12:36:53 after its quiet wait), so none of the 24 invocations overlapped and
+  none was re-run. Means of the four rounds (ns; `oq82/summary-rounds1-4.md` has every round with its standard deviations):
+
+    | Class, row                       | 2c97e91 | 737ffa7 | 4599b45 | 86794a7 | bdaf06f | 97df404 |
+    | -------------------------------- | ------: | ------: | ------: | ------: | ------: | ------: |
+    | `SendYieldDepth0`, direct call   |   1,131 |   1,019 |   1,169 |   1,131 |     912 |     925 |
+    | `SendYieldDepth0`, typed         |     900 |     871 |     931 |   1,053 |     895 |     904 |
+    | `SendYieldDepth0`, `IMediator`   |     896 |     888 |     966 |     996 |     883 |     910 |
+    | `SendYieldDepth3`, direct call   |     904 |     925 |     920 |   1,016 |     916 |     969 |
+    | `SendYieldDepth3`, typed         |     947 |     899 |     915 |     947 |     930 |     944 |
+    | `SendYieldDepth3`, `IMediator`   |     893 |     906 |     935 |     935 |     956 |     943 |
+    | `SendUnitYieldTask`, direct call |   1,006 |   1,034 |   1,062 |   1,026 |     988 |   1,026 |
+    | `SendUnitYieldTask`, typed       |   1,098 |   1,095 |   1,078 |   1,027 |   1,198 |   1,195 |
+    | `SendUnitYieldTask`, `IMediator` |   1,273 |   1,277 |   1,228 |   1,272 |   1,246 |   1,222 |
+
+    In `SendYieldDepth0` and `SendYieldDepth3` no commit shows the pattern: at HEAD the typed overload measured 904 and 944 ns, `IMediator`
+    910 and 943 ns, the direct call 925 and 969 ns, and the typed rows of the eight rounds at bdaf06f and HEAD stayed between 847 and 969
+    ns; the third run's 1,129 and 1,069 ns, and its re-run's 1,260 and 1,222 ns, did not come back at any commit. The rework commits' means
+    move within the rounds' spread (86794a7's 1,053 ns includes a round in which all three rows of `SendYieldDepth0` measured 1,274 to 1,333
+    ns). In `SendUnitYieldTask` the typed row moved once, at bdaf06f: 1,157 to 1,243 ns in all eight rounds at bdaf06f and HEAD, against 959
+    to 1,204 ns in the sixteen rounds at the four commits before it, while `IMediator` and the direct call did not move; the typed overload
+    measured 0.81 to 0.88 times `IMediator` before and 0.96 to 0.98 times after, still below it. bdaf06f changed no Keryx code and no
+    generated code, only `test/Keryx.Benchmarks` (the fan-out project references, `Subjects(bool fanOut)`, the fan-out classes, which these
+    classes do not build).
+
+- **Generated code** (`oq82/gen-<commit>`, emitted with `EmitCompilerGeneratedFiles` from each copy's benchmark host): the host
+  generator's members for the six yielding requests (the typed `Send` overloads, `__Send7` to `__Send12`, `__Dispatch7` to
+  `__Dispatch12` and the link structs, extracted to `oq82/typed-yield-<commit>.cs`) and the six yielding handler partials are
+  byte-identical at 2c97e91, 737ffa7, 4599b45, 86794a7 and 97df404; `src/Keryx` changed only a doc comment (`IMediator.cs`) between
+  2c97e91 and HEAD. At every commit the typed path of `YieldPing0` is `Send` (`ArgumentNullException.ThrowIfNull`), `__Send7`, the
+  handler's `InvokeAsync`, the handler; the yielding pipelines have no context (static handlers, behaviors that inject nothing), so the
+  rework's scope state is never read on them.
+- **JIT** (`oq82/disasm/<commit>`, script `oq82/scripts/disasm.sh`): `DOTNET_JitDisasm` (with `DOTNET_JitDisasmDiffable=1`) of every
+  method of the three classes and of `UnitAdapter`, from one short BenchmarkDotNet run per commit (WarmupCount=3, IterationCount=3; not
+  a measured run). With the embedded address bits (`movk ..., LSL #32`) and the PGO call counts masked (`norm/`), the Tier-1 code of
+  `Keryx_Typed` and `Keryx_Generic` is the same at all six commits in all three classes (`oq82/disasm-comparison.txt`). The only
+  differences are `UnitAdapter.ToUnit`'s block layout, which also differs between the typed and the `IMediator` process of one commit
+  (at four of the six commits), and is the same in the typed process at 2c97e91, 86794a7, bdaf06f and HEAD, whose typed rows measured
+  1,098, 1,027, 1,198 and 1,195 ns; and one direct-call listing (`SendYieldDepth3.Baseline` at 737ffa7, a thread-static helper call
+  in place of the inline thread-local read).
+- **Closed** (no code change): the generated code is not the cause. `Keryx_Typed` runs the same generated path and the same Tier-1 code
+  before and after the rework; the depth rows did not reproduce, and the one row that moved reproducibly moved at a commit that changed
+  neither Keryx nor its generated code. The time is the thread-pool hop of `Task.Yield()`, and how it lands for each benchmark process. The
+  typed benchmark method inlines the start of the handler's async state machine (636 bytes of Tier-1 code at depth 0, against 96 for
+  `IMediator`, which calls the generated dispatch through the interface), so the two rows do not run the same code around the hop; that may
+  be why they land differently (unverified), and neither allocates more. The README keeps the third run's yielding rows and says so in its
+  notes; the release run no longer checks this entry. No generator, test or snapshot changed.
+- **Checks.** Build (no warnings), the 1,620 tests (810 per target framework) and `--verify` (352 under the JIT, net10.0 and net11.0)
+  pass; no snapshot changed. The reports are in the session scratchpad: `oq82/runs/round{1,2,3,4}/<commit>` (`results` with the
+  CSV, GitHub markdown and HTML reports, the BenchmarkDotNet logs and `run-1.log`), `oq82/summary-rounds1-4.md` (from
+  `oq82/scripts/summarize.py`), `oq82/status.txt`, `oq82/overlap.log`, `oq82/disasm`, `oq82/disasm-comparison.txt`, `oq82/gen-<commit>`,
+  `oq82/typed-yield-<commit>.cs`, `oq82/build.log`, `oq82/test.log` and `oq82/verify-net{10,11}.0.log`.
+
+Folded into the ADR (status, twenty-third amendment; Benchmarks), the brief (Phase 8), the README (Benchmarks, the notes on the
+yielding rows) and whats-left.md. No term changes.

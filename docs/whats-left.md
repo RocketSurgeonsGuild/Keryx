@@ -17,7 +17,8 @@ OQ-80 and OQ-81); updated for the third full benchmark run (2026-11-28, at bdaf0
 refreshed, the fan-out tables added; OQ-81 measured, OQ-82 raised); updated for owner decision 50 (2026-11-28: injected-parameter
 fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84 by its review); updated for owner decision 51
 (2026-11-28: scope allocation probes warm up until two windows agree, OQ-80 decided; OQ-85 raised); updated for owner decision 52
-(2026-11-28: fixed NativeAOT invocation counts for the direct call's publish to 25, 50 and 100 handlers, OQ-81 decided).
+(2026-11-28: fixed NativeAOT invocation counts for the direct call's publish to 25, 50 and 100 handlers, OQ-81 decided); updated for
+owner decision 53 (2026-11-28: the typed `Send` with a yielding handler bisected, the thread-pool hop, OQ-82 decided).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -385,7 +386,7 @@ handlers 144 and 316 ns with 560 B and 816 B (164 and 570 ns, 560 B and 1,336 B;
 and 4,615 ns with 25, 50 and 100 handlers (ZeroAlloc.Mediator 1,687, 3,322 and 6,956 ns); the long-lived rows within the run-to-run
 spread. Under NativeAOT the pilot measured `PublishTo{25,50,100}.Baseline` (OQ-81's case did not occur). It raised OQ-82: under the JIT
 Keryx's typed `Send` with a yielding handler measured 1.11 to 1.47 times the direct call in all six yielding classes, reproduced in a
-re-run, while `IMediator` did not. A script checks that each of the README's 22 tables (202 rows) is one of the generated tables.
+re-run, while `IMediator` did not (decided below: the thread-pool hop). A script checks that each of the README's 22 tables (202 rows) is one of the generated tables.
 Details: open-questions, "Full benchmark run" (third run); the reports are in the session scratchpad (`bench-final-3/jit`,
 `bench-final-3/aot`).
 
@@ -434,6 +435,21 @@ off: each exit 0, nine benchmarks; the Baseline rows show their `InvocationCount
 `InvocationCount`. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed. Details: open-questions,
 OQ-81 (at the end); the reports are in the session scratchpad (`oq81/`).
 
+## Done: the typed `Send` with a yielding handler bisected (owner decision 53, 2026-11-28)
+
+OQ-82 is closed with no code change. Four interleaved rounds of `SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask`
+(`Baseline`, `Keryx_Typed`, `Keryx_Generic`) ran under the JIT with the README's settings at 2c97e91 (before the rework), 737ffa7,
+4599b45, 86794a7, bdaf06f (the fan-out runner) and 97df404 (HEAD), each from a `git archive` copy, the order rotating every round. Each
+run waited for 30 s with no other dotnet process busy and was watched every 3 s; none of the 24 runs overlapped another process, and
+MSBuild node reuse was off. The depth classes did not show the pattern at any commit: at HEAD typed measured 904 and 944 ns, `IMediator`
+910 and 943 ns, the direct call 925 and 969 ns. `SendUnitYieldTask`'s typed row moved once, at bdaf06f, from 1,027 to 1,098 ns (means of
+four rounds) to 1,198 and 1,195 ns at bdaf06f and HEAD, still below `IMediator` (1,222 to 1,277 ns at every commit); bdaf06f changed
+only the benchmark runner. The generated typed paths and handler partials of the six yielding requests are byte-identical at every
+commit, and `DOTNET_JitDisasm` shows the same Tier-1 code for `Keryx_Typed` and `Keryx_Generic` in all three classes at all six
+commits (embedded addresses and PGO counts masked). So the cause is the thread-pool hop of `Task.Yield()`. The README keeps the third
+run's rows, and its notes give the bisect. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed.
+Details: open-questions, OQ-82 (at the end); the reports are in the session scratchpad (`oq82/`).
+
 ## Decisions for the owner
 
 **OQ-85** is open ([open-questions.md](adr/open-questions.md)): one full test run read 28 B per scope too many in one scope probe
@@ -450,20 +466,14 @@ classes.
 (in a host, with injected parameters) or `__keryx_p_<parameterName>` of one of its parameters fails with CS0542 in its generated partial,
 since a member cannot be named like its type, and nothing reports it first; the proposal extends KRX015 to the class's own name.
 
-**OQ-82** is open ([open-questions.md](adr/open-questions.md)): under the JIT, Keryx's typed `Send` with a yielding handler measured
-1,064 to 1,180 ns in the third full run, 1.11 to 1.47 times the direct call, in every yielding class and again in a re-run, while its
-`IMediator` rows and every other subject did not; decision 37's run showed it in one class only (`SendUnitYieldTask`: typed 1,202 ns,
-the direct call 907 ns; in the other five typed was below the direct call or within 3% of it), and NativeAOT does not; the proposal finds
-the commit by
-measuring the rework's commits interleaved and compares the typed path's code before and after.
-
 **OQ-78** is open ([open-questions.md](adr/open-questions.md)): the scope state has one field per pipeline with a context (8 B each, in
 every scope that uses a context) because decision 47's slot cache measured slower on the long-lived path; the proposal keeps the fields
 up to a threshold and measures a lighter slot read or chunked pages above it. Until it is decided, decision 41's 25/50/100-handler
 benchmarks would add 8 B per new pipeline with a context to every Keryx scope-per-request row of the shared benchmark host, so they
 live in a fan-out host of their own.
 
-OQ-81 (decision 52: fixed NativeAOT invocation counts for `PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope
+OQ-82 (decision 53: the typed `Send` with a yielding handler is the thread-pool hop, closed with no code change), OQ-81 (decision 52:
+fixed NativeAOT invocation counts for `PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope
 allocation probes wait for two equal windows) are decided (above). OQ-76 (decision 38: the
 `ValidateOnBuild` trade-off accepted, no generator warning) and OQ-77 (decision 39: a fixed invocation count for the direct call's
 NativeAOT `Publish` to one handler) are decided (above), as are OQ-74 (decision 35), OQ-72 (decision 33), OQ-73 (decision 34)
@@ -534,7 +544,8 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   1,232 B, ZeroAlloc.Mediator 456 B and 840 B), and 2,112, 3,712 and 6,912 B for 25, 50 and 100 handlers (ZeroAlloc.Mediator 2,760,
   5,160 and 9,960 B), after owner decisions 42 to 44 (no handler registrations, static entries, shared context services). Decision 37's
   run, before them, measured 448 B, 1,408 B, 560 B and 1,336 B. Open-questions, "Full benchmark run" (third run), and the entries of
-  those decisions. Under the JIT the typed overload's yielding rows measure slower than the direct call's in this run (OQ-82, open).
+  those decisions. Under the JIT the typed overload's yielding rows measure slower than the direct call's in this run; a bisect found the
+  same generated and JIT code at every commit, so that is the thread-pool hop (owner decision 53, OQ-82).
 - **Publish baseline:** the direct call is non-async with an `async` fallback for handlers that do not complete synchronously; the
   README's Publish table shows 0.01 ns (inlined) and 0.64 ns for 1 and 5 handlers, against Keryx typed at 0.50 ns and 0.33 ns; under
   NativeAOT 0.07 ns (a fixed invocation count, decision 39, OQ-77) and 0.66 ns against 0.48 and 0.68 ns. With 25, 50 and 100 handlers
@@ -551,8 +562,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
 - Add `icons/keryx-icon-512.png`; the package picks it up when the file exists.
 - Keryx depends on a prerelease, `Specular.Scanning.Sources` 0.4.3-beta.2 (pinned exactly); move to a stable version when one ships.
 - Re-run the comparison benchmarks (JIT and NativeAOT) on the release candidate and update the README's numbers (its tables are from
-  the third full run at bdaf06f, 2026-11-28). That run checks OQ-82 again (the typed `Send` with a yielding handler under the JIT) if it
-  is still open.
+  the third full run at bdaf06f, 2026-11-28).
 - Generic `Stream` at depth 0 (owner decision 22, tracked for the release, not investigated now): after the type patterns (6e7465a)
   `StreamDepth0` through `IMediator` measured 20 to 60 ns (3 to 9%) slower than before, while its typed row, `StreamDepth3` and the generic
   `Stream<int>` dispatch code did not get worse (open-questions, "Requests are sealed"); code placement is the unverified suspect. The full

@@ -564,13 +564,17 @@ How to read them:
   by order of magnitude.
 - With a yielding handler, the time is the thread-pool hop of `Task.Yield()` and varies by a few hundred nanoseconds from run to run (804 to
   1,133 ns in the table below, 1,101 to 1,771 ns in decision 37's run and 844 to 1,384 ns in decision 32's); the allocation column is the
-  meaningful one. One pattern does show in this run: Keryx's typed overload measures 1,064 to 1,180 ns in every yielding scenario (the six
-  classes of the two tables), 1.11 to 1.47 times the direct call, while its `IMediator` rows measure 862 to 946 ns, with the same bytes. A
-  re-run of three of those classes reproduced it (1,260, 1,222 and 1,176 ns typed, 880, 838 and 878 ns through `IMediator`, the direct call
-  930, 896 and 861 ns); decision 37's run showed it in one class only (`SendUnitYieldTask`: typed 1,202 ns, the direct call 907 ns; in the
-  other five typed was below the direct call or within 3% of it), and NativeAOT does not (typed 771 to 839 ns). The cause is not known
-  yet (open-questions OQ-82). The direct call's 112 B (averaged over thread-pool work, so it moves by a byte or two between runs) is the
-  handler's own async state machine, so a library that shows the same adds nothing.
+  meaningful one. In this run Keryx's typed overload measured 1,064 to 1,180 ns in every yielding scenario (the six classes of the two
+  tables), 1.11 to 1.47 times the direct call, while its `IMediator` rows measured 862 to 946 ns, with the same bytes, and a re-run of
+  three of those classes repeated it. That is the hop too, not Keryx's code (owner decision 53, open-questions OQ-82): four interleaved
+  rounds of `SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask` at the commits before, during and after the scope-cost rework
+  found the same generated typed path and the same JIT code of the benchmark method at every commit. Averaged over those rounds, at
+  `bdaf06f` and at the latest commit the typed overload measured 895 and 904 ns at depth 0 and 930 and 944 ns at depth 3 (`IMediator`
+  883 and 910 ns, 956 and 943 ns). With the `async Task` handler it measured 1,198 and 1,195 ns, against 1,027 to 1,098 ns at the four
+  commits before, while `IMediator` measured 1,222 to 1,277 ns at every commit; that row moved at `bdaf06f`, which changed only the
+  benchmark runner. NativeAOT did not show the pattern (typed 771 to 839 ns). The tables keep this run's rows. The direct call's 112 B
+  (averaged over thread-pool work, so it moves by a byte or two between runs) is the handler's own async state machine, so a library
+  that shows the same adds nothing.
 - In the stream scenarios the direct call's 120 B is the handler's iterator. Each stream behavior adds its own iterator.
 - In the real-world scenarios the handler's work (the `Pong` it allocates, the log messages, the query) is in every row, the direct call
   included, so compare each row with the direct call rather than with zero.

@@ -554,8 +554,11 @@ are that third full run (2026-11-28, at bdaf06f, after owner decisions 41 to 46;
 then NativeAOT with a guard that waits for a quiet machine and re-runs a class another build or benchmark overlapped (none did): with
 a scope per request Keryx's typed `Send` of `Ping` measures 29.9 ns and 192 B (the direct call 49.9 ns and 368 B), the behaviors 268 ns
 and 1,048 B, and a publish to 5 handlers 316 ns and 816 B, below the direct call and ZeroAlloc.Mediator; the 25, 50 and 100 handler
-classes have their tables. It raised OQ-82 (open): under the JIT the typed `Send` with a yielding handler measured 1.11 to 1.47 times the
-direct call in every yielding class, reproduced, while `IMediator` did not.
+classes have their tables. It raised OQ-82: under the JIT the typed `Send` with a yielding handler measured 1.11 to 1.47 times the
+direct call in every yielding class, reproduced, while `IMediator` did not. Decided (owner decision 53): an interleaved bisect of three of
+those classes over 2c97e91, the rework's commits, bdaf06f and HEAD (four rounds on a quiet machine) found the same generated typed path
+and the same Tier-1 code of the benchmark method at every commit; the depth rows did not reproduce, and `SendUnitYieldTask`'s typed row
+moved only at bdaf06f, which changed no Keryx code, so it is the thread-pool hop of `Task.Yield()` and is closed with no code change.
 
 README, written to the ADR: install, the `Microsoft.Extensions.DependencyInjection.Abstractions` dependency, minimum SDK (.NET 10) and
 C# 14, handler rules, quick start (`AddKeryx()` registers neither handlers nor behaviors), behaviors (the three kind attributes, `[NotificationBehavior]`

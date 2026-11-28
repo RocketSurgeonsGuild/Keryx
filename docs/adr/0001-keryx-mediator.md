@@ -115,6 +115,10 @@ Amended a twenty-second time 2026-11-28 (owner decision 52, OQ-81): the runner's
 call's `Publish` to 25, 50 and 100 handlers fixed invocation counts (115,000,000, 115,000,000 and 1,250,000 calls per iteration), as a
 safeguard against the pilot failure of the `Publish` to one handler, each kept in its class's logical group (Benchmarks, NativeAOT;
 open-questions, OQ-81).
+Amended a twenty-third time 2026-11-28 (owner decision 53, OQ-82), with no design change: the third run's slower typed `Send` with a
+yielding handler under the JIT is the thread-pool hop of `Task.Yield()`, not Keryx's code. An interleaved bisect over the rework's
+commits found the same generated typed path and the same Tier-1 code of the benchmark method at every commit, and the release run no
+longer checks it (Benchmarks; open-questions, OQ-82).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1745,7 +1749,8 @@ behaviors, which measured 20 to 60 ns (3 to 9%) slower after the type-pattern di
 22, 2026-11-27: tracked for the release, not investigated now; open-questions, "Generic `Stream` at depth 0 is tracked for the release").
 The full runs of decisions 32 and 37 and the third run did not show it (generic 637.8, 639.2 and 630.3 ns, typed 631.9, 648.2 and
 629.5 ns, direct call 632.5, 645.8 and 630.4 ns), but none was a before-and-after comparison, so the release candidate's run checks it
-again, together with OQ-82 (the third run's typed `Send` with a yielding handler under the JIT, open).
+again. The third run's typed `Send` with a yielding handler, slower than `IMediator` under the JIT, is the thread-pool hop: an interleaved
+bisect found the same generated and Tier-1 code at every commit of the rework (owner decision 53; open-questions, OQ-82, decided).
 
 ## AOT verification
 
