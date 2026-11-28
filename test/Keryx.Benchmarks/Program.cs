@@ -31,8 +31,9 @@ if (args is ["--prototype-disasm"])
 // generated project's folder and never over this process's own binaries. --verify, above, never sets the property.
 //
 // The NativeAOT job of PublishTo1.Baseline, a call that returns default, runs a fixed invocation count: BenchmarkDotNet 0.15.8's pilot
-// measures it as 0 ns and throws (owner decision 39, OQ-77; Comparison/FixedInvocationCount.cs). Every other job and benchmark keeps its
-// settings.
+// measures it as 0 ns and throws (owner decision 39, OQ-77; Comparison/FixedInvocationCount.cs). PublishTo25, PublishTo50 and
+// PublishTo100.Baseline have the same shape and get one too, as a safeguard (owner decision 52, OQ-81). Every other job and benchmark
+// keeps its settings.
 Environment.SetEnvironmentVariable("KeryxBenchmarksProbe", "false");
 var config = DefaultConfig
             .Instance.AddFilter(NativeAot.Filter)

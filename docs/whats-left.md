@@ -16,7 +16,8 @@ share its services); updated for owner decision 41, with 48 (2026-11-28: publish
 OQ-80 and OQ-81); updated for the third full benchmark run (2026-11-28, at bdaf06f, after the scope-cost rework: every README table
 refreshed, the fan-out tables added; OQ-81 measured, OQ-82 raised); updated for owner decision 50 (2026-11-28: injected-parameter
 fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84 by its review); updated for owner decision 51
-(2026-11-28: scope allocation probes warm up until two windows agree, OQ-80 decided; OQ-85 raised).
+(2026-11-28: scope allocation probes warm up until two windows agree, OQ-80 decided; OQ-85 raised); updated for owner decision 52
+(2026-11-28: fixed NativeAOT invocation counts for the direct call's publish to 25, 50 and 100 handlers, OQ-81 decided).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -366,7 +367,8 @@ since: the third full
 benchmark run, below). Build,
 1,612 tests (one full run first failed an allocation test that passed on every re-run: OQ-80, decided since by decision 51) and
 `--verify` pass; no snapshot changed.
-Whether BenchmarkDotNet's NativeAOT pilot can measure `PublishTo{25,50,100}.Baseline` is not checked (OQ-81). Details: open-questions,
+Whether BenchmarkDotNet's NativeAOT pilot can measure `PublishTo{25,50,100}.Baseline` was not checked then (OQ-81; the third run's
+pilot measured them, and decision 52 gives them fixed counts since). Details: open-questions,
 "Publish to 25, 50 and 100 handlers"; the reports are in the session scratchpad (`fanout/`).
 
 ## Done: the third full benchmark run (2026-11-28, at bdaf06f)
@@ -418,6 +420,20 @@ failure, which the old probe did not repeat in 15 runs under load either; that i
 under load) and `--verify` (352) pass; no snapshot changed, no benchmark was measured. Details: open-questions, OQ-80 (at the end); the
 logs are in the session scratchpad (`oq80/`).
 
+## Done: fixed NativeAOT invocation counts for the fan-out direct call (owner decision 52, 2026-11-28)
+
+`Comparison/FixedInvocationCount.cs` now gives the NativeAOT `Throughput` jobs of `PublishTo25`, `PublishTo50` and
+`PublishTo100.Baseline` fixed invocation counts as well as `PublishTo1.Baseline`'s (OQ-81): 115,000,000, 115,000,000 and 1,250,000 calls
+per iteration, multiples of 16 near what the third full run's NativeAOT pilot chose (114,758,688, 115,062,864 and 1,252,912), so none of
+them can hit OQ-77's 0 ns pilot failure. The rules are decision 39's: JIT jobs, the Dry job and a job with `--invocationCount` keep their
+settings, and each case stays in its class's logical group as its baseline. Proved by a NativeAOT run of the three classes with the
+README's settings after 30 s with no other dotnet process busy, watched every 3 s (nothing overlapped, nothing re-run), MSBuild node reuse
+off: each exit 0, nine benchmarks; the Baseline rows show their `InvocationCount` (the others `Default`), ran no pilot, measured 0.66,
+0.66 and 159 ns (the README's 100 handler cell moves from 160 ns) with ratio 1.00 and the other rows' ratios against them. Dry runs of
+`PublishTo1`, `PublishTo25`, `PublishTo50` and `PublishTo100` under the JIT and NativeAOT run one invocation per benchmark with no
+`InvocationCount`. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed. Details: open-questions,
+OQ-81 (at the end); the reports are in the session scratchpad (`oq81/`).
+
 ## Decisions for the owner
 
 **OQ-85** is open ([open-questions.md](adr/open-questions.md)): one full test run read 28 B per scope too many in one scope probe
@@ -441,18 +457,14 @@ the direct call 907 ns; in the other five typed was below the direct call or wit
 the commit by
 measuring the rework's commits interleaved and compares the typed path's code before and after.
 
-**OQ-81** is open ([open-questions.md](adr/open-questions.md)): `PublishTo{25,50,100}.Baseline` are direct calls to handlers that
-return `default`, like `PublishTo1.Baseline`, but decision 39's fixed invocation count covers `PublishTo1.Baseline` only, so a measured
-NativeAOT run could hit OQ-77's 0 ns pilot failure on them. The third full run measured all three with the pilot (first 16 calls 10 to
-284 ns per call), so the updated proposal leaves `FixedInvocationCount` as it is and closes the entry.
-
 **OQ-78** is open ([open-questions.md](adr/open-questions.md)): the scope state has one field per pipeline with a context (8 B each, in
 every scope that uses a context) because decision 47's slot cache measured slower on the long-lived path; the proposal keeps the fields
 up to a threshold and measures a lighter slot read or chunked pages above it. Until it is decided, decision 41's 25/50/100-handler
 benchmarks would add 8 B per new pipeline with a context to every Keryx scope-per-request row of the shared benchmark host, so they
 live in a fan-out host of their own.
 
-OQ-80 (decision 51: the scope allocation probes wait for two equal windows) is decided (above). OQ-76 (decision 38: the
+OQ-81 (decision 52: fixed NativeAOT invocation counts for `PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope
+allocation probes wait for two equal windows) are decided (above). OQ-76 (decision 38: the
 `ValidateOnBuild` trade-off accepted, no generator warning) and OQ-77 (decision 39: a fixed invocation count for the direct call's
 NativeAOT `Publish` to one handler) are decided (above), as are OQ-74 (decision 35), OQ-72 (decision 33), OQ-73 (decision 34)
 and OQ-75 (decision 36), and decision 37's run is done.
@@ -526,7 +538,8 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
 - **Publish baseline:** the direct call is non-async with an `async` fallback for handlers that do not complete synchronously; the
   README's Publish table shows 0.01 ns (inlined) and 0.64 ns for 1 and 5 handlers, against Keryx typed at 0.50 ns and 0.33 ns; under
   NativeAOT 0.07 ns (a fixed invocation count, decision 39, OQ-77) and 0.66 ns against 0.48 and 0.68 ns. With 25, 50 and 100 handlers
-  the direct call measures 0.55, 0.55 and 197 ns under the JIT (0.66, 0.66 and 160 ns under NativeAOT, measured by the pilot: OQ-81)
+  the direct call measures 0.55, 0.55 and 197 ns under the JIT (0.66, 0.66 and 159 ns under NativeAOT, with decision 52's fixed counts:
+  OQ-81)
   and Keryx typed 0.44, 56.6 and 272 ns (0.71, 0.71 and 277 ns).
 
 ## Before a first release

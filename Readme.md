@@ -888,8 +888,10 @@ three things in mind:
   job a fixed invocation count, 160,000,000 calls per iteration, which skips the pilot, the job otherwise the same (owner decision 39,
   open-questions OQ-77; its summary row shows `InvocationCount` 160000000, the others `Default`, and BenchmarkDotNet flags it as
   indistinguishable from an empty method): 0.07 ns in this run, from the class's own run (0.04 ns in the run that proved it, 0.06 ns
-  in decision 37's). The direct call's publishes to 25, 50 and 100 handlers have the same shape, but the pilot measured them (its first
-  16 calls read 10 to 284 ns per call), so they keep the job as it is (open-questions OQ-81).
+  in decision 37's). The direct call's publishes to 25, 50 and 100 handlers have the same shape; the pilot measured them in this run
+  (its first 16 calls read 10 to 284 ns per call), but the runner gives their NativeAOT jobs fixed counts too, as a safeguard, 115,000,000,
+  115,000,000 and 1,250,000 calls per iteration, about what that pilot chose (owner decision 52, open-questions OQ-81): 0.66 ns, 0.66 ns
+  and 159 ns in the run that proved it, which the table shows (0.66, 0.66 and 160 ns in this run, with the pilot).
 - The builds BenchmarkDotNet makes have no verification probe (owner decision 34, OQ-73: the runner sets `KeryxBenchmarksProbe=false`
   before they build, and every comparison benchmark's setup fails a build that still has it, so CI's Dry runs check it). Decision 32's
   run still had it under NativeAOT, where it was not compiled away as under the JIT: each handler and behavior call carried a field load
@@ -978,7 +980,7 @@ Publish to 25, 50 and 100 synchronous handlers:
 
 | Subject | 25 handlers | 50 handlers | 100 handlers |
 | --- | ---: | ---: | ---: |
-| Hand-written direct call | 0.55 ns → 0.66 ns · 0 B | 0.55 ns → 0.66 ns · 0 B | 197 ns → 160 ns · 0 B |
+| Hand-written direct call | 0.55 ns → 0.66 ns · 0 B | 0.55 ns → 0.66 ns · 0 B | 197 ns → 159 ns · 0 B |
 | **Keryx**, typed overload | 0.44 ns → 0.71 ns · 0 B | 56.6 ns → 0.71 ns · 0 B | 272 ns → 277 ns · 0 B |
 | **Keryx**, `IMediator` | 3.45 ns → 7.98 ns · 0 B | 58.0 ns → 7.90 ns · 0 B | 277 ns → 285 ns · 0 B |
 | Mediator 3.0.2 scoped, `Mediator` class | 101 ns → 151 ns · 0 B | 190 ns → 421 ns · 0 B | 381 ns → 2,218 ns · 0 B |
@@ -1072,7 +1074,7 @@ Real-world publish to 25, 50 and 100 handlers that await the SQLite query:
   typed rows allocate and measure 56.7, 389, 229 and 428 ns (110, 471, 281 and 920 ns in decision 37's run).
 - With 25, 50 and 100 handlers per request scope Keryx measures 1,403, 2,617 and 5,231 ns typed, against ZeroAlloc.Mediator's
   3,282 ns, 6,404 ns and 13.61 µs and the direct call's 3,477 ns, 7,083 ns and 14.50 µs; Mediator scoped measures 5,758 ns to 27.04 µs.
-  The synchronous publish to 100 handlers measures 277 ns for Keryx's typed overload, 160 ns for the direct call, 338 ns for
+  The synchronous publish to 100 handlers measures 277 ns for Keryx's typed overload, 159 ns for the direct call, 338 ns for
   ZeroAlloc.Mediator's static path and 2,174 to 2,218 ns for Mediator (340 to 381 ns under the JIT).
 - With a yielding handler every subject measured 748 to 1,050 ns under NativeAOT. Keryx allocates 113 B, as the direct call does (113 to
   114 B). Mediator scoped allocates less than under the JIT (161 to 162, 240, 400 and 800 B at depths 0, 1, 3 and 8, against 176 to
@@ -1105,9 +1107,9 @@ aot/Keryx.Benchmarks --verify
 dotnet run -c Release -f net10.0 -- --filter '*Comparison*' --runtimes nativeaot10.0 --launchCount 1 --warmupCount 5 --iterationCount 15 --iterationTime 200
 ```
 
-That run measures every benchmark and needs no separate step: the runner itself gives the direct call's `Publish` to one handler its
-fixed invocation count under NativeAOT (see above; `Comparison/FixedInvocationCount.cs`), and leaves every other benchmark, every JIT
-job, the Dry job and an explicit `--invocationCount` as they are.
+That run measures every benchmark and needs no separate step: the runner itself gives the direct call's `Publish` to 1, 25, 50 and 100
+handlers fixed invocation counts under NativeAOT (see above; `Comparison/FixedInvocationCount.cs`), and leaves every other benchmark,
+every JIT job, the Dry job and an explicit `--invocationCount` as they are.
 
 Run it on its own: `--runtimes net10.0 nativeaot10.0` runs both in one summary, but BenchmarkDotNet then takes the JIT job's `Baseline`
 as the only baseline, so the NativeAOT rows have no ratios (`?`).

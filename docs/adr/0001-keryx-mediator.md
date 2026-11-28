@@ -111,6 +111,10 @@ Amended a twenty-first time 2026-11-28 (owner decision 51, OQ-80): an allocation
 1,000 scopes until two consecutive windows allocate the same, through one helper, and fails with the last two windows' bytes when a
 cap is reached (Performance contract; open-questions, OQ-80). Why one full test run read 28 B per scope too many is not known
 (OQ-85, open).
+Amended a twenty-second time 2026-11-28 (owner decision 52, OQ-81): the runner's config also gives the NativeAOT jobs of the direct
+call's `Publish` to 25, 50 and 100 handlers fixed invocation counts (115,000,000, 115,000,000 and 1,250,000 calls per iteration), as a
+safeguard against the pilot failure of the `Publish` to one handler, each kept in its class's logical group (Benchmarks, NativeAOT;
+open-questions, OQ-81).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1705,12 +1709,14 @@ throws at startup with the suite's behaviors, and without behaviors the containe
 runs every scenario it runs under the JIT. The same config leaves the Phase 4 pipeline prototype out of NativeAOT jobs: it is JIT
 disassembly evidence, and BenchmarkDotNet rejects its `DisassemblyDiagnoser` for a NativeAOT job on Linux and Windows. The benchmark classes
 with a baseline group by job, so a run with several runtimes never computes one runtime's ratios against another's baseline (BenchmarkDotNet
-0.15.8 then shows `?` for the runtimes after the first). One benchmark has a job of its own under NativeAOT (owner decision 39,
-open-questions OQ-77): the direct call's `Publish` to one handler is a call that returns `default`, which BenchmarkDotNet 0.15.8's pilot
-stage measures as 0 ns and then throws on, so the runner's config gives its NativeAOT job a fixed invocation count (160,000,000 calls per
-iteration, which skips the pilot; `Comparison/FixedInvocationCount.cs`). The case stays in its class's logical group, so it is still
-the baseline of that class's ratios, and every other job (the JIT's, the Dry job, one with `--invocationCount` given) and every other
-benchmark keeps its settings (whether the direct call's `Publish` to 25, 50 and 100 handlers needs the same is open-questions OQ-81, open).
+0.15.8 then shows `?` for the runtimes after the first). Four benchmarks have a job of their own under NativeAOT (owner decisions 39 and
+52, open-questions OQ-77 and OQ-81): the direct call's `Publish` to one handler is a call that returns `default`, which BenchmarkDotNet
+0.15.8's pilot stage measures as 0 ns and then throws on, so the runner's config gives its NativeAOT job a fixed invocation count
+(160,000,000 calls per iteration, which skips the pilot; `Comparison/FixedInvocationCount.cs`). The direct call's `Publish` to 25, 50 and
+100 handlers has the same shape; the pilot measured it, and the config gives those three NativeAOT jobs fixed counts as a safeguard
+(115,000,000, 115,000,000 and 1,250,000 calls per iteration, about what the pilot chose). Each case stays in its class's logical group,
+so it is still the baseline of that class's ratios, and every other job (the JIT's, the Dry job, one with `--invocationCount` given) and
+every other benchmark keeps its settings.
 `--verify` runs in the NativeAOT build too: the benchmark project published with
 NativeAOT (`-p:KeryxBenchmarksNativeAot=true`, which sets `PublishAot` for that publish only, since `PublishAot` writes the AOT feature
 switches into a JIT build's runtimeconfig) checks every NativeAOT subject's results and handler and behavior calls, and lists the n/a ones.

@@ -37,10 +37,11 @@ state" (owner decisions 46 and 47, 2026-11-28; it supersedes decision 35's one-m
 trade-off) and "Handlers are not registered" (owner decisions 42, 44 and 45, the same day) follow; OQ-78 was raised while implementing
 decision 47 and OQ-79 while implementing decision 44 (OQ-79 is decided, below). "Handlers and behaviors share a context's services" (owner decision
 43, the same day) follows, and "Publish to 25, 50 and 100 handlers" (owner decision 41, with decision 48's note, the same day) comes
-last; OQ-80 and OQ-81 were raised while implementing it (OQ-80 is decided, below; OQ-81 is open). The full run after those
+last; OQ-80 and OQ-81 were raised while implementing it (both decided, below). The full run after those
 decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82, open. OQ-79, decided
 by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review, both open. OQ-80,
-decided by the owner the same day (decision 51), comes at the end; OQ-85 was raised while implementing it, open.
+decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
+the same day (decision 52), comes at the end.
 
 ## Open
 
@@ -70,30 +71,6 @@ with many pipelines (decision 41's 25, 50 and 100 notification handlers in the b
   others in the non-inlined create method (smaller inlined code; the four-slot chain is the suspect for the generic row, unverified), or
   chunked pages of 16 fields allocated on first use. Alternative: accept the per-field layout for every size and document the 8 B per
   pipeline. Needs a decision.
-
-### OQ-81: NativeAOT pilot on the fan-out direct-call publish (2026-11-28)
-
-Decision 41's `PublishTo25`, `PublishTo50` and `PublishTo100` ("Publish to 25, 50 and 100 handlers", at the end) have a `Baseline` of
-the same shape as `PublishTo1.Baseline` (OQ-77): `B.Handlers.Publish` calls 25, 50 or 100 static handlers that each call `Probe.Hit()`
-and return `default`, and in the builds BenchmarkDotNet makes `Probe.Hit()` is empty (decision 34), so under NativeAOT the call may fold
-to almost nothing. `FixedInvocationCount.Applies` (`Comparison/FixedInvocationCount.cs`, decision 39) matches `typeof(PublishTo1)` only,
-so these three cases get the pilot. If BenchmarkDotNet 0.15.8's pilot reads their first 16 calls as 0 ns, it throws the
-`OverflowException` OQ-77 describes, the row is NA and a measured `--runtimes nativeaot10.0` run exits 1. No measured NativeAOT run has
-included them, and nothing tests or guards against it: the Dry job runs one invocation and no pilot.
-
-- **Interim:** nothing changes. If the measured NativeAOT run fails on `PublishTo{25,50,100}.Baseline`, the rest of those classes are
-  kept and those rows are re-run on their own with `--invocationCount` (as OQ-77's interim did), or the run is repeated with a `--filter`
-  that leaves them out, and the README says which.
-- **Proposal:** extend `FixedInvocationCount.Applies` to the `Baseline` cases of `PublishTo25`, `PublishTo50` and `PublishTo100`, each
-  with a count about what its JIT pilot chooses (a multiple of 16), so a full NativeAOT run needs no manual step. Alternative: first run
-  the pilot alone for those three cases under NativeAOT (`--filter '*Comparison.PublishTo{25,50,100}.Baseline' --runtimes nativeaot10.0`
-  with the README's job) and extend the orderer only for the ones that fail. Needs a decision.
-- **Measured since** (2026-11-28, the full run after the scope-cost rework; "Full benchmark run", third run): under NativeAOT with the
-  README's job, `PublishTo25`, `PublishTo50` and `PublishTo100` each ran with the pilot and exited 0, every row measured. The pilot's
-  first 16 calls read 10.4, 18.2 and 284 ns per call for `PublishTo25`, `PublishTo50` and `PublishTo100.Baseline`, so it did not read
-  0 ns; the rows measured 0.66 ns, 0.66 ns and 160 ns (`PublishTo1.Baseline`, with its fixed count, 0.07 ns). So the alternative
-  above has been done and found no case that fails; the updated proposal is to leave `FixedInvocationCount` as it is (only
-  `PublishTo1.Baseline`) and close this entry. Still needs the owner's decision.
 
 ### OQ-82: Keryx's typed `Send` with a yielding handler measures slower under the JIT (2026-11-28)
 
@@ -3458,3 +3435,65 @@ the mediator. The cause is inferred, not reproduced; no earlier run in this sess
 
 Folded into the ADR (status, twenty-first amendment; Performance contract), the brief (Performance), the README (Building) and
 whats-left.md. No term changes. OQ-85 (why the one full run read 28 B per scope too many) was raised while doing it.
+
+### OQ-81: NativeAOT pilot on the fan-out direct-call publish (2026-11-28)
+
+Decision 41's `PublishTo25`, `PublishTo50` and `PublishTo100` ("Publish to 25, 50 and 100 handlers", at the end) have a `Baseline` of
+the same shape as `PublishTo1.Baseline` (OQ-77): `B.Handlers.Publish` calls 25, 50 or 100 static handlers that each call `Probe.Hit()`
+and return `default`, and in the builds BenchmarkDotNet makes `Probe.Hit()` is empty (decision 34), so under NativeAOT the call may fold
+to almost nothing. `FixedInvocationCount.Applies` (`Comparison/FixedInvocationCount.cs`, decision 39) matches `typeof(PublishTo1)` only,
+so these three cases get the pilot. If BenchmarkDotNet 0.15.8's pilot reads their first 16 calls as 0 ns, it throws the
+`OverflowException` OQ-77 describes, the row is NA and a measured `--runtimes nativeaot10.0` run exits 1. No measured NativeAOT run has
+included them, and nothing tests or guards against it: the Dry job runs one invocation and no pilot.
+
+- **Interim:** nothing changes. If the measured NativeAOT run fails on `PublishTo{25,50,100}.Baseline`, the rest of those classes are
+  kept and those rows are re-run on their own with `--invocationCount` (as OQ-77's interim did), or the run is repeated with a `--filter`
+  that leaves them out, and the README says which.
+- **Proposal:** extend `FixedInvocationCount.Applies` to the `Baseline` cases of `PublishTo25`, `PublishTo50` and `PublishTo100`, each
+  with a count about what its JIT pilot chooses (a multiple of 16), so a full NativeAOT run needs no manual step. Alternative: first run
+  the pilot alone for those three cases under NativeAOT (`--filter '*Comparison.PublishTo{25,50,100}.Baseline' --runtimes nativeaot10.0`
+  with the README's job) and extend the orderer only for the ones that fail. Needs a decision.
+- **Measured since** (2026-11-28, the full run after the scope-cost rework; "Full benchmark run", third run): under NativeAOT with the
+  README's job, `PublishTo25`, `PublishTo50` and `PublishTo100` each ran with the pilot and exited 0, every row measured. The pilot's
+  first 16 calls read 10.4, 18.2 and 284 ns per call for `PublishTo25`, `PublishTo50` and `PublishTo100.Baseline`, so it did not read
+  0 ns; the rows measured 0.66 ns, 0.66 ns and 160 ns (`PublishTo1.Baseline`, with its fixed count, 0.07 ns). So the alternative
+  above has been done and found no case that fails; the updated proposal is to leave `FixedInvocationCount` as it is (only
+  `PublishTo1.Baseline`) and close this entry. Still needs the owner's decision.
+- **Decision** (owner decision 52, 2026-11-28): extend `FixedInvocationCount` to the NativeAOT `Baseline` cases of `PublishTo25`,
+  `PublishTo50` and `PublishTo100` as a safeguard, each with a count near what its pilot chose in the third run (a multiple of 16), by
+  decision 39's rules (NativeAOT, `Throughput`, no explicit count; grouping preserved), proved by a measured NativeAOT run of those three
+  classes on a quiet machine.
+- **Implemented:** `Comparison/FixedInvocationCount.cs`. `Applies` became `InvocationCountFor(BenchmarkCase)`, which returns the case's
+  fixed count or `null`: a `Baseline` workload of `PublishTo1`, `PublishTo25`, `PublishTo50` or `PublishTo100` on a `NativeAotRuntime`
+  with `RunStrategy.Throughput` and no `InvocationCount` of its own; the orderer's replacement uses that count, and the logical group,
+  highlight and summary order still come from the original cases. The counts are constants next to `PublishTo1BaselineInvocationCount`
+  (160,000,000, unchanged): `PublishTo25BaselineInvocationCount` and `PublishTo50BaselineInvocationCount` 115,000,000 and
+  `PublishTo100BaselineInvocationCount` 1,250,000, from the third run's NativeAOT pilot (`bench-final-3/aot`, the class logs: it chose
+  114,758,688, 115,062,864 and 1,252,912 calls per 200 ms iteration, at 1.74, 1.74 and 160.6 ns per call before the overhead).
+  `Program.cs`'s comment names the three. Nothing else changed: no generator, test or snapshot.
+- **Measured** (2026-11-28, 11:59 to 12:07, from a copy of the working tree with this change, the session scratchpad's `oq81/src`; script
+  `oq81/run.sh`). Before each class the script waited until no dotnet-related process was busy (three samples 10 s apart; 30 s of
+  sampling before the batch showed none either), and a watcher sampled every 3 s for a busy build, test or benchmark process outside its
+  own process tree; MSBuild node reuse, the MSBuild server and shared compilation were off for the benchmark builds. Nothing overlapped
+  (`oq81/overlap.log` is empty), so nothing was re-run. `--filter '*Comparison.PublishTo{25,50,100}.*' --runtimes nativeaot10.0` with the
+  README's settings (LaunchCount=1, WarmupCount=5, IterationCount=15, IterationTime=200ms), one class per run: each exit 0, 9
+  benchmarks, 134, 119 and 110 s. Each `Baseline` row shows its `InvocationCount` (115000000, 115000000, 1250000; the other rows
+  `Default`), ran no pilot stage (its log goes from the jitting stage to the overhead and workload iterations), and measured 0.6598 ns
+  (error 0.0068 ns), 0.6617 ns (0.0098 ns) and 159.2 ns (0.59 ns), 0 B, ratio 1.00 with the class's other ratios against it (the
+  grouping holds: for example Keryx's typed overload 1.06, 0.98 and 1.75). The iterations ran 199.9 to 202.0 ms, 199.9 to 208.0 ms and
+  199.5 to 203.1 ms (75.2 to 77.2 ms and 74.8 to 77.8 ms after the overhead for 25 and 50 handlers). The README's cells were 0.66,
+  0.66 and 160 ns (the third run, with the pilot); the 100 handler cell is now 159 ns, from this run, and the 25 and 50 handler cells
+  are unchanged. The other rows of these classes keep the third run's cells: this run measured them within 4% of those, except Keryx's
+  typed overload with 50 handlers (0.65 ns against 0.71 ns, a sub-nanosecond row) and ZeroAlloc.Mediator's `IMediator` with 25
+  handlers (832 ns against 740 ns, a row whose error is 21 to 31 ns in both runs).
+- **JIT and Dry unaffected.** `--job Dry` runs of `PublishTo1`, `PublishTo25`, `PublishTo50` and `PublishTo100` under the JIT and with
+  `--runtimes nativeaot10.0` (same script, same guard; nothing overlapped) all exit 0, each `Baseline` running `1 op` with the Dry job's
+  characteristics (`RunStrategy=ColdStart`) and no `InvocationCount`, and no report has an `InvocationCount` column. A JIT job never
+  matches (the runtime test).
+- **Checks.** Build (no warnings), the 1,620 tests (810 per target framework) and `--verify` (352 under the JIT, net10.0 and net11.0)
+  pass; no snapshot changed. The reports are in the session scratchpad: `oq81/aot-measured` (`results` with the CSV, GitHub markdown and
+  HTML reports, the BenchmarkDotNet logs and `run-<class>-1.log`), `oq81/dry-jit`, `oq81/dry-aot`, `oq81/status.txt`,
+  `oq81/overlap.log`, `oq81/build.log`, `oq81/test.log` and `oq81/verify-net{10,11}.0.log`.
+
+Folded into the ADR (status, twenty-second amendment; Benchmarks, NativeAOT), the brief (Phase 8), the README (Benchmarks, the
+NativeAOT notes, the 100 handler direct-call cell and the run instructions) and whats-left.md. No term changes.
