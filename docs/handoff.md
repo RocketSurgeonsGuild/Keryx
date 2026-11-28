@@ -41,8 +41,9 @@ question, the interim behavior you are using and a proposal, continue with the s
   with `new` over them, owner decision 42); `KeryxMediator`, `IMediator`, `ISender` and `IPublisher` are transient factories that each create a
   mediator over the scope (`sp => new KeryxMediator(sp)`), and the pipeline contexts live in a scoped `KeryxMediator.__KeryxScopeState`
   that every mediator of the scope shares, resolved by the first call that needs a context, one `object?` field per pipeline with a
-  context (owner decisions 46 and 47, superseding decision 35's one mediator per scope; the size-bounded layout decision 47 asked for
-  measured slower on the long-lived path and is OQ-78, open). Mediator identity is per resolve, contexts are per scope. A singleton that
+  context (owner decisions 46 and 47, superseding decision 35's one mediator per scope), at every host size: the size-bounded layout
+  decision 47 asked for, and decision 49's bounded layouts above 32 pipelines with a context (a read of slot 0 only, or 16-field pages
+  allocated on first use), measured slower on the long-lived path, so none was adopted (OQ-78, decided). Mediator identity is per resolve, contexts are per scope. A singleton that
   injects a mediator passes `ValidateOnBuild` and fails at its first pipeline context under `ValidateScopes`: a trade-off accepted and
   documented, as MediatR's is, with no generator warning (owner decision 38, OQ-76, changed in shape by decision 46).
 - Behaviors are `static` classes marked with kind attributes (`[RequestBehavior]`, `[StreamBehavior]`, `[NotificationBehavior]`); for each
@@ -559,6 +560,10 @@ direct call in every yielding class, reproduced, while `IMediator` did not. Deci
 those classes over 2c97e91, the rework's commits, bdaf06f and HEAD (four rounds on a quiet machine) found the same generated typed path
 and the same Tier-1 code of the benchmark method at every commit; the depth rows did not reproduce, and `SendUnitYieldTask`'s typed row
 moved only at bdaf06f, which changed no Keryx code, so it is the thread-pool hop of `Task.Yield()` and is closed with no code change.
+Owner decision 49 (OQ-78): `KeryxContextPadding=true` (an environment variable, like `KeryxDispatchPadding`) compiles 40 more pipelines with
+a context into the Keryx benchmark host (`ContextPadding.cs`; 50 in all, every kind still below the dispatch threshold), on which a read of
+slot 0 only and 16-field pages were measured against the per-field scope state, interleaved; both regressed the long-lived rows (the slot-0
+read 0.6 to 1.2 ns per call for every pipeline but one, the pages 0.35 to 0.5 ns on the generic `Send`), so the generator did not change.
 
 README, written to the ADR: install, the `Microsoft.Extensions.DependencyInjection.Abstractions` dependency, minimum SDK (.NET 10) and
 C# 14, handler rules, quick start (`AddKeryx()` registers neither handlers nor behaviors), behaviors (the three kind attributes, `[NotificationBehavior]`

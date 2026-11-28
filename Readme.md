@@ -430,7 +430,9 @@ services the pipeline's behavior methods inject, and nothing creates a behavior 
 handlers are all static (or that has none) and whose behaviors inject nothing, have no context at all (open-questions OQ-65 and OQ-70):
 such a pipeline's entry calls the outermost behavior method, or the handler, or for a notification its static publish strategy, directly,
 and each `next` link holds only the request or notification. A scope that uses no context resolves no state and allocates only the 32 B
-mediator for Keryx. From then on a `Send` allocates nothing. A handler's or behavior method's transient dependencies live as long as the
+mediator for Keryx. The state has one 8 B field per pipeline with a context (16 B plus 8 B per pipeline: 96 B for 10, 416 B for 50), at
+any host size: owner decision 49 measured bounded layouts for hosts above 32 such pipelines, and each slowed the long-lived path
+(open-questions OQ-78). From then on a `Send` allocates nothing. A handler's or behavior method's transient dependencies live as long as the
 scope, and the behaviors and handlers of one pipeline that inject the same transient share one instance.
 
 Singletons and hosted services that need the mediator create a scope with `IServiceScopeFactory`. A singleton that injects
@@ -682,9 +684,9 @@ Requests:
   (`IMediator` 126 ns); the other libraries measure 136 to 255 ns.
 - Behaviors with a scope per request: Keryx measures 268 ns typed and 269 ns through `IMediator`, both 1,048 B, against the direct call's
   212 ns and 920 B (decision 37's run: 328 and 339 ns, 1,408 B). The first call in a scope creates the transient mediator, resolves the
-  scope state (96 B in this host, a field per pipeline with a context; open-questions OQ-78) and creates the pipeline context, which
-  resolves each of the handler's and the behaviors' services once (owner decision 43) and calls the handler's static entry, so the handler
-  class is neither registered nor constructed (owner decisions 42 and 44). ZeroAlloc.Mediator, whose behaviors resolve their services
+  scope state (96 B in this host, a field per pipeline with a context; see Benchmarks, `KeryxContextPadding`) and creates the pipeline
+  context, which resolves each of the handler's and the behaviors' services once (owner decision 43) and calls the handler's static
+  entry, so the handler class is neither registered nor constructed (owner decisions 42 and 44). ZeroAlloc.Mediator, whose behaviors resolve their services
   from the provider on every call, is still the fastest library here, 250 ns and 928 B (252 ns in decision 37's run), 18 ns and 120 B
   below Keryx; from the long-lived scope it measures 181 ns, behind Immediate.Handlers (136 ns) and Keryx (122 to 126 ns). The other
   libraries measure 297 to 382 ns.
@@ -777,7 +779,8 @@ Handlers that await the SQLite query, 25, 50 and 100 handlers, from the long-liv
   registered scoped) and ZeroAlloc.Mediator: the publish context resolves the repository and the logger once for all five handlers, and for
   the behavior where there is one (owner decision 43) and calls the handlers' static entries, so no handler object is registered or created
   (owner decisions 42 and 44). With 1 handler ZeroAlloc.Mediator and the direct call stay ahead, by 18 to 22 ns and 104 B: a Keryx scope
-  that uses a pipeline context also creates the transient mediator and resolves the scope state (96 B in this host; open-questions OQ-78).
+  that uses a pipeline context also creates the transient mediator and resolves the scope state (96 B in this host; open-questions OQ-78,
+  decided: one field per pipeline at every size).
 - With 25, 50 and 100 handlers per request scope, Keryx measures 1,136, 2,240 and 4,615 ns typed (1,125, 2,222 and 4,505 ns through
   `IMediator`) and allocates 2,112, 3,712 and 6,912 B, 64 B more per handler (its log message); ZeroAlloc.Mediator 1,687, 3,322 and
   6,956 ns with 2,760, 5,160 and 9,960 B (96 B more per handler); the direct call 1,981, 4,124 and 8,586 ns with 5,792, 12,360 and
@@ -1124,6 +1127,21 @@ it compiles 32 more of each (`Padding.cs`), and the same rows measure the `Froze
 
 ```bash
 KeryxDispatchPadding=true dotnet run -c Release -f net10.0 -- --filter '*Comparison*Keryx_Generic*'
+```
+
+The Keryx subject has 10 pipelines with a context, so its scope state is 96 B. With `KeryxContextPadding=true` it compiles 40 more, each
+with a handler that injects one service (`ContextPadding.cs`; 50 in all, every kind still below 32 types, so the dispatch is unchanged),
+and a scope that uses a context resolves a 416 B state: the scope-per-request Keryx rows allocate 320 B more (for example 1,368 B for
+`RealWorldBehaviorsScopePerRequest`). The long-lived typed rows do not change; the generic ones compare the runtime type with
+14 more request types (`RealWorldPing` 7.95 ns through `IMediator`). Owner decision 49 (open-questions OQ-78) measured bounded
+layouts on this host against the per-field one, three to six interleaved rounds on the machine above. A read of slot 0 only made every
+other pipeline's long-lived call 0.6 to 1.2 ns slower (typed `Publish` of a pipeline with a context 0.75 to 1.53 ns). Pages of 16 fields
+allocated on first use left the typed calls as they were and allocated 224 B less in a scope whose contexts share a page (560 B against
+784 B), up to 64 B more in one that touches every page, but made the long-lived generic `Send` 0.35 to 0.5 ns slower (4.21 to 4.56 ns).
+So the state keeps one field per pipeline:
+
+```bash
+KeryxContextPadding=true dotnet run -c Release -f net10.0 -- --filter '*RealWorldBehaviors*'
 ```
 
 `--filter '*PipelinePrototype*'` runs the hand-written struct pipeline the generated code follows (static behavior methods, struct

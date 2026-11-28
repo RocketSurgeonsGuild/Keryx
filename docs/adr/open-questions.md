@@ -35,42 +35,16 @@ and 36), follow. Decision 37's run (the same day) is recorded in "Full benchmark
 doing it. OQ-76 and OQ-77, decided by the owner the same day (decisions 38 and 39), follow. "The mediator is transient over a scoped
 state" (owner decisions 46 and 47, 2026-11-28; it supersedes decision 35's one-mediator-per-scope guarantee and changes decision 38's
 trade-off) and "Handlers are not registered" (owner decisions 42, 44 and 45, the same day) follow; OQ-78 was raised while implementing
-decision 47 and OQ-79 while implementing decision 44 (OQ-79 is decided, below). "Handlers and behaviors share a context's services" (owner decision
+decision 47 and OQ-79 while implementing decision 44 (both are decided, below). "Handlers and behaviors share a context's services" (owner decision
 43, the same day) follows, and "Publish to 25, 50 and 100 handlers" (owner decision 41, with decision 48's note, the same day) comes
 last; OQ-80 and OQ-81 were raised while implementing it (both decided, below). The full run after those
 decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82 (decided, below).
 OQ-79, decided by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review, both open.
 OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
-the same day (decision 52), follows, and OQ-82, decided by the owner the same day (decision 53), comes at the end.
+the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78, decided by the owner the
+same day (decision 49), comes at the end.
 
 ## Open
-
-### OQ-78: The scope state has one field per pipeline with a context (2026-11-28)
-
-Owner decision 47 asked for a scope state whose size does not grow with the host: a few write-once slots read with `Volatile.Read` and a
-type test on the sealed context class, with an overflow allocated on need (or chunked pages above a threshold), chosen by measurement,
-and to keep one field per pipeline "if the slot cache regresses the long-lived rows beyond noise". The slot cache was built and measured
-(four slots, each read in turn by an inlined accessor, then an overflow array indexed by pipeline position; "The mediator is transient
-over a scoped state", at the end): it saves 40 B per scope that uses a context in the benchmark host (ten pipelines with a context, so
-56 B of state against 96 B), but the long-lived `RealWorldBehaviors` generic `Send` measured 128.3, 129.1 and 128.2 ns in three rounds
-interleaved with the per-field layout (124.5, 124.9, 125.1 ns) and the code before decision 46 (127.1, 127.0, 125.5 ns), 1.105 to 1.110
-times its direct call against 1.064 to 1.078: about 2 to 4 ns, every round, beyond the runs' error (under 1.1 ns). The typed overload
-did not move (121.4 ns mean against 122.2 and 121.9). So the per-field layout stays, and the state grows by 8 B per pipeline with a
-context: in a scope that uses any context, a host with 10, 25, 50 or 100 such pipelines allocates a 96, 216, 416 or 816 B state. A host
-with many pipelines (decision 41's 25, 50 and 100 notification handlers in the benchmark host, which decision 48 expected to share it
-"now that the state size is bounded") pays that once per scope; the long-lived path is unaffected.
-
-- **Interim:** one `object?` field per pipeline with a context in `KeryxMediator.__KeryxScopeState`, read with `Volatile.Read` and
-  `Unsafe.As`, set once with `Interlocked.CompareExchange` (what this step ships). The 25/50/100-handler benchmarks of decision 41 would
-  add 8 B to every Keryx scope-per-request row of the benchmark host per new pipeline with a context; put them in a host of their own (or
-  behind a build property like `KeryxDispatchPadding`) until this is decided. They are in a host of their own,
-  `Keryx.Benchmarks.FanOut.KeryxHost` ("Publish to 25, 50 and 100 handlers", at the end), whose twelve pipelines with a context make a
-  112 B state; the benchmark host's state and rows did not change.
-- **Proposal:** keep the per-field layout up to a threshold of pipelines with a context (for example 32, `DispatchThreshold`), and
-  above it measure a variant that reads only slot 0 inline and finds the
-  others in the non-inlined create method (smaller inlined code; the four-slot chain is the suspect for the generic row, unverified), or
-  chunked pages of 16 fields allocated on first use. Alternative: accept the per-field layout for every size and document the 8 B per
-  pipeline. Needs a decision.
 
 ### OQ-83: A handler class named like a generated member (2026-11-28)
 
@@ -3568,3 +3542,125 @@ and the `IMediator` path that ends in the same pipeline did not.
 
 Folded into the ADR (status, twenty-third amendment; Benchmarks), the brief (Phase 8), the README (Benchmarks, the notes on the
 yielding rows) and whats-left.md. No term changes.
+
+### OQ-78: The scope state has one field per pipeline with a context (2026-11-28)
+
+Owner decision 47 asked for a scope state whose size does not grow with the host: a few write-once slots read with `Volatile.Read` and a
+type test on the sealed context class, with an overflow allocated on need (or chunked pages above a threshold), chosen by measurement,
+and to keep one field per pipeline "if the slot cache regresses the long-lived rows beyond noise". The slot cache was built and measured
+(four slots, each read in turn by an inlined accessor, then an overflow array indexed by pipeline position; "The mediator is transient
+over a scoped state", at the end): it saves 40 B per scope that uses a context in the benchmark host (ten pipelines with a context, so
+56 B of state against 96 B), but the long-lived `RealWorldBehaviors` generic `Send` measured 128.3, 129.1 and 128.2 ns in three rounds
+interleaved with the per-field layout (124.5, 124.9, 125.1 ns) and the code before decision 46 (127.1, 127.0, 125.5 ns), 1.105 to 1.110
+times its direct call against 1.064 to 1.078: about 2 to 4 ns, every round, beyond the runs' error (under 1.1 ns). The typed overload
+did not move (121.4 ns mean against 122.2 and 121.9). So the per-field layout stays, and the state grows by 8 B per pipeline with a
+context: in a scope that uses any context, a host with 10, 25, 50 or 100 such pipelines allocates a 96, 216, 416 or 816 B state. A host
+with many pipelines (decision 41's 25, 50 and 100 notification handlers in the benchmark host, which decision 48 expected to share it
+"now that the state size is bounded") pays that once per scope; the long-lived path is unaffected.
+
+- **Interim:** one `object?` field per pipeline with a context in `KeryxMediator.__KeryxScopeState`, read with `Volatile.Read` and
+  `Unsafe.As`, set once with `Interlocked.CompareExchange` (what this step ships). The 25/50/100-handler benchmarks of decision 41 would
+  add 8 B to every Keryx scope-per-request row of the benchmark host per new pipeline with a context; put them in a host of their own (or
+  behind a build property like `KeryxDispatchPadding`) until this is decided. They are in a host of their own,
+  `Keryx.Benchmarks.FanOut.KeryxHost` ("Publish to 25, 50 and 100 handlers", at the end), whose twelve pipelines with a context make a
+  112 B state; the benchmark host's state and rows did not change.
+- **Proposal:** keep the per-field layout up to a threshold of pipelines with a context (for example 32, `DispatchThreshold`), and
+  above it measure a variant that reads only slot 0 inline and finds the
+  others in the non-inlined create method (smaller inlined code; the four-slot chain is the suspect for the generic row, unverified), or
+  chunked pages of 16 fields allocated on first use. Alternative: accept the per-field layout for every size and document the 8 B per
+  pipeline. Needs a decision.
+- **Decision** (owner decision 49, 2026-11-28): threshold and measure. Keep one field per pipeline with a context up to 32 such pipelines
+  (`DispatchThreshold`); above it, prototype and measure a bounded layout (a read of slot 0 only, inlined, with the rest found in the
+  non-inlined create method, and/or chunked 16-field pages allocated on first use) on a host with more than 32 pipelines with a context,
+  and adopt the best one above the threshold only if the long-lived rows (generic and typed `Send`/`Publish`, `RealWorldBehaviors`) do not
+  regress beyond noise against the per-field layout at the same size; otherwise keep the per-field layout and record the numbers. Below the
+  threshold nothing changes.
+- **The host.** `Keryx.Benchmarks.KeryxHost` gains a build property, `KeryxContextPadding` (an MSBuild property, set as an environment
+  variable so BenchmarkDotNet's own build sees it, like `KeryxDispatchPadding`), that compiles `ContextPadding.cs`: 14 request, 13 stream
+  request and 13 notification types whose handlers inject one singleton `ContextPadService`, so each pipeline has a context. With it the
+  host has 50 pipelines with a context (16 requests, 13 streams, 21 notifications) and 27, 15 and 23 types of each kind, all below the
+  dispatch threshold, so the dispatch stays the linear compares and only the scope state's size changes: a 416 B state (16 B and 50
+  fields) instead of the default build's 96 B. The default build and every row of the README are unchanged.
+- **Prototypes** (in `git worktree` copies of 03a2ab8 in the session scratchpad, `oq78/prototypes/<variant>.diff`; generated mediators in
+  `oq78/gen-<variant>`), each applied only above the threshold, so a host of 32 or fewer pipelines with a context emits what it emitted:
+    - **slot0**: the state holds `object? __slot0` and `object?[]? __overflow`; the inlined accessor is
+      `Volatile.Read(ref state.__slot0) as __PipelineN ?? __CreatePipelineN(state)`, and the non-inlined method offers a new context to slot 0
+      with `Interlocked.CompareExchange`, returns slot 0's context when it is this pipeline's, and otherwise reads or sets the pipeline's
+      element of the overflow (50 elements, indexed by pipeline position, allocated with `CompareExchange` on first need). A 32 B state;
+      the overflow costs 424 B more on the second pipeline a scope uses.
+    - **slot0miss**: slot0, measured with the long-lived scope's slot 0 taken first by another pipeline (`CtxRequest00`, in the
+      benchmark's setup), so the measured pipelines are found through the create method.
+    - **pages**: the state holds four `__KeryxScopePage?` references; a page is 16 `object?` slots, allocated on first use with
+      `CompareExchange`; the inlined accessor reads the page and then its slot (`page is null ? null : ...`), the create method allocates
+      the page if needed and sets the slot. A 48 B state and a 144 B page per page used.
+    - **paged** (the shape that would ship): pages as nested classes `__KeryxScopeState.__Page0` to `__Page3` that keep the pipelines' own
+      field names (`page.__pipeline20`), the last page sized to its fields (two); the same reads and writes as pages.
+    - **slot0pages**: slot0's inlined read, with the other pipelines on pages instead of the overflow array (a 56 B state).
+- **The prototypes were checked.** Each emitter (per-field, slot0, which slot0miss shares, pages, paged and slot0pages) passed
+  `HostConcurrencyTests`, the new above-threshold race (below) included, before it was measured; `--verify` passed (352 comparison
+  benchmarks under the JIT) on perfield, slot0, pages and slot0miss with the padding.
+- **How it was measured** (decision 48's rule; JIT, BenchmarkDotNet 0.15.8, Apple M4 Max, .NET 10, the README's job: IterationCount=15,
+  IterationTime=200ms, LaunchCount=1, WarmupCount=5; scripts `oq78/run_bench*.sh` and `oq78/run_ctx.sh`). Before each run the script
+  waited until no dotnet-related process outside its own process tree had been busy for 35 s (`ps` every 5 s), sampled every 3 s during
+  the run and logged any busy one with the benchmark it overlapped (`overlap.log` in each run), and ran the runs one at a time; MSBuild node
+  reuse, the MSBuild server and the compiler server were off. This machine's C# language server wakes for about 30 s after each
+  BenchmarkDotNet build: it overlapped the first rows of the first per-field run, which was stopped and set aside
+  (`oq78/aborted/perfield-1-overlapped`), and every later run started with a scratch-only benchmark whose 60 s `[GlobalSetup]` absorbed
+  it. In the kept runs the only busy samples fell in the build or in that settle benchmark; no measured row overlapped, so none was
+  re-run. Three round sets, each interleaved with the order rotated from round to round: the README rows (12 runs), rows that do nothing
+  but read a context (`oq78/staging/ContextLayout.cs`, scratch only: a long-lived scope's typed and generic `Send` of the pipeline used
+  first and of another one, `Publish` and `Stream`, and scopes that use one to 27 contexts; 12 runs), and three more rounds of the
+  long-lived context rows and `RealWorldBehaviors`, per-field against paged (6 runs). `oq78/results.md` has every round.
+- **Measured: the README rows** (means of three rounds, ns; perfield, slot0, pages, slot0miss). The long-lived rows whose handlers are
+  static read no context and did not move (`PublishTo1`/`5`, `SendSyncDepth0`/`8`, `RealWorldPing`, typed and generic, within 0.2 ns but
+  for one 6.04 ns round of `PublishTo1` generic under pages). `RealWorldBehaviors` typed 122.3, 121.4, 122.4, 122.3; generic 129.9,
+  128.6, 131.0, 130.6 (the direct call 114.3 to 115.4); `RealWorldPublishAsync1`/`5` moved within their 1.3 and 6.6 µs rounds' spread.
+  These rows are too slow to show a 1 ns accessor. With a scope per request the bounded layouts save their bytes:
+  `RealWorldBehaviorsScopePerRequest` 1,368, 984, 1,144, 984 B and 276.3, 261.5, 267.9, 261.3 ns typed; `RealWorldPublish1ScopePerRequest` 880, 496, 656, 496 B and 154.2,
+  141.3, 149.7, 140.7 ns; `RealWorldPublish5ScopePerRequest` 1,136, 752, 912, 752 B and 321.6, 306.3, 313.3, 307.5 ns (per-field, each
+  is 320 B above the default build's row, the padding's 416 B state against 96 B; BenchmarkDotNet's `// GC:` lines, total bytes over
+  total operations).
+- **Measured: the context rows** (means of three rounds, ns; perfield, slot0, paged, slot0pages). From the long-lived scope: the first
+  pipeline's typed `Send` 0.44, 0.51, 0.46, 0.43 and generic 2.88, 2.76, 3.30, 2.88; another pipeline's typed `Send` 0.45, 1.20, 0.43,
+  1.04 and generic 4.15, 4.84, 4.49, 5.25; typed `Publish` 0.75, 1.53, 0.73, 1.57 and generic 4.50, 5.68, 4.51, 5.48; typed `Stream`
+  5.37, 6.44, 5.41, 6.34 and generic 9.45, 10.65, 9.60, 10.31 (each run's error 0.01 to 0.12 ns). Under the slot-0 layouts every
+  pipeline but the one that won slot 0 pays 0.6 to 1.2 ns per call in every round, a call into the create method. Per scope, one
+  context: 784, 400, 560, 424 B and 85.5, 75.0, 84.5, 75.8 ns; two neighbors 808, 848, 584, 592 B; two on different pages 832, 872,
+  752, 616 B; a request, a stream and a notification 856, 896, 920, 784 B and 115.6, 121.4, 124.5, 121.7 ns; 27 contexts 3,016, 3,056,
+  3,080, 3,088 B and 535.3, 576.8, 560.6, 580.2 ns. The pages save 224 B for a scope whose contexts sit on one page and cost up to 64 B
+  more than the fields for one that touches every page.
+- **Measured: per-field against paged**, six rounds (the context rows of round sets 2 and 3): typed rows equal (first pipeline 0.46 and
+  0.43, another 0.46 and 0.44, `Publish` 0.78 and 0.77, `Stream` 5.34 and 5.38); generic `Send` of the first pipeline 2.81 against 3.29
+  (rounds 2.71 to 3.22 against 2.73 to 3.89) and of another one 4.21 against 4.56 (five of six per-field rounds at most 4.21, five of six
+  paged rounds at least 4.61); generic `Publish` 4.50 and 4.52, generic `Stream` 9.44 and 9.53. `RealWorldBehaviors` (round set 3)
+  typed 121.1 and 121.3, generic 128.9 and 130.9 (the direct call 114.9 and 116.1).
+- **Outcome: one field per pipeline at every size.** The slot-0 read slows every pipeline but one on the long-lived scope (0.6 to 1.2 ns
+  per call, typed and generic); the pages leave the typed rows as they were, but the long-lived generic `Send` lands on its slower level
+  (0.5 ns or more above the faster one) more often under them: of the six rounds per layout, the first pipeline's in four `paged` rounds
+  against one per-field round, another pipeline's in five against one (means 0.48 and 0.35 ns slower). Each run's error is far below that
+  step, but both layouts show both levels, so the signal is how often each lands on the slow one, not a single round. `RealWorldBehaviors`
+  generic was within round-to-round noise in both round sets that ran it: the `pages` prototype in round set 1 (rounds 129.6 to 130.3
+  per-field against 129.9 to 132.2 ns) and `paged` in round set 3 (127.0 to 131.0 against 128.5 to 133.1 ns, while the direct call, whose
+  code is the same under both, moved from 114.87 to 116.10 ns). By decision 49's rule (no regression beyond noise on the long-lived rows)
+  neither is adopted, on the generic `Send` rows: the generator is unchanged, below and above the threshold, and the scope state keeps one
+  `object?` field per pipeline with a context (8 B each, in every scope that uses a context: 96 B in the benchmark host, 416 B with 50).
+  The 25/50/100-handler benchmarks stay in their own fan-out host (decision 41's note in decision 48 assumed a bounded state).
+- **Tests.** `HostConcurrencyTests.Pipelines_Above_The_Threshold_Racing_In_One_Scope_Each_Keep_One_Context` (new): 34 request, 2 stream
+  and 2 publish pipelines with a context, every pipeline first used at once by one caller per mediator (four mediators) in each of 20
+  scopes, started in an order that changes with the scope; every pipeline ends with one identity, a different one per pipeline, the state
+  has the 38 fields in pipeline order and each holds its own pipeline's context, and a later mediator reuses them. It ran against every
+  prototype (with a layout-independent check of the state then) and passes on the kept layout. After the measurements it also checks one
+  context per pipeline per scope: each scope's state starts empty, every identity the race answers was created in that scope (above the
+  `Identity.Created` count read before it), the scope created between 38 and 152 identities (one per pipeline, at most one per caller),
+  and the later mediator's calls create none; that check passes on the kept layout and was not run on the prototypes. Build (no warnings),
+  the 1,622 tests (811 per target framework) and `--verify` (352 under the JIT, net10.0 and net11.0, and net10.0 with
+  `KeryxContextPadding=true`) pass. The reports are in the session scratchpad's `oq78/`: `results.md` (every table), the runs
+  `perfield-{1,2,3}`, `slot0-{1,2,3}`, `pages-{1,2,3}`, `slot0miss-{1,2,3}`, `ctx-<variant>-{1,2,3}` and `lg-{perfield,paged}-{1,2,3}`
+  (each with `results`, `run.log`, `status.txt` and `overlap.log`; `verify.log` in the first round), `prototypes/`, `gen-<variant>`,
+  `staging/ContextLayout.cs`, `test-<variant>.log`, `final-build.log`, `final-test.log` and
+  `final-verify-{net10.0,net11.0,padded-net10.0}.log`.
+- **Snapshots.** None changed: the emitter's output is the same (only a doc comment of `WriteScopeState` changed).
+
+Folded into the ADR (status, twenty-fourth amendment; Mediator; Alternatives considered), the brief (the host; Phase 8), the
+README (Hosts, the notes on the scope-per-request rows, Benchmarks: `KeryxContextPadding`) and whats-left.md. No term changes (CONTEXT.md's
+scope state already says one field per pipeline with a context).

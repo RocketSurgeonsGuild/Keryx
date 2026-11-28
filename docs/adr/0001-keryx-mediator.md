@@ -84,7 +84,7 @@ are transient factories that create a mediator, so mediator identity is per reso
 reverses decision 35's one-mediator-per-scope guarantee and changes decision 38's trade-off (Generated host, Mediator and DI
 registration; Injected parameters; open-questions, "The mediator is transient over a scoped state"). The state keeps one field per
 pipeline with a context: the size-bounded slot cache decision 47 asked for measured slower on the long-lived scope, and the bound is
-OQ-78 (open).
+OQ-78 (decided by the twenty-fourth amendment).
 Amended a seventeenth time 2026-11-28 (owner decisions 42, 44 and 45, with 48): `AddKeryx()` registers no handler class. A pipeline
 context resolves the services the host's own handler injects and calls the handler's generated static entry `__keryx_InvokeAsync`, so
 the mediator never constructs the host's own handler classes, and constructs a referenced handler with `new` over the same resolutions;
@@ -119,6 +119,11 @@ Amended a twenty-third time 2026-11-28 (owner decision 53, OQ-82), with no desig
 yielding handler under the JIT is the thread-pool hop of `Task.Yield()`, not Keryx's code. An interleaved bisect over the rework's
 commits found the same generated typed path and the same Tier-1 code of the benchmark method at every commit, and the release run no
 longer checks it (Benchmarks; open-questions, OQ-82).
+Amended a twenty-fourth time 2026-11-28 (owner decision 49, OQ-78), with no design change: the scope state keeps one field per pipeline
+with a context at every size. Above `DispatchThreshold` (32) pipelines with a context, two bounded layouts were built and measured
+against it on a 50-pipeline host, interleaved: an inlined read of slot 0 only, which slowed every other pipeline's long-lived call by 0.6
+to 1.2 ns, and pages of 16 fields allocated on first use, which saved 224 B in a scope whose contexts share a page but slowed the
+long-lived generic `Send` by 0.35 to 0.5 ns, so neither is adopted (Mediator; Alternatives considered; open-questions, OQ-78).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1206,8 +1211,10 @@ internal sealed partial class KeryxMediator : IMediator
   because a field only ever holds its own context. Two callers of one mediator that both resolve the state store the same scoped instance.
   A losing race may construct, and discard, one extra context, so transient dependencies can be created more than once under concurrent
   first use. Concurrency tests cover one pipeline raced through several mediators and several pipelines first used at once in one scope.
-  The state's size grows by 8 B per pipeline with a context; a size-bounded layout (write-once slots and an overflow) measured slower
-  on the long-lived scope and was not adopted (owner decision 47, open-questions OQ-78).
+  The state's size grows by 8 B per pipeline with a context, in every scope that uses one, at every host size: size-bounded layouts
+  (write-once slots and an overflow, owner decision 47; above `DispatchThreshold` pipelines with a context, a read of slot 0 only or
+  pages of 16 fields allocated on first use, owner decision 49) measured slower on the long-lived scope and were not adopted
+  (Alternatives considered; open-questions OQ-78).
 - **Typed overloads** skip type dispatch. They exist only on the internal host mediator, so they are a host-only optimization; libraries
   call through `IMediator`/`ISender`/`IPublisher`.
 - Every request and stream request type is sealed (KRX024), so their typed overloads call the pipeline directly, without a runtime
@@ -1932,7 +1939,15 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
 - **A size-bounded scope state** (owner decision 47, measured 2026-11-28): four write-once `object?` slots taken in order of first use,
   read by an inlined accessor that type-tests each slot, plus an overflow array indexed by pipeline position. It saved 40 B per scope
   in the benchmark host but measured 2 to 4 ns slower on the long-lived scope's generic `Send` with behaviors in every round, so the
-  state keeps one field per pipeline (Mediator; open-questions OQ-78 keeps the bound open).
+  state keeps one field per pipeline (Mediator; open-questions OQ-78).
+- **A size-bounded scope state above the threshold** (owner decision 49, measured 2026-11-28 on the benchmark host with 50 pipelines with a
+  context, `KeryxContextPadding`): one field per pipeline up to `DispatchThreshold` (32) pipelines with a context and, above it, either
+  an inlined read of slot 0 only with the rest found in the non-inlined create method (an overflow array, or pages), or pages of 16 fields
+  allocated on first use. The slot-0 read made every pipeline but the first one a scope used 0.6 to 1.2 ns slower per long-lived call; the
+  pages kept the typed calls as they were and saved 224 B in a scope whose contexts share a page (up to 64 B more in one that touches every
+  page), but made the long-lived generic `Send` 0.35 to 0.5 ns slower in most of six interleaved rounds. Decision 49 adopts a bounded
+  layout only if the long-lived rows do not regress beyond noise, so the state keeps one field per pipeline at every size (Mediator;
+  open-questions OQ-78).
 
 ## Consequences
 

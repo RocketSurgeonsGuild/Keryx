@@ -664,7 +664,10 @@ internal static partial class HostEmitter
     ///     The scope state (owner decision 46): the pipeline contexts of one scope, registered scoped by <c>AddKeryx()</c> and shared by every
     ///     mediator of the scope, one field per pipeline with a context. Owner decision 47 asked for a size-bounded layout chosen by
     ///     measurement; a cache of four write-once slots measured slower on the long-lived scope's generic <c>Send</c> with behaviors, so
-    ///     the fields stay one per pipeline (open-questions, "The mediator is transient over a scoped state", and OQ-78).
+    ///     the fields stay one per pipeline (open-questions, "The mediator is transient over a scoped state"). Owner decision 49 (OQ-78)
+    ///     measured two bounded layouts above <see cref="DispatchThreshold" /> pipelines with a context, an inlined read of slot 0 only with
+    ///     the rest found in the create method, and pages of 16 fields allocated on first use: the first slowed every pipeline but one, the
+    ///     second the long-lived generic <c>Send</c>, so one field per pipeline holds at every size (8 B per pipeline with a context).
     /// </summary>
     private static void WriteScopeState(CodeWriter writer, List<string> contextFields)
     {

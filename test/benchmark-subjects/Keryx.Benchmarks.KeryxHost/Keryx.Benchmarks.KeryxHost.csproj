@@ -11,6 +11,10 @@
     <PropertyGroup Condition="'$(KeryxDispatchPadding)' == 'true'">
         <DefineConstants>$(DefineConstants);KERYX_DISPATCH_PADDING</DefineConstants>
     </PropertyGroup>
+    <!-- ContextPadding.cs: more than DispatchThreshold pipelines with a context, the scope state size OQ-78 was measured at. -->
+    <PropertyGroup Condition="'$(KeryxContextPadding)' == 'true'">
+        <DefineConstants>$(DefineConstants);KERYX_CONTEXT_PADDING</DefineConstants>
+    </PropertyGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Keryx.Benchmarks" />
     </ItemGroup>

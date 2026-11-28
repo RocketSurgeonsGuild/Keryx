@@ -13,6 +13,9 @@ public static class KeryxSetup
     {
         services.AddRealWorldServices();
         services.AddScoped<IValidator<TypicalPing>, TypicalPingValidator>();
+#if KERYX_CONTEXT_PADDING
+        services.AddSingleton<ContextPadService>();
+#endif
         return services.AddKeryx();
     }
 }

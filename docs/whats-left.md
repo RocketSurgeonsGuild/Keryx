@@ -18,7 +18,8 @@ refreshed, the fan-out tables added; OQ-81 measured, OQ-82 raised); updated for 
 fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84 by its review); updated for owner decision 51
 (2026-11-28: scope allocation probes warm up until two windows agree, OQ-80 decided; OQ-85 raised); updated for owner decision 52
 (2026-11-28: fixed NativeAOT invocation counts for the direct call's publish to 25, 50 and 100 handlers, OQ-81 decided); updated for
-owner decision 53 (2026-11-28: the typed `Send` with a yielding handler bisected, the thread-pool hop, OQ-82 decided).
+owner decision 53 (2026-11-28: the typed `Send` with a yielding handler bisected, the thread-pool hop, OQ-82 decided); updated for owner
+decision 49 (2026-11-28: bounded scope state layouts above 32 pipelines with a context measured and not adopted, OQ-78 decided).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -301,7 +302,8 @@ one `object?` field per pipeline with a context, which every mediator of the sco
 resolves. Mediator identity is per resolve, contexts are per scope; a singleton that captures a mediator fails at its first context
 use under `ValidateScopes` (decision 35 and OQ-74 superseded in part, decision 38 and OQ-76 changed in shape). Decision 47's slot cache
 (four write-once slots and an overflow) was built and measured: 40 B less per scope with a context, but 2 to 4 ns slower on the
-long-lived generic `Send` with behaviors in three interleaved rounds, so the per-field layout stays and the bound is OQ-78 (open).
+long-lived generic `Send` with behaviors in three interleaved rounds, so the per-field layout stays (OQ-78; decision 49 measured bounded
+layouts above 32 pipelines with a context and kept it, below).
 Measured (JIT, the README's job, against a run of the code before it): `RealWorldPingScopePerRequest` 448 to 192 B, 55.4 to 29.9 ns
 typed and 67.4 to 34.8 ns through `IMediator` (the direct call 368 B, ZeroAlloc.Mediator 208 B); scopes that use one context 24 B more
 and about 7 to 13 ns slower (the state's resolve); the long-lived rows unchanged within noise. `HostRuntimeTests`,
@@ -352,7 +354,7 @@ The sync publish, the per-request publish (with Keryx's notification-behavior va
 parallel, also go to 25, 50 and 100 handlers, for every subject with a publish API: fifteen classes (`PublishTo{25,50,100}`,
 `RealWorldPublish{25,50,100}ScopePerRequest`, `RealWorldPublishBehavior{25,50,100}ScopePerRequest`, `RealWorldPublishAsync{25,50,100}`,
 `RealWorldPublishParallel{25,50,100}`), with the subjects and n/a cells of their 5 handler counterparts. Because the scope state is not
-bounded (OQ-78), the notifications are not in the benchmark host: each library has a fan-out project of its own
+bounded (OQ-78; decision 49 kept it so), the notifications are not in the benchmark host: each library has a fan-out project of its own
 (`test/benchmark-subjects/Keryx.Benchmarks.FanOut.*`, seven projects), so no existing subject's generated code changes.
 `test/benchmark-subjects/GenerateFanOut.cs` (a file-based C# program) writes those projects' code and the fifteen classes from one list, so
 every subject has the same handlers; CI's Dry job runs it with `-- --check`. Every subject compiles and runs 100 handlers,
@@ -451,6 +453,27 @@ of `Task.Yield()`. The README keeps the third run's rows, and its notes give the
 net10.0 and net11.0) pass; no snapshot changed. Details: open-questions, OQ-82 (at the end); the reports are in the session scratchpad
 (`oq82/`).
 
+## Done: bounded scope state layouts measured, per-field kept (owner decision 49, 2026-11-28)
+
+OQ-78 is decided with no generator change. `KeryxContextPadding=true` (like `KeryxDispatchPadding`) compiles 40 more pipelines with a
+context into the Keryx benchmark host (`ContextPadding.cs`: 14 requests, 13 streams and 13 notifications whose handlers inject one
+service; 50 in all, every kind below 32 types), a 416 B scope state. On it, in `git worktree` copies, the generator emitted, above 32
+pipelines with a context, an inlined read of slot 0 only with the rest in the create method (an overflow array, or pages), and pages of 16
+fields allocated on first use (as a prototype and in the shape that would ship). Measured under the JIT with the README's job,
+interleaved, three to six rounds per row set, each run after 35 s with no other dotnet process busy and watched every 3 s (one first run
+overlapped the language server and was set aside; no measured row of a kept run overlapped), MSBuild node reuse off. The slot-0 read made
+every pipeline but the first one a scope used 0.6 to 1.2 ns slower per long-lived call (typed `Send` 0.45 to 1.20 ns, typed `Publish` 0.75
+to 1.53 ns). The pages kept the typed calls (0.46 against 0.44 ns) and saved 224 B in a scope whose contexts share a page (560 B against
+784 B; up to 64 B more when a scope touches every page), but the long-lived generic `Send` lands on a slower level (0.5 ns or more up)
+more often under them: over six rounds, the first pipeline's in four paged rounds against one per-field round (means 3.29 against 2.81 ns)
+and another pipeline's in five against one (4.56 against 4.21 ns). `RealWorldBehaviors` generic was within round-to-round noise (rounds
+127.0 to 131.0 against 128.5 to 133.1 ns, means 128.9 and 130.9, while the direct call, the same code under both, moved 1.2 ns). By
+decision 49's rule the per-field layout stays at every size; the 25/50/100-handler benchmarks stay in their own host.
+`HostConcurrencyTests` gains a race of 38 pipelines with a context in one scope (above the threshold), which every prototype passed; a
+check that each scope starts empty and builds its own contexts was added after the prototypes were measured and passes on the kept layout.
+Build, 1,622 tests and `--verify` (352, net10.0 and net11.0, and padded) pass; no snapshot changed. Details: open-questions, OQ-78 (at the
+end); the reports are in the session scratchpad (`oq78/`, `results.md`).
+
 ## Decisions for the owner
 
 **OQ-85** is open ([open-questions.md](adr/open-questions.md)): one full test run read 28 B per scope too many in one scope probe
@@ -467,13 +490,8 @@ classes.
 (in a host, with injected parameters) or `__keryx_p_<parameterName>` of one of its parameters fails with CS0542 in its generated partial,
 since a member cannot be named like its type, and nothing reports it first; the proposal extends KRX015 to the class's own name.
 
-**OQ-78** is open ([open-questions.md](adr/open-questions.md)): the scope state has one field per pipeline with a context (8 B each, in
-every scope that uses a context) because decision 47's slot cache measured slower on the long-lived path; the proposal keeps the fields
-up to a threshold and measures a lighter slot read or chunked pages above it. Until it is decided, decision 41's 25/50/100-handler
-benchmarks would add 8 B per new pipeline with a context to every Keryx scope-per-request row of the shared benchmark host, so they
-live in a fan-out host of their own.
-
-OQ-82 (decision 53: the typed `Send` with a yielding handler is the thread-pool hop, closed with no code change), OQ-81 (decision 52:
+OQ-78 (decision 49: bounded scope state layouts above 32 pipelines with a context measured slower on the long-lived path, one field per
+pipeline kept), OQ-82 (decision 53: the typed `Send` with a yielding handler is the thread-pool hop, closed with no code change), OQ-81 (decision 52:
 fixed NativeAOT invocation counts for `PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope
 allocation probes wait for two equal windows) are decided (above). OQ-76 (decision 38: the
 `ValidateOnBuild` trade-off accepted, no generator warning) and OQ-77 (decision 39: a fixed invocation count for the direct call's

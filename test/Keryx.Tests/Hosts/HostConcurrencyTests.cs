@@ -1,3 +1,4 @@
+using Keryx.Analyzers.Hosts;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -324,6 +325,184 @@ public class HostConcurrencyTests : HostTest
             return ids.Single();
         }
     }
+
+    /// <summary>
+    ///     More pipelines with a context than <see cref="HostEmitter.DispatchThreshold" /> (owner decision 49, open-questions OQ-78): requests
+    ///     <c>Big0</c> to <c>Big33</c>, streams <c>Wide0</c> and <c>Wide1</c> and notifications <c>Loud0</c> and <c>Loud1</c>, 38 in all, each
+    ///     with a handler that answers (or records) the <c>Identity</c> its context resolved for it.
+    /// </summary>
+    private static string PipelinesAboveTheThreshold()
+    {
+        var source = new System.Text.StringBuilder(
+            """
+            namespace Sample;
+
+            /// <summary>Counts the instances made, so tests can tell how often the container constructed it.</summary>
+            public sealed class Identity
+            {
+                public static int Created;
+                public int Id { get; } = Interlocked.Increment(ref Created);
+            }
+
+            public static class Items
+            {
+                public static async IAsyncEnumerable<int> Once(int value)
+                {
+                    await Task.Yield();
+                    yield return value;
+                }
+            }
+
+            """
+        );
+        for (var i = 0; i < BigRequests; i++)
+        {
+            source.Append(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $$"""
+                  public sealed record Big{{i}} : IRequest<int>;
+                  public partial class Big{{i}}Handler { private static int Handle(Big{{i}} request, Identity identity) => identity.Id; }
+
+                  """
+            );
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            source.Append(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $$"""
+                  public sealed record Wide{{i}} : IStreamRequest<int>;
+                  public partial class Wide{{i}}Handler { private static IAsyncEnumerable<int> Handle(Wide{{i}} request, Identity identity) => Items.Once(identity.Id); }
+                  public sealed record Loud{{i}}(System.Collections.Concurrent.ConcurrentQueue<int> Ids) : INotification;
+                  public partial class Loud{{i}}Handler
+                  {
+                      private static ValueTask Handle(Loud{{i}} notification, Identity identity)
+                      {
+                          notification.Ids.Enqueue(identity.Id);
+                          return default;
+                      }
+                  }
+
+                  """
+            );
+        }
+
+        return source.ToString();
+    }
+
+    /// <summary>The request pipelines of <see cref="PipelinesAboveTheThreshold" />.</summary>
+    private const int BigRequests = 34;
+
+    [Test]
+    public async Task Pipelines_Above_The_Threshold_Racing_In_One_Scope_Each_Keep_One_Context(CancellationToken cancellationToken)
+    {
+        // Above the threshold the scope state still has one field per pipeline with a context (owner decision 49, OQ-78: the bounded layouts
+        // measured slower on the long-lived generic Send): every pipeline keeps one context per scope, whichever pipelines race for the
+        // state, and each field holds its own pipeline's context (a context reinterpreted with Unsafe.As as another pipeline's would
+        // misbehave without throwing).
+        var host = await CompileHostAsync(PipelinesAboveTheThreshold(), cancellationToken);
+        // A transient Identity, so every context construction gets a new one (see above).
+        var identityType = host.GetType("Sample.Identity", throwOnError: true)!;
+        var created = identityType.GetField("Created", BindingFlags.Public | BindingFlags.Static)!;
+        await using var provider = BuildProvider(host, services => services.AddTransient(identityType));
+        var state = new ScopeState(host);
+        // Each operation answers the identity its pipeline's context holds for its handler, in pipeline order: requests, streams, notifications.
+        var operations = new List<(string Name, string Field, Func<object, Task<int>> Run)>();
+        for (var i = 0; i < BigRequests; i++)
+        {
+            var request = $"Sample.Big{i}";
+            operations.Add(($"Big{i}", $"__pipeline{i}", mediator => ( (ISender)mediator ).Send((IRequest<int>)Create(host, request), cancellationToken).AsTask()));
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            var stream = $"Sample.Wide{i}";
+            operations.Add(($"Wide{i}", $"__streamPipeline{i}", mediator => FirstAsync(( (ISender)mediator ).Stream((IStreamRequest<int>)Create(host, stream), cancellationToken))));
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            var notification = $"Sample.Loud{i}";
+            operations.Add(($"Loud{i}", $"__notification{i}", mediator => PublishAsync(mediator, notification)));
+        }
+
+        await Assert.That(operations.Count).IsGreaterThan(HostEmitter.DispatchThreshold);
+        await Assert.That(state.FieldNames).IsEquivalentTo(operations.Select(static o => o.Field), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+
+        for (var scopeIndex = 0; scopeIndex < ScopesAboveTheThreshold; scopeIndex++)
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var mediators = Enumerable.Range(0, Mediators).Select(_ => scope.ServiceProvider.GetRequiredService(state.MediatorType)).ToArray();
+            // A new scope starts with an empty state: nothing is kept from an earlier scope.
+            await Assert.That(state.Contexts(scope.ServiceProvider)).IsEmpty();
+            var createdBefore = (int)created.GetValue(null)!;
+
+            // Every pipeline is first used at once by one caller per mediator, started in an order that changes with the scope: the
+            // pipelines race each other for the scope state, and the callers of one pipeline race each other for its context.
+            var callers = operations.Count * Mediators;
+            using var start = new Barrier(callers);
+            var runs = new Task<(int Pipeline, int Identity)>[callers];
+            for (var i = 0; i < callers; i++)
+            {
+                var pipeline = ( i + scopeIndex ) % operations.Count;
+                var mediator = mediators[i / operations.Count];
+                runs[i] = Task.Factory.StartNew(
+                    () =>
+                    {
+                        start.SignalAndWait(cancellationToken);
+                        return (pipeline, operations[pipeline].Run(mediator).GetAwaiter().GetResult());
+                    },
+                    cancellationToken,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default
+                );
+            }
+
+            var results = await Task.WhenAll(runs);
+
+            // One identity per pipeline, a different one for each pipeline.
+            var identities = results.GroupBy(static r => r.Pipeline).ToDictionary(static g => g.Key, static g => g.Select(static r => r.Identity).Distinct().ToArray());
+            await Assert.That(identities.Count).IsEqualTo(operations.Count);
+            await Assert.That(identities.Values.All(static ids => ids.Length == 1)).IsTrue();
+            await Assert.That(identities.Values.Select(static ids => ids[0]).Distinct().Count()).IsEqualTo(operations.Count);
+
+            // Each of those contexts was built in this scope (one per pipeline, at most one per caller for the race's losers), so none is
+            // carried over from an earlier scope.
+            await Assert.That(identities.Values.All(ids => ids[0] > createdBefore)).IsTrue();
+            var createdInScope = (int)created.GetValue(null)! - createdBefore;
+            await Assert.That(createdInScope).IsBetween(operations.Count, callers);
+
+            // Every field holds its own pipeline's context: __pipelineN a __PipelineN, __streamPipelineN a __StreamPipelineN and
+            // __notificationN a __NotificationN.
+            var kept = state.FieldValues(scope.ServiceProvider);
+            for (var position = 0; position < operations.Count; position++)
+            {
+                var field = operations[position].Field;
+                await Assert.That(kept[position]?.GetType().Name).IsEqualTo("__" + char.ToUpperInvariant(field[2]) + field[3..]).Because(field);
+            }
+
+            // A later mediator reuses every kept context.
+            var later = scope.ServiceProvider.GetRequiredService(state.MediatorType);
+            for (var pipeline = 0; pipeline < operations.Count; pipeline++)
+            {
+                await Assert.That(await operations[pipeline].Run(later)).IsEqualTo(identities[pipeline][0]).Because(operations[pipeline].Name);
+            }
+
+            await Assert.That((int)created.GetValue(null)! - createdBefore).IsEqualTo(createdInScope);
+            await Assert.That(state.FieldValues(scope.ServiceProvider)).IsEquivalentTo(kept, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        }
+
+        async Task<int> PublishAsync(object mediator, string notificationType)
+        {
+            var ids = new System.Collections.Concurrent.ConcurrentQueue<int>();
+            await ( (IPublisher)mediator ).Publish((INotification)Create(host, notificationType, ids), cancellationToken);
+            return ids.Single();
+        }
+    }
+
+    /// <summary>The scopes <see cref="Pipelines_Above_The_Threshold_Racing_In_One_Scope_Each_Keep_One_Context" /> races in.</summary>
+    private const int ScopesAboveTheThreshold = 20;
 
     private static async Task<int> FirstAsync(IAsyncEnumerable<int> items)
     {
