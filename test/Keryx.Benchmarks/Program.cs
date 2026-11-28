@@ -34,10 +34,14 @@ if (args is ["--prototype-disasm"])
 // measures it as 0 ns and throws (owner decision 39, OQ-77; Comparison/FixedInvocationCount.cs). PublishTo25, PublishTo50 and
 // PublishTo100.Baseline have the same shape and get one too, as a safeguard (owner decision 52, OQ-81). Every other job and benchmark
 // keeps its settings.
+//
+// BenchmarkDotNet kills a boilerplate build after 2 minutes by default. The benchmark project references every subject project, and a
+// cold build of all of them on a CI runner can take longer (the Dry job's first build timed out at 3e6bfe9), so the limit is raised.
 Environment.SetEnvironmentVariable("KeryxBenchmarksProbe", "false");
 var config = DefaultConfig
             .Instance.AddFilter(NativeAot.Filter)
             .AddValidator(ScenarioListValidator.Instance)
-            .WithOrderer(FixedInvocationCount.Instance);
+            .WithOrderer(FixedInvocationCount.Instance)
+            .WithBuildTimeout(TimeSpan.FromMinutes(15));
 var summaries = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config);
 return summaries.Any(static summary => summary.HasCriticalValidationErrors || summary.Reports.Any(static report => !report.Success)) ? 1 : 0;
