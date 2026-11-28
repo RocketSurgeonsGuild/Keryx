@@ -528,7 +528,14 @@ which CI also runs with `-- --check`, failing also on files, folders and `Keryx.
 write), against a hand-written dispatch of Keryx's shape as the floor; `--verify` also runs the whole sequence and checks that every
 call reaches its own request type's handler (`Probe.TakeLastHandler`) and each handler's hits, and ZeroAlloc.Mediator, whose `IMediator` has no generic `Send`, sends through a caller-side
 dispatch (OQ-86, open); the NativeAOT Dry job's non-zero bytes for some Keryx rows are the benchmark process's per-iteration
-floor, not Keryx's code, whose source is not known (OQ-87, open). The same bodies
+floor, not Keryx's code, whose source is not known (OQ-87, open). Measured 2026-11-28 at 5d005c2, class by class under the JIT and then
+NativeAOT with the README's job and the quiet-machine guard (each class that another process overlapped ran again), the README showing a
+table per size with both runtimes: Keryx allocates 0 B per call at every size under both, measures 1.13 to 1.20 times the floor under
+the JIT up to 100 types and 1.89 at 1,000, and under NativeAOT 9.4 to 12.7 ns above it at every size; from 20 types (type-pattern
+switch) to 50 (index switch) the floor goes from 3.85 to 8.94 ns under the JIT and from 3.97 to 21.7 ns under NativeAOT, and since
+these sizes change the shape and the number of types together they do not show how much of that step is the shape; Keryx's is the
+fastest generic entry point at every size and runtime except NativeAOT at 50 types, where Mediator singleton's measures 21.9 against
+32.7 ns. Decision 54 is done. The same bodies
 in every subject, 104 real-world benchmarks that `--verify` counts (376 comparison benchmarks in all with the fan-out and dispatch-scaling ones), the setup confirmed by the owner (decision 33, OQ-72) and written in
 the ADR's Benchmarks section ("Real-world setup rules"); every logging behavior and the baseline read the message type's name once per type
 through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36, OQ-75). The comparison suite also runs with
@@ -580,7 +587,8 @@ wrapping the whole publish, examples with the message constraint, attaching per 
 notification type), streaming (stream behaviors only), notifications (handlers have no behaviors of their own), hosts (the transient mediator over a
 scoped state; pipeline contexts call the host's own handlers through their static entries and construct only referenced handlers; a host referenced by another host keeps the handlers it wants composed public, enforced by KRX030;
 KRX043), where requests are handled (their own assembly; KRX023) and what contracts assemblies hold (notifications), testing handlers
-through `InvokeAsync`, a diagnostics table matching the ADR with help links (KRX020 retired, KRX023, KRX024, KRX038 and KRX043 included), and benchmark results from a local run with machine details (JIT and NativeAOT; decision 32's rules, the third full run at bdaf06f). A short "what is left" note in
+through `InvokeAsync`, a diagnostics table matching the ADR with help links (KRX020 retired, KRX023, KRX024, KRX038 and KRX043 included), and benchmark results from a local run with machine details (JIT and NativeAOT; decision 32's rules, the third full run at bdaf06f, and
+the dispatch-scaling tables from their own run at 5d005c2). A short "what is left" note in
 `docs/whats-left.md`.
 
 **Done when:** benchmarks run locally and in CI with `--job Dry`, under the JIT and under NativeAOT, and `Keryx.Benchmarks --verify`

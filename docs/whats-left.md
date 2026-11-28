@@ -20,7 +20,8 @@ fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84
 (2026-11-28: fixed NativeAOT invocation counts for the direct call's publish to 25, 50 and 100 handlers, OQ-81 decided); updated for
 owner decision 53 (2026-11-28: the typed `Send` with a yielding handler bisected, the thread-pool hop, OQ-82 decided); updated for owner
 decision 49 (2026-11-28: bounded scope state layouts above 32 pipelines with a context measured and not adopted, OQ-78 decided);
-updated for owner decision 54 (2026-11-28: the dispatch-scaling benchmark code, not yet measured; OQ-86 and OQ-87 raised).
+updated for owner decision 54 (2026-11-28: the dispatch-scaling benchmark code; OQ-86 and OQ-87 raised), and again for its measured
+run (2026-11-28, at 5d005c2: the README's tables per size under the JIT and NativeAOT; decision 54 done).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -475,7 +476,7 @@ check that each scope starts empty and builds its own contexts was added after t
 Build, 1,622 tests and `--verify` (352, net10.0 and net11.0, and padded) pass; no snapshot changed. Details: open-questions, OQ-78 (at the
 end); the reports are in the session scratchpad (`oq78/`, `results.md`).
 
-## Done: the dispatch-scaling benchmark code (owner decision 54, 2026-11-28; not yet measured)
+## Done: the dispatch-scaling benchmark code (owner decision 54, 2026-11-28)
 
 `DispatchScale20`, `DispatchScale50`, `DispatchScale100` and `DispatchScale1000` (`Comparison/DispatchScaleBenchmarks.cs`) send the next
 request of a 1,024-request sequence (`Comparison/DispatchScaleBenchmark.cs`, `DispatchSequence`: every type once plus random picks,
@@ -508,13 +509,41 @@ at 20 types and 1,008 B at 50, 100 and 1,000, the NativeAOT process's per-iterat
 NativeAOT process is not known (OQ-87, open). The measured run's README tables take Keryx's bytes from the GC lines (the `tables.py`
 approach) and set them against the baseline's at the same size, not from the rounded column.
 
+## Done: the dispatch-scaling benchmarks measured (owner decision 54, 2026-11-28, at 5d005c2)
+
+The four `DispatchScale` classes ran with the README's job (IterationCount=15, IterationTime=200ms, LaunchCount=1, WarmupCount=5) from a
+clean `git archive` of 5d005c2 (`--verify` under the JIT: 376 comparison benchmarks pass), under the JIT and then under NativeAOT on its
+own, one class at a time, every run exit 0. Before each class four `ps` samples 10 s apart had to show no dotnet-related process outside
+the run busy (under 40% CPU in sum, none over 20%; language servers, other sessions' MSBuild and compiler nodes and the MCP servers
+counted whenever they used CPU), a watcher sampled every 3 s during the run, and a class that such a process overlapped (over 20% CPU)
+ran again: `DispatchScale50` three times under each runtime (the C# language server, another session's `VBCSCompiler`, the NuGet MCP
+server), `DispatchScale20` and `DispatchScale100` twice under NativeAOT (the Claude desktop app, which the watcher's pattern also
+caught); every reported number is from a run with no overlap. MSBuild node reuse, the MSBuild server and shared compilation were off.
+No NativeAOT pilot failed, so no fixed invocation count was needed and the harness did not change. The README's "Send across 20, 50,
+100 and 1,000 request types" has a table per size with the JIT and NativeAOT rows and notes, the bytes exact from the GC lines (the
+`tables.py` approach; under NativeAOT the 0 B rows' GC lines show 672 or 1,008 B over one iteration's 2.4 to 41.8 million calls, the
+floor's too, OQ-87's process floor). Keryx allocates 0 B per call at every size under both runtimes. Below `DispatchThreshold`
+(20 types, the type-pattern switch) it measures 4.34 ns under the JIT against the floor's 3.85 ns; above it (50, 100 and 1,000 types, the `FrozenDictionary` index
+switch) 10.5, 12.3 and 24.9 ns against 8.94, 10.3 and 13.2 ns. Under NativeAOT it is 9.4 to 12.7 ns above the floor at every size
+(13.9 against 3.97 ns at 20 types, 35.8 against 23.1 ns at 1,000). From 20 types (type switch) to 50 (index switch) the floor goes
+from 3.85 to 8.94 ns under the JIT and from 3.97 to 21.7 ns under NativeAOT; these sizes change the shape and the number of types
+together, so they do not show how much of that step is the shape (Mediator singleton, the same lookup at every size, also rises, 16.7
+to 19.7 ns and 17.1 to 21.9 ns). Mediator singleton measures 16.7 to 33.7 ns (JIT) and 17.1 to 82.3 ns (NativeAOT), 0 B, faster than
+Keryx only under NativeAOT at 50 types (21.9 against 32.7 ns); Keryx's is the fastest generic entry point at every other size and
+runtime; Mediator scoped 72.1 to 233 ns and 91.3 to 296 ns with 64 B and 48 B; MediatR 68.6 to 189 ns with 261 to 264 B
+(n/a under NativeAOT); ZeroAlloc.Mediator behind the hand-written dispatch 22.6 to 150 ns and 53.8 to 148 ns with 24 B. Not
+investigated, and noted in the README: Keryx's ratio to the floor at 1,000 types under the JIT (1.89, against 1.13 to 1.20 below), its
+constant gap under NativeAOT, and ZeroAlloc.Mediator's jump at 1,000 types. No new open question. Nothing was committed by the run;
+the reports, logs and `ps` traces are in the session scratchpad (`dispatch-scaling/jit`, `dispatch-scaling/aot`).
+
 ## Decisions for the owner
 
 **OQ-87** is open ([open-questions.md](adr/open-questions.md)): the NativeAOT Dry job shows 720 B or 1,008 B for some Keryx
 dispatch-scaling rows; a NativeAOT probe reads 0 B per call for Keryx and the baseline, and the alloc-check runs give them identical GC
 lines (672 B per iteration at 20 types, 1,008 B above), so the bytes are the benchmark process's per-iteration floor, whose source is
 not known; the proposal reads Keryx's bytes from the GC lines against the baseline's and looks for the floor's source with an
-allocation listener before the measured run.
+allocation listener before the measured run. The measured run (decision 54, above) used the interim rule: its GC lines show the same
+672 or 1,008 B per iteration for the floor's rows and Keryx's.
 
 **OQ-86** is open ([open-questions.md](adr/open-questions.md)): decision 54 lists ZeroAlloc.Mediator's `IMediator` as a generic entry
 point, but it has only an overload per request type; its dispatch-scaling rows send through a caller-side dispatch of the baseline's
@@ -534,12 +563,12 @@ classes.
 (in a host, with injected parameters) or `__keryx_p_<parameterName>` of one of its parameters fails with CS0542 in its generated partial,
 since a member cannot be named like its type, and nothing reports it first; the proposal extends KRX015 to the class's own name.
 
-OQ-78 (decision 49: bounded scope state layouts above 32 pipelines with a context measured slower on the long-lived path, one field per
-pipeline kept), OQ-82 (decision 53: the typed `Send` with a yielding handler is the thread-pool hop, closed with no code change), OQ-81 (decision 52:
-fixed NativeAOT invocation counts for `PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope
-allocation probes wait for two equal windows) are decided (above). OQ-76 (decision 38: the
-`ValidateOnBuild` trade-off accepted, no generator warning) and OQ-77 (decision 39: a fixed invocation count for the direct call's
-NativeAOT `Publish` to one handler) are decided (above), as are OQ-74 (decision 35), OQ-72 (decision 33), OQ-73 (decision 34)
+Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above). OQ-78 (decision 49: bounded scope state layouts above
+32 pipelines with a context measured slower on the long-lived path, one field per pipeline kept), OQ-82 (decision 53: the typed `Send` with
+a yielding handler is the thread-pool hop, closed with no code change), OQ-81 (decision 52: fixed NativeAOT invocation counts for
+`PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope allocation probes wait for two equal windows) are decided (above). OQ-76
+(decision 38: the `ValidateOnBuild` trade-off accepted, no generator warning) and OQ-77 (decision 39: a fixed invocation count for the
+direct call's NativeAOT `Publish` to one handler) are decided (above), as are OQ-74 (decision 35), OQ-72 (decision 33), OQ-73 (decision 34)
 and OQ-75 (decision 36), and decision 37's run is done.
 
 OQ-65, OQ-66 and OQ-67 (decision 16), OQ-68 (decision 18), OQ-69 (decision 19), OQ-70 (decision 20), OQ-71 (decision 21), OQ-59
@@ -595,7 +624,9 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   5, 25, 50 and 100 handlers; with a yielding `IRequest<T>` handler it allocates what the direct call allocates (the handler's state
   machine); a `Stream` with no behaviors allocates what the handler's iterator allocates, and with behaviors one iterator per stream
   behavior. The one generated async path, `UnitAdapter.ToUnit`, is checked by `SendUnitYieldValueTask` and `SendUnitYieldTask`: typed
-  and `IMediator` both allocate 96 B, the same as the handler awaited directly, so the adapter adds 0 B in steady state. The numbers
+  and `IMediator` both allocate 96 B, the same as the handler awaited directly, so the adapter adds 0 B in steady state. The generic
+  `Send` allocates 0 B per call in hosts with 20, 50, 100 and 1,000 request types too, below and above `DispatchThreshold`, under the
+  JIT and NativeAOT (the dispatch-scaling run, 2026-11-28, at 5d005c2; owner decision 54). The numbers
   come from one machine (Apple M4 Max) with a 15-iteration job, not BenchmarkDotNet's default job; re-run on other hardware before
   quoting them. Generic `Send` with a synchronous handler measures 2.44 to 2.68 ns (2.69 to 3.37 ns in decision 37's run, 3.22 to
   3.51 ns before the type patterns), three stream behaviors allocate 648 B (OQ-65), and the typed `Publish` measures 0.50 and 0.33 ns
@@ -625,7 +656,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
 - Add `icons/keryx-icon-512.png`; the package picks it up when the file exists.
 - Keryx depends on a prerelease, `Specular.Scanning.Sources` 0.4.3-beta.2 (pinned exactly); move to a stable version when one ships.
 - Re-run the comparison benchmarks (JIT and NativeAOT) on the release candidate and update the README's numbers (its tables are from
-  the third full run at bdaf06f, 2026-11-28).
+  the third full run at bdaf06f, 2026-11-28, and the dispatch-scaling tables from their own run at 5d005c2, the same day).
 - Generic `Stream` at depth 0 (owner decision 22, tracked for the release, not investigated now): after the type patterns (6e7465a)
   `StreamDepth0` through `IMediator` measured 20 to 60 ns (3 to 9%) slower than before, while its typed row, `StreamDepth3` and the generic
   `Stream<int>` dispatch code did not get worse (open-questions, "Requests are sealed"); code placement is the unverified suspect. The full

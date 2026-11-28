@@ -546,7 +546,8 @@ context's handlers and behaviors share its services) and decision 41 (the publis
 JIT and then under NativeAOT ([below](#nativeaot)), with the settings below, one class at a time: each class started only after 30 s with
 no build, test or benchmark busy on the machine and was watched every 3 s while it ran, to be run again if one started; none did.
 "Decision 37's run" in the notes is the previous full run (2026-11-27, at `3575a50`, on the same machine, before decisions 41 to 46), and
-"decision 32's run" the one before it (`1652e50`).
+"decision 32's run" the one before it (`1652e50`). The dispatch-scaling tables come from a later run of those classes alone, at `5d005c2`
+([below](#send-across-20-50-100-and-1000-request-types)).
 
 ```
 BenchmarkDotNet v0.15.8, macOS 27.2.1 (26B131) [Darwin 27.2.0]
@@ -867,17 +868,115 @@ and 26,512 B).
 ### Send across 20, 50, 100 and 1,000 request types
 
 `DispatchScale20`, `DispatchScale50`, `DispatchScale100` and `DispatchScale1000` (owner decision 54) send through each library's generic
-entry point in a host with that many request types, each with its own synchronous handler and the same handler body, so only the
-dispatch differs. Each call sends the next of 1,024 requests from a random sequence over the types with a fixed seed, the same for
-every library at a given size, so the branch predictor cannot learn one target; the times are per call, from the long-lived scope. Each
+entry point in a host with that many request types, each a `sealed record` with its own synchronous handler and the same handler body,
+so only the dispatch differs. Requests only: no streams, notifications or behaviors. Each call sends the next of 1,024 requests from a
+sequence generated in setup from a fixed seed (every type once, random picks over the types for the rest, shuffled), the same sequence
+for every library at a given size, so the branch predictor cannot learn one target; the times are per call, from the long-lived scope
+(Mediator singleton's from the root), and every row, the floor's included, reads its request from the sequence the same way. Each
 size is a compilation of its own per library (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written by
 `test/benchmark-subjects/GenerateDispatchScale.cs`), since the dispatch a generator writes depends on how many requests there are:
 Keryx's generic `Send` tests a type pattern per sealed request type up to 32 types (`DispatchThreshold`) and above that looks the type
 up in a `FrozenDictionary<Type, int>` and jumps on the index, so 20 is below the threshold and 50, 100 and 1,000 are above it. Mediator
 looks the request's handler wrapper up in a `FrozenDictionary<Type, object>` at every size, and MediatR in a `ConcurrentDictionary`. The
-hand-written direct call is the floor: Keryx's dispatch at each size written by hand over the same types, calling the handlers
-directly. ZeroAlloc.Mediator's `IMediator` has an overload per request type and no generic `Send`, so its row sends through that same
-hand-written dispatch to its typed overloads (open-questions OQ-86); Immediate.Handlers has no generic entry point (n/a).
+subjects are Keryx's `IMediator`, Mediator's `IMediator` scoped and singleton, MediatR's `IMediator` and ZeroAlloc.Mediator's
+`IMediator`. The floor is a hand-written dispatch, unlike the single typed direct call in the other tables: a static `Send(object)` per
+size that dispatches on the request's runtime type
+the way Keryx's generator does at that size (a type-pattern `switch` at 20 types, the `FrozenDictionary<Type, int>` index switch above)
+and calls each type's static handler directly, not inlined, as Keryx's arms are not. ZeroAlloc.Mediator's `IMediator` has an overload
+per request type and no generic `Send`, so its row sends through that same hand-written dispatch to its typed overloads (open-questions
+OQ-86): it measures the floor's dispatch plus the library's typed call. Immediate.Handlers has no generic entry point (n/a).
+
+These four classes were measured in a run of their own, after the tables above: on 2026-11-28 at commit `5d005c2`, built from a clean
+`git archive` of it (whose `--verify` passed under the JIT first), on the same machine with the same job, under the JIT and then under
+NativeAOT on its own (`--runtimes nativeaot10.0`), one class at a time. Each class started after four samples 10 s apart showed no
+dotnet-related process outside the run busy (language servers, other sessions' MSBuild and compiler nodes and the MCP servers included),
+was watched every 3 s while it ran, and was run again when such a process went over 20% CPU during it (the watcher also counted the Claude
+desktop app, which is not dotnet): `DispatchScale50` ran three times under each runtime, `DispatchScale20` and `DispatchScale100` twice
+under NativeAOT, and every number below is from a run that nothing overlapped. MSBuild node reuse, the MSBuild server and shared
+compilation were off for the benchmark builds. No NativeAOT pilot failed, so none of these benchmarks has a fixed invocation count.
+
+Each cell is the mean time per call and the bytes allocated per call, from BenchmarkDotNet's GC lines (total bytes over operations); the
+ratio is BenchmarkDotNet's, against the floor of the same run. Under NativeAOT the rows with 0 B have GC lines of 672 or 1,008 B over the
+one iteration BenchmarkDotNet measures allocations in (2.4 to 41.8 million calls), as the floor's rows do: that is the benchmark
+process's per-iteration floor (open-questions
+OQ-87), not a per-call allocation. MediatR is n/a under NativeAOT, as in every scenario ([below](#nativeaot)).
+
+20 request types (Keryx's type-pattern switch):
+
+| Subject | JIT | Ratio | NativeAOT | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Hand-written dispatch (the floor) | 3.85 ns · 0 B | 1.00 | 3.97 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 4.34 ns · 0 B | 1.13 | 13.9 ns · 0 B | 3.51 |
+| Mediator 3.0.2 scoped, `IMediator` | 72.1 ns · 64 B | 18.73 | 91.3 ns · 48 B | 23.00 |
+| Mediator 3.0.2 singleton, `IMediator` | 16.7 ns · 0 B | 4.35 | 17.1 ns · 0 B | 4.30 |
+| MediatR 15.0.0, `IMediator` | 68.6 ns · 261 B | 17.80 | n/a | n/a |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 22.6 ns · 24 B | 5.87 | 53.8 ns · 24 B | 13.56 |
+
+50 request types (Keryx's `FrozenDictionary` index switch):
+
+| Subject | JIT | Ratio | NativeAOT | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Hand-written dispatch (the floor) | 8.94 ns · 0 B | 1.00 | 21.7 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 10.5 ns · 0 B | 1.18 | 32.7 ns · 0 B | 1.51 |
+| Mediator 3.0.2 scoped, `IMediator` | 100 ns · 64 B | 11.25 | 100 ns · 48 B | 4.63 |
+| Mediator 3.0.2 singleton, `IMediator` | 19.7 ns · 0 B | 2.21 | 21.9 ns · 0 B | 1.01 |
+| MediatR 15.0.0, `IMediator` | 113 ns · 262 B | 12.66 | n/a | n/a |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 33.4 ns · 24 B | 3.75 | 76.7 ns · 24 B | 3.54 |
+
+100 request types (Keryx's `FrozenDictionary` index switch):
+
+| Subject | JIT | Ratio | NativeAOT | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Hand-written dispatch (the floor) | 10.3 ns · 0 B | 1.00 | 21.8 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 12.3 ns · 0 B | 1.20 | 31.2 ns · 0 B | 1.43 |
+| Mediator 3.0.2 scoped, `IMediator` | 141 ns · 64 B | 13.77 | 146 ns · 48 B | 6.73 |
+| Mediator 3.0.2 singleton, `IMediator` | 17.4 ns · 0 B | 1.70 | 36.2 ns · 0 B | 1.66 |
+| MediatR 15.0.0, `IMediator` | 151 ns · 264 B | 14.76 | n/a | n/a |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 33.7 ns · 24 B | 3.28 | 80.9 ns · 24 B | 3.72 |
+
+1,000 request types (Keryx's `FrozenDictionary` index switch):
+
+| Subject | JIT | Ratio | NativeAOT | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Hand-written dispatch (the floor) | 13.2 ns · 0 B | 1.00 | 23.1 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 24.9 ns · 0 B | 1.89 | 35.8 ns · 0 B | 1.55 |
+| Mediator 3.0.2 scoped, `IMediator` | 233 ns · 64 B | 17.66 | 296 ns · 48 B | 12.82 |
+| Mediator 3.0.2 singleton, `IMediator` | 33.7 ns · 0 B | 2.56 | 82.3 ns · 0 B | 3.57 |
+| MediatR 15.0.0, `IMediator` | 189 ns · 264 B | 14.35 | n/a | n/a |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 150 ns · 24 B | 11.35 | 148 ns · 24 B | 6.43 |
+
+- **Where the threshold sits.** `DispatchThreshold` is 32, so the 20-type host is the type-pattern switch and the 50, 100 and 1,000-type
+  hosts are the index switch, for Keryx and for the floor, which has Keryx's shape at each size. From 20 types (type switch) to 50
+  (index switch) the floor goes from 3.85 to 8.94 ns under the JIT and from 3.97 to 21.7 ns under NativeAOT, and Keryx from 4.34 to
+  10.5 ns and from 13.9 to 32.7 ns. These sizes change the shape and the number of types together, so they do not show how much of the
+  step is the shape: Mediator singleton, the same `FrozenDictionary` lookup at every size, also goes from 16.7 to 19.7 ns under the JIT
+  and from 17.1 to 21.9 ns under NativeAOT. From 50 to 1,000 types (20 times as many) the floor measures 8.94, 10.3 and 13.2 ns under
+  the JIT and 21.7, 21.8 and 23.1 ns under NativeAOT, and Keryx 10.5, 12.3 and 24.9 ns and 32.7, 31.2 and 35.8 ns. These sizes do not
+  show at what count between 20 and 50 the two shapes cost the same; that was not measured here.
+- **Keryx** allocates 0 B per call at every size under both runtimes. Under the JIT it measures 1.13 to 1.20 times the floor up to 100
+  types (0.5 to 2.0 ns more) and 1.89 times at 1,000 types (24.9 against 13.2 ns), although both use the same index switch there; why it
+  moves at 1,000 types was not investigated. Under NativeAOT it is 9.4 to 12.7 ns above the floor at every size (3.51 times at 20
+  types, where the floor is 3.97 ns; 1.43 to 1.55 times above the threshold); the floor is a static method, while Keryx's row calls the
+  mediator's generic `Send<TResponse>` through the `IMediator` interface, and which part of that costs the difference was not
+  investigated. Under the JIT Keryx's is the fastest generic entry point at every size. Under NativeAOT at 50 types Mediator
+  singleton's `IMediator` (21.9 ns) is faster than Keryx's (32.7 ns); at 20, 100 and 1,000 types Keryx's is faster (13.9 against 17.1,
+  31.2 against 36.2, 35.8 against 82.3 ns).
+- **Mediator 3.0.2** looks up a `FrozenDictionary` at every size. Singleton measures 16.7, 19.7, 17.4 and 33.7 ns under the JIT and
+  17.1, 21.9, 36.2 and 82.3 ns under NativeAOT (at 50 types it equals the floor there, 21.9 against 21.7 ns, and is faster than
+  Keryx's 32.7 ns), 0 B. Scoped allocates 64 B per call under the JIT and 48 B under NativeAOT at every size and grows from 72.1 to
+  233 ns (JIT) and from 91.3 to 296 ns (NativeAOT) between 20 and 1,000 types.
+- **MediatR 15.0.0** grows from 68.6 to 189 ns between 20 and 1,000 types, 12.66 to 17.80 times the floor, and allocates 261, 262,
+  263.5 and 263.9 B per call at 20, 50, 100 and 1,000 types (exact, from the GC lines).
+- **ZeroAlloc.Mediator 7.0.1** allocates 24 B per call at every size under both runtimes. Its row is the floor's dispatch plus the
+  library's typed `IMediator` call, so what it adds is that call: 18.8 to 24.5 ns under the JIT up to 100 types and 49.9 to 59.1 ns
+  under NativeAOT, and at 1,000 types 136 and 125 ns, a jump the dispatch does not make (the floor moves from 10.3 to 13.2 ns and from
+  21.8 to 23.1 ns), not investigated.
+- At 50 types and above the floor's and Keryx's rows have a standard deviation of 3 to 7% of the mean (under 1% at 20 types), and the
+  three JIT runs of `DispatchScale50` measured the floor at 9.09, 9.02 and 8.94 ns and Keryx at 11.9, 11.1 and 10.5 ns: compare those
+  rows to within a nanosecond or two.
+
+Run them on their own with `--filter '*Comparison.DispatchScale*'` (and `--runtimes nativeaot10.0` for NativeAOT); each class took 80
+to 85 s under the JIT and 143 to 150 s under NativeAOT in this run, which builds a native executable per class.
 
 ### NativeAOT
 
@@ -1012,6 +1111,9 @@ Publish to 25, 50 and 100 synchronous handlers:
 | MediatR 15.0.0, `IMediator` | 1,449 ns · 6,944 B → n/a | 2,898 ns · 13,472 B → n/a | 5,990 ns · 26,512 B → n/a |
 | ZeroAlloc.Mediator 7.0.1, static `Mediator` | 19.1 ns → 34.7 ns · 0 B | 93.4 ns → 88.7 ns · 0 B | 291 ns → 338 ns · 0 B |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` | 283 ns → 740 ns · 600 B | 619 ns → 1,672 ns · 1,200 B | 1,205 ns → 3,794 ns · 2,400 B |
+
+The dispatch-scaling classes' NativeAOT rows are in their own tables, beside the JIT rows
+([above](#send-across-20-50-100-and-1000-request-types)).
 
 Real-world requests (`Ping`, from the long-lived scope and per request, the behavior pair and the SQLite query):
 

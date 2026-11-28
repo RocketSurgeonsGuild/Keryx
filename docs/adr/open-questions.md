@@ -43,7 +43,8 @@ OQ-79, decided by the owner on 2026-11-28 (decision 50), follows; OQ-83 was rais
 OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
 the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78, decided by the owner the
 same day (decision 49), comes at the end. OQ-86 was raised while implementing owner decision 54 (the dispatch-scaling benchmarks, the
-same day), open, and OQ-87 by its review, open.
+same day), open, and OQ-87 by its review, open; decision 54's measured run (the same day, at 5d005c2) is in the README and in
+[whats-left.md](../whats-left.md), and OQ-87 records its GC lines.
 
 ## Open
 
@@ -158,6 +159,10 @@ rounded column of whichever rows it lands on. What allocates it (a runtime or Be
 - **Proposal:** keep the interim rule and, before the measured run, look for the floor's source with an allocation listener in the
   NativeAOT benchmark process (an `EventListener` on the GC's `AllocationTick` events around the Baseline row's iterations), and record
   it here. Needs a decision only if the floor turns out to come from the measured code.
+- **Measured run** (owner decision 54, 2026-11-28, at 5d005c2, NativeAOT with the README's job): the README's tables use the interim
+  rule. The GC lines over one iteration each (the GC-stats iteration) give the baseline and Keryx the same bytes at every size, 672 B
+  at 20 types and 1,008 B at 50, 100 and 1,000, and Mediator singleton 1,008 B at every size, over 2.4 to 41.8 million operations per
+  row, so those rows show 0 B per call. The allocation listener was not run, so the floor's source is still not known.
 
 ## Decided
 
