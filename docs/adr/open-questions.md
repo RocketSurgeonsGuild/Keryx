@@ -44,32 +44,12 @@ decided, at the end).
 OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it (decided, at the end). OQ-81,
 decided by the owner the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78,
 decided by the owner the same day (decision 49), comes after them. OQ-86 was raised while implementing owner decision 54 (the
-dispatch-scaling benchmarks, the same day), open, and OQ-87 by its review, open; decision 54's measured run (the same day, at 5d005c2)
+dispatch-scaling benchmarks, the same day) and OQ-87 by its review, open; decision 54's measured run (the same day, at 5d005c2)
 is in the README and in [whats-left.md](../whats-left.md), and OQ-87 records its GC lines. OQ-83 and OQ-84, decided by the owner the
-same day (decisions 55 and 57), follow OQ-78, and OQ-85, decided by the owner the same day (decision 56), comes at the end.
+same day (decisions 55 and 57), follow OQ-78, then OQ-85, decided by the owner the same day (decision 56), and OQ-86, decided by the
+owner the same day (decision 59), comes at the end.
 
 ## Open
-
-### OQ-86: ZeroAlloc.Mediator has no generic `Send` for the dispatch-scaling benchmarks (2026-11-28)
-
-Raised while implementing owner decision 54 (the dispatch-scaling benchmarks: `Send` of a seeded sequence of 1,024 requests over 20, 50,
-100 and 1,000 request types through each library's generic entry point). The decision lists ZeroAlloc.Mediator's `IMediator` among the
-generic entry points, but ZeroAlloc.Mediator 7.0.1 has none: its generated `IMediator` and static `Mediator` class have one `Send`
-overload per request type, chosen at compile time, and no `Send(IRequest<TResponse>)` or `Send(object)`. Checked in the generator's
-output for `Keryx.Benchmarks.ZeroAllocMediator` and for the 1,000-type subject (2,000 `Send` methods, an overload per type in the static
-class and in `MediatorService`, none generic), and in the package's README ("Dispatch is a generated, strongly-typed overload per request
-type"). A request whose type is known only at run time, as every request of the scenario's sequence is, cannot be sent through it
-without a dispatch the caller writes. Immediate.Handlers, which the decision makes n/a for having no generic entry point, is in the same
-position.
-
-- **Interim:** the `ZeroAlloc_IMediator` rows stay, behind a caller-side dispatch generated into each ZeroAlloc.Mediator subject
-  (`ZeroAllocDispatch.cs`, `ZeroAllocDispatch.Send(IMediator, IRequest<int>)`): the baseline's dispatch (a type pattern per sealed type
-  up to 32 types, a `FrozenDictionary<Type, int>` index switch above, as Keryx's generated `Send`), each arm calling `IMediator`'s
-  overload for its type in a method that is not inlined. Those rows measure the baseline's dispatch plus ZeroAlloc.Mediator's typed
-  `IMediator` call, not a dispatch of the library's own; the scenario classes' summaries and the subject's header say so.
-- **Proposal:** keep the rows, labelled in the README as ZeroAlloc.Mediator's `IMediator` behind a hand-written dispatch: they show what
-  an application that sends requests of run-time types pays with that library. Alternative: n/a, as Immediate.Handlers (drop the
-  benchmark method and `ZeroAllocDispatch.cs`; the ZeroAlloc.Mediator subject projects then have no use and go too). Needs a decision.
 
 ### OQ-87: What allocates the NativeAOT benchmark process's per-iteration floor is not known (2026-11-28)
 
@@ -3833,3 +3813,51 @@ is not reported, but one that repeats exactly in two consecutive windows would b
 
 Folded into the ADR (status, twenty-seventh amendment, and the twenty-first's note; Performance contract), the brief (Performance), the
 README (Building) and whats-left.md. No term changes.
+
+### OQ-86: ZeroAlloc.Mediator has no generic `Send` for the dispatch-scaling benchmarks (2026-11-28)
+
+Raised while implementing owner decision 54 (the dispatch-scaling benchmarks: `Send` of a seeded sequence of 1,024 requests over 20, 50,
+100 and 1,000 request types through each library's generic entry point). The decision lists ZeroAlloc.Mediator's `IMediator` among the
+generic entry points, but ZeroAlloc.Mediator 7.0.1 has none: its generated `IMediator` and static `Mediator` class have one `Send`
+overload per request type, chosen at compile time, and no `Send(IRequest<TResponse>)` or `Send(object)`. Checked in the generator's
+output for `Keryx.Benchmarks.ZeroAllocMediator` and for the 1,000-type subject (2,000 `Send` methods, an overload per type in the static
+class and in `MediatorService`, none generic), and in the package's README ("Dispatch is a generated, strongly-typed overload per request
+type"). A request whose type is known only at run time, as every request of the scenario's sequence is, cannot be sent through it
+without a dispatch the caller writes. Immediate.Handlers, which the decision makes n/a for having no generic entry point, is in the same
+position.
+
+- **Interim:** the `ZeroAlloc_IMediator` rows stay, behind a caller-side dispatch generated into each ZeroAlloc.Mediator subject
+  (`ZeroAllocDispatch.cs`, `ZeroAllocDispatch.Send(IMediator, IRequest<int>)`): the baseline's dispatch (a type pattern per sealed type
+  up to 32 types, a `FrozenDictionary<Type, int>` index switch above, as Keryx's generated `Send`), each arm calling `IMediator`'s
+  overload for its type in a method that is not inlined. Those rows measure the baseline's dispatch plus ZeroAlloc.Mediator's typed
+  `IMediator` call, not a dispatch of the library's own; the scenario classes' summaries and the subject's header say so.
+- **Proposal:** keep the rows, labelled in the README as ZeroAlloc.Mediator's `IMediator` behind a hand-written dispatch: they show what
+  an application that sends requests of run-time types pays with that library. Alternative: n/a, as Immediate.Handlers (drop the
+  benchmark method and `ZeroAllocDispatch.cs`; the ZeroAlloc.Mediator subject projects then have no use and go too). Needs a decision.
+- **Decision** (owner decision 59, 2026-11-28): the alternative. ZeroAlloc.Mediator is n/a in the dispatch-scaling benchmarks, like
+  Immediate.Handlers (no generic entry point). `ZeroAlloc_IMediator` goes from the `DispatchScale` classes, with `ZeroAllocDispatch.cs`
+  and the `Keryx.Benchmarks.Dispatch{N}.ZeroAllocMediator` projects, through the generator; the README marks ZeroAlloc.Mediator n/a in
+  the dispatch-scaling tables with the reason, and the other rows' numbers stay, since their code is unchanged.
+- **Implemented:** `test/benchmark-subjects/GenerateDispatchScale.cs` drops `ZeroAllocMediator` from `Libraries.All` (whose summary now
+  gives the reason) and with it the ZeroAlloc.Mediator project file, its `Dispatch.cs`, `ZeroAllocDispatch.cs`, the extern alias of
+  each size in `DispatchScaleSubjects.props` and `DispatchScaleBenchmarks.cs`, and the class's `_zeroAlloc` sequence, `_zeroAllocMediator`
+  container and `ZeroAlloc_IMediator` method; its header, the shared dispatch writer's comment and each class's summary say that
+  ZeroAlloc.Mediator and Immediate.Handlers are n/a (owner decision 59, OQ-86). Run without `--check`, the script rewrote
+  `DispatchScaleSubjects.props` and `Comparison/DispatchScaleBenchmarks.cs` and deleted the four
+  `Keryx.Benchmarks.Dispatch{20,50,100,1000}.ZeroAllocMediator` folders (the decision says six projects; there were four, one per size
+  the script writes); `Keryx.slnx` loses their four entries, and `Library.ZeroAllocDispatch` goes from
+  `Comparison/Subjects.cs`. The baseline's, Keryx's, Mediator's and MediatR's subjects and benchmark methods are byte for byte the same
+  (the diff of `DispatchScaleBenchmarks.cs` only removes lines, besides the summaries). `NativeAot.cs` needs no change: its filter and
+  `Skips` name MediatR only, and ZeroAlloc.Mediator ran under NativeAOT. The other ZeroAlloc.Mediator subjects
+  (`Keryx.Benchmarks.ZeroAllocMediator`, `Keryx.Benchmarks.FanOut.ZeroAllocMediator`) and their rows are unchanged.
+- **Tests:** no test covers the benchmark subjects; build, 1,684 tests (842 per target framework, as before), `--verify` (372
+  comparison benchmarks under the JIT, net10.0 and net11.0, 376 before: one fewer in each of the four classes; 333 in the NativeAOT
+  publish with MediatR's 39 n/a, 337 before) and both generators' `--check` pass (the session scratchpad's `oq86/build.log`,
+  `oq86/test.log`, `oq86/verify-net{10.0,11.0}.log`, `oq86/aot-publish.log`, `oq86/verify-aot.log`, `oq86/check-{dispatch,fanout}.log`).
+- **Snapshots:** none changed (no generated source or diagnostic changed).
+- **Measured:** no benchmark. The README's dispatch-scaling numbers are from the run at 5d005c2, whose other rows' code is unchanged;
+  its ZeroAlloc.Mediator row in each of the four tables is n/a.
+
+Folded into the ADR (status, twenty-eighth amendment, and the twenty-fifth's note; Benchmarks, dispatch scaling and the n/a cells), the
+brief (Benchmarks), the README ("Send across 20, 50, 100 and 1,000 request types": the subjects, the four tables and the notes; the
+NativeAOT section's `--verify` count) and whats-left.md. No term changes (CONTEXT.md has no dispatch-scaling term).

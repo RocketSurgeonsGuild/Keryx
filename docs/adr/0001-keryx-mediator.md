@@ -128,7 +128,7 @@ Amended a twenty-fifth time 2026-11-28 (owner decision 54), with no design chang
 sequence of 1,024 requests through each library's generic entry point in hosts with 20, 50, 100 and 1,000 request types, one
 compilation per library and size that one program writes, against a hand-written dispatch of Keryx's shape as the floor, measured
 under the JIT and NativeAOT: Keryx's generic `Send` allocates 0 B per call at every size, on both sides of `DispatchThreshold`
-(Benchmarks; open-questions OQ-86 and OQ-87, open).
+(Benchmarks; open-questions OQ-86, decided by the twenty-eighth amendment, and OQ-87, open).
 Amended a twenty-sixth time 2026-11-28 (owner decisions 55 and 57, OQ-83 and OQ-84): a handler class derives from `object` directly
 (it may implement interfaces); any other base class is KRX007, which names the base, so no generated member can hide an inherited one
 (CS0108), no handler class derives from another and the generated constructor needs no base constructor; the KRX007 rules on a base
@@ -139,6 +139,10 @@ Amended a twenty-seventh time 2026-11-28 (owner decision 56, OQ-85): the scope-w
 with its bytes, and the tests that compare scenarios include the sequences of the scenarios they compare in their failure messages, so
 a recurrence of OQ-80's failure shows which windows carried the extra bytes and whether they repeated; what a window measures is
 unchanged (Performance contract; open-questions, OQ-85).
+Amended a twenty-eighth time 2026-11-28 (owner decision 59, OQ-86), with no design change: ZeroAlloc.Mediator is n/a in the
+dispatch-scaling benchmarks, as Immediate.Handlers is: its `IMediator` has a `Send` overload per request type, chosen at compile time,
+and no generic entry point, so its row, which sent through a caller-side dispatch of the floor's shape, and its subject projects are
+gone; the other rows' code and numbers are unchanged (Benchmarks; open-questions, OQ-86).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1736,13 +1740,14 @@ above:
   a generator's dispatch depends on the number of requests in its assembly: Keryx's generic `Send` is the type-pattern switch at 20 types
   and the `FrozenDictionary` index switch at 50, 100 and 1,000. The subjects are each library's generic entry point: Keryx's `IMediator`,
   Mediator's `IMediator` scoped and singleton (a `FrozenDictionary<Type, object>` lookup of the request's handler wrapper at every size)
-  and MediatR's `IMediator` (a `ConcurrentDictionary` of wrappers by request type). Immediate.Handlers has no generic entry point (n/a);
-  ZeroAlloc.Mediator's `IMediator` has an overload per request type and none either, so its row sends through a caller-side dispatch of
-  the baseline's shape (open-questions OQ-86). The baseline, the floor, is that hand-written dispatch over the same types calling static
-  handlers directly: Keryx's shape at each size, the handlers not inlined (an inlined handler would put its `ValueTask` in the dispatching
-  method's frame, one per type, zeroed on every call) and the throw for an unknown type in a helper that is not inlined (its interpolated
-  string's handler, an address-taken local, would keep every arm from being a tail call). `--verify` also runs every subject over the
-  whole sequence once and checks, for every call, that the handler reached is its request type's (`Probe.TakeLastHandler`), and each
+  and MediatR's `IMediator` (a `ConcurrentDictionary` of wrappers by request type). Immediate.Handlers and ZeroAlloc.Mediator have no
+  generic entry point and are n/a: ZeroAlloc.Mediator's `IMediator` has a `Send` overload per request type, chosen at compile time, so
+  a request whose type is known only at run time cannot be sent through it without a dispatch the caller writes (owner decision 59,
+  open-questions OQ-86). The baseline, the floor, is a hand-written dispatch over the same types calling static handlers directly:
+  Keryx's shape at each size, the handlers not inlined (an inlined handler would put its `ValueTask` in the dispatching method's frame,
+  one per type, zeroed on every call) and the throw for an unknown type in a helper that is not inlined (its interpolated string's
+  handler, an address-taken local, would keep every arm from being a tail call). `--verify` also runs every subject over the whole
+  sequence once and checks, for every call, that the handler reached is its request type's (`Probe.TakeLastHandler`), and each
   handler's hits against its type's count in the sequence. MediatR is n/a under NativeAOT, as in every scenario.
   `GenerateDispatchScale.cs -- --check` also fails on a `.cs` or `.csproj` file in a `Keryx.Benchmarks.Dispatch*` folder it does not
   write, on such a folder of a size it does not generate, and on a `Keryx.slnx` entry for one, since the SDK would compile the file into
@@ -1757,14 +1762,14 @@ above:
   (1.43 to 1.55 times above the threshold); neither was investigated. Under the JIT Keryx's is the fastest generic entry point at
   every size; under NativeAOT at 50 types Mediator singleton's `IMediator` (21.9 ns) is faster than Keryx's (32.7 ns), and at 20, 100
   and 1,000 types Keryx's is faster (13.9 against 17.1, 31.2 against 36.2, 35.8 against 82.3 ns). The other generic entry points
-  measure 1.01 to 23 times the floor, and
-  Mediator scoped (64 B under the JIT, 48 B under NativeAOT), MediatR (261 to 264 B) and ZeroAlloc.Mediator behind the hand-written
-  dispatch (24 B) allocate per call. Under NativeAOT a row's bytes are read from its GC lines against the floor's (OQ-87's interim).
+  measure 1.01 to 23 times the floor, and Mediator scoped (64 B under the JIT, 48 B under NativeAOT) and MediatR (261 to 264 B) allocate
+  per call. Under NativeAOT a row's bytes are read from its GC lines against the floor's (OQ-87's interim).
 - **n/a cells**, each checked by building or running it: Mediator singleton in the behavior scenarios and the per-request publish (its
   singleton handlers cannot take the scoped repository and validator); ZeroAlloc.Mediator's static class in the behavior scenarios (its
   static `Send` passes no services to behaviors) and in every per-request scenario (it has no scope); every library but Keryx in the
   notification-behavior pair; Mediator scoped in the parallel pair (the parallel assembly is singleton); Immediate.Handlers in every
-  notification scenario; and, as above, MediatR's typed and Immediate.Handlers' generic entry points.
+  notification scenario; and, as above, MediatR's typed and Immediate.Handlers' generic entry points, and ZeroAlloc.Mediator's in the
+  dispatch-scaling scenarios.
 
 **NativeAOT** (owner decisions 29 and 31, 2026-11-27). The comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain on net10.0
 (`--runtimes nativeaot10.0`, run on its own for its ratio columns), with the same scenarios and subjects. A subject that cannot run under

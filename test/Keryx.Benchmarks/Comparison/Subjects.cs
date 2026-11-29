@@ -231,5 +231,4 @@ internal enum Library
     MediatorScopedDispatch,
     MediatorSingletonDispatch,
     MediatRDispatch,
-    ZeroAllocDispatch,
 }

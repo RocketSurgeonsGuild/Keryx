@@ -1,10 +1,11 @@
 // Writes the dispatch-scaling benchmark subjects (owner decision 54): hosts with 20, 50, 100 and 1,000 distinct sealed request types, each
 // with its own synchronous handler doing the same work (Value * 2), so only the dispatch differs. Every size is its own compilation per
 // library (test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*), because what a source generator emits depends on how many requests
-// the assembly has (Keryx: a type-pattern switch up to DispatchThreshold, 32, a FrozenDictionary index switch above it). It also writes
-// the project files, the benchmark runner's references to them (test/Keryx.Benchmarks/DispatchScaleSubjects.props) and the comparison
-// scenarios (test/Keryx.Benchmarks/Comparison/DispatchScaleBenchmarks.cs), and checks that Keryx.slnx lists every project. Run it from
-// anywhere in the repository after changing it, and commit what it writes:
+// the assembly has (Keryx: a type-pattern switch up to DispatchThreshold, 32, a FrozenDictionary index switch above it). ZeroAlloc.Mediator
+// and Immediate.Handlers have no generic entry point and are n/a here (owner decision 59, open-questions OQ-86), so neither has a subject.
+// It also writes the project files, the benchmark runner's references to them (test/Keryx.Benchmarks/DispatchScaleSubjects.props) and the
+// comparison scenarios (test/Keryx.Benchmarks/Comparison/DispatchScaleBenchmarks.cs), and checks that Keryx.slnx lists every project. Run
+// it from anywhere in the repository after changing it, and commit what it writes:
 //   dotnet run --file test/benchmark-subjects/GenerateDispatchScale.cs
 // With --check it writes nothing and fails when a file differs from what it would write, or when a Keryx.Benchmarks.Dispatch* folder has a
 // .cs or .csproj file (or is a whole project) the script does not write (CI's benchmark Dry job runs it that way); without it, it deletes
@@ -30,10 +31,6 @@ foreach (var n in sizes)
         var folder = Path.Combine(subjects, project);
         outputs.Add((Path.Combine(folder, project + ".csproj"), ProjectFile(n, library)));
         outputs.Add((Path.Combine(folder, "Dispatch.cs"), Source(n, library)));
-        if (library == Libraries.ZeroAlloc)
-        {
-            outputs.Add((Path.Combine(folder, "ZeroAllocDispatch.cs"), ZeroAllocDispatch(n)));
-        }
     }
 }
 
@@ -165,8 +162,8 @@ static string Project(int n, string library) => $"Keryx.Benchmarks.Dispatch{n}.{
 // The request type with the 1-based number i: Ping0001 to Ping1000, so the names sort in number order at every size.
 static string Ping(int i) => $"Ping{i:D4}";
 
-// What the generic dispatch is, written into the baseline and ZeroAlloc.Mediator's caller-side dispatch: the same shape Keryx's generator
-// writes, a type pattern per sealed request type up to the threshold and an exact-type FrozenDictionary lookup with an index switch above.
+// What the baseline's generic dispatch is: the same shape Keryx's generator writes, a type pattern per sealed request type up to the
+// threshold and an exact-type FrozenDictionary lookup with an index switch above.
 static bool IndexSwitch(int n) => n > Libraries.DispatchThreshold;
 
 static string Header(string what) =>
@@ -224,20 +221,6 @@ static string ProjectFile(int n, string library)
             w.Line("    <PackageReference Include=\"Microsoft.Extensions.Logging\" />");
             w.Line("</ItemGroup>");
             break;
-        case Libraries.ZeroAlloc:
-            w.Line("<PropertyGroup>");
-            w.Line("    <!-- ZAM003 (request is a class): every subject sends the same sealed record class requests, as Keryx.Benchmarks.ZeroAllocMediator. -->");
-            w.Line("    <NoWarn>$(NoWarn);ZAM003</NoWarn>");
-            w.Line("</PropertyGroup>");
-            w.Line("<ItemGroup>");
-            w.Line("    <InternalsVisibleTo Include=\"Keryx.Benchmarks\" />");
-            w.Line("</ItemGroup>");
-            w.Line("<ItemGroup>");
-            w.Line("    <PackageReference Include=\"ZeroAlloc.Mediator\" />");
-            w.Line("    <PackageReference Include=\"ZeroAlloc.Mediator.Generator\" PrivateAssets=\"all\" IncludeAssets=\"runtime; build; native; contentfiles; analyzers\" />");
-            w.Line("    <PackageReference Include=\"Microsoft.Extensions.DependencyInjection\" />");
-            w.Line("</ItemGroup>");
-            break;
     }
 
     w.Depth(0);
@@ -253,7 +236,7 @@ static string Source(int n, string library) =>
         Libraries.MediatorScoped => Mediator(n, "MediatorScoped", "Scoped"),
         Libraries.MediatorSingleton => Mediator(n, "MediatorSingleton", "Singleton"),
         Libraries.MediatR => MediatR(n),
-        _ => ZeroAlloc(n),
+        _ => throw new ArgumentOutOfRangeException(nameof(library), library, null),
     };
 
 static string Baseline(int n)
@@ -315,10 +298,10 @@ static string Baseline(int n)
     return w.ToString();
 }
 
-// The hand-written generic dispatch of the baseline and of ZeroAlloc.Mediator's caller side: the shape Keryx's generator writes (ADR 0001,
-// Generic entry points), a switch statement with one return per section, a type pattern per sealed request type up to the threshold and an
-// exact-type FrozenDictionary<Type, int> lookup that is not inlined, with a switch on the index, above it. arm gets the request expression
-// as its exact type. Writes the table, the method and the lookup.
+// The baseline's hand-written generic dispatch: the shape Keryx's generator writes (ADR 0001, Generic entry points), a switch statement
+// with one return per section, a type pattern per sealed request type up to the threshold and an exact-type FrozenDictionary<Type, int>
+// lookup that is not inlined, with a switch on the index, above it. arm gets the request expression as its exact type. Writes the table,
+// the method and the lookup.
 static void Dispatch(Writer w, int n, string summary, string signature, Func<string, string> arm)
 {
     if (IndexSwitch(n))
@@ -525,99 +508,6 @@ static string MediatR(int n)
     return w.ToString();
 }
 
-static string ZeroAlloc(int n)
-{
-    var w = new Writer();
-    w.Raw(
-        Header(
-            $"ZeroAlloc.Mediator 7.0.1, DispatchScale{n}: {n} request types, a handler class each. Its IMediator has no generic Send (one overload\n"
-          + "// per request type, chosen at compile time), so ZeroAllocDispatch picks the overload from the request's runtime type with the baseline's\n"
-          + "// dispatch (open-questions OQ-86)."
-        )
-    );
-    w.Line("using Keryx.Benchmarks.Common;");
-    w.Line("using Microsoft.Extensions.DependencyInjection;");
-    w.Line("using ZeroAlloc.Mediator;");
-    w.Blank();
-    w.Line($"namespace {Project(n, Libraries.ZeroAlloc)};");
-    w.Blank();
-    for (var i = 1; i <= n; i++)
-    {
-        w.Line($"public sealed record {Ping(i)}(int Value) : IRequest<int>;");
-    }
-
-    for (var i = 1; i <= n; i++)
-    {
-        w.Blank();
-        w.Line($"public sealed class {Ping(i)}Handler : IRequestHandler<{Ping(i)}, int>");
-        w.Open();
-        w.Line($"public ValueTask<int> Handle({Ping(i)} request, CancellationToken ct)");
-        w.Open();
-        w.Line($"Probe.Hit({i});");
-        w.Line("return new(request.Value * 2);");
-        w.Close();
-        w.Close();
-    }
-
-    Requests(w, "IRequest<int>", n);
-    w.Blank();
-    w.Line("/// <summary>");
-    w.Line("///     Registers this assembly's generated <c>IMediator</c> and handlers with ZeroAlloc.Mediator's defaults (transient). The generated");
-    w.Line("///     <c>AddMediator()</c> is internal, so it is called from here.");
-    w.Line("/// </summary>");
-    w.Line("public static class ZeroAllocDispatchSetup");
-    w.Open();
-    w.Line("public static IServiceCollection AddZeroAllocDispatchBenchmarks(this IServiceCollection services) => services.AddMediator().Services;");
-    w.Close();
-    return w.ToString();
-}
-
-// ZeroAlloc.Mediator's caller-side dispatch, in a file of its own (the 1,000-type subject would otherwise pass 500 KB in one file).
-static string ZeroAllocDispatch(int n)
-{
-    var w = new Writer();
-    w.Raw(
-        Header(
-            $"ZeroAlloc.Mediator 7.0.1, DispatchScale{n}: the caller-side dispatch its IMediator needs to send a request whose type is known only at\n"
-          + "// run time (open-questions OQ-86)."
-        )
-    );
-    if (IndexSwitch(n))
-    {
-        w.Line("using System.Collections.Frozen;");
-    }
-
-    w.Line("using System.Runtime.CompilerServices;");
-    w.Line("using ZeroAlloc.Mediator;");
-    w.Blank();
-    w.Line($"namespace {Project(n, Libraries.ZeroAlloc)};");
-    w.Blank();
-    w.Line("/// <summary>");
-    w.Line("///     Sends a request through the generated <c>IMediator</c>, which has an overload per request type and no generic <c>Send</c>: the");
-    w.Line("///     baseline's dispatch (<c>Handlers.Send</c>), each arm calling <c>IMediator</c>'s overload in a method that is not inlined, as the");
-    w.Line("///     baseline's handlers are not (an inlined arm's <see cref=\"ValueTask{TResult}\" /> would sit in the dispatching method's frame, one per");
-    w.Line("///     request type, zeroed on every call). Internal, as the generated <c>IMediator</c> is.");
-    w.Line("/// </summary>");
-    w.Line("internal static class ZeroAllocDispatch");
-    w.Open();
-    Dispatch(
-        w,
-        n,
-        "///     Sends <paramref name=\"request\" /> through <paramref name=\"mediator\" />'s overload for its runtime type.",
-        "public static ValueTask<int> Send(IMediator mediator, IRequest<int> request)",
-        static request => $"Send(mediator, {request})"
-    );
-    for (var i = 1; i <= n; i++)
-    {
-        w.Blank();
-        w.Line("[MethodImpl(MethodImplOptions.NoInlining)]");
-        w.Line($"private static ValueTask<int> Send(IMediator mediator, {Ping(i)} request) => mediator.Send(request);");
-    }
-
-    w.Close();
-    return w.ToString();
-}
-
 // Creates the request of the 1-based handler number: the benchmark builds its sequence from these, the same numbers for every library.
 static void Requests(Writer w, string type, int n)
 {
@@ -645,8 +535,7 @@ static string References(int[] sizes)
     w.Depth(1);
     w.Line("<!--");
     w.Line("    Generated by ../benchmark-subjects/GenerateDispatchScale.cs (owner decision 54); do not edit. The dispatch-scaling subjects, one project");
-    w.Line("    per library and size. ZeroAlloc.Mediator's generated types are internal and have the same names in every assembly, so each of its");
-    w.Line("    projects comes in under an extern alias of its own.");
+    w.Line("    per library and size.");
     w.Line("-->");
     w.Line("<ItemGroup>");
     foreach (var n in sizes)
@@ -654,8 +543,7 @@ static string References(int[] sizes)
         foreach (var library in Libraries.All)
         {
             var project = Project(n, library);
-            var alias = library == Libraries.ZeroAlloc ? $" Aliases=\"{ZeroAllocAlias(n)}\"" : "";
-            w.Line($"    <ProjectReference Include=\"..\\benchmark-subjects\\{project}\\{project}.csproj\"{alias} />");
+            w.Line($"    <ProjectReference Include=\"..\\benchmark-subjects\\{project}\\{project}.csproj\" />");
         }
     }
 
@@ -665,17 +553,10 @@ static string References(int[] sizes)
     return w.ToString();
 }
 
-static string ZeroAllocAlias(int n) => $"ZeroAllocDispatch{n}";
-
 // The comparison scenarios: one class per size, each library's generic entry point sending the next request of the shared sequence.
 static string Benchmarks(int[] sizes)
 {
     var w = new Writer();
-    foreach (var n in sizes)
-    {
-        w.Line($"extern alias {ZeroAllocAlias(n)};");
-    }
-
     w.Raw(
         Header(
             "The dispatch-scaling scenarios: Send of a sequence of 1,024 requests over N request types (DispatchSequence), the same sequence for\n"
@@ -691,7 +572,6 @@ static string Benchmarks(int[] sizes)
         w.Line($"using MR{n} = Keryx.Benchmarks.Dispatch{n}.MediatRHandlers;");
         w.Line($"using MS{n} = Keryx.Benchmarks.Dispatch{n}.MediatorScoped;");
         w.Line($"using MSi{n} = Keryx.Benchmarks.Dispatch{n}.MediatorSingleton;");
-        w.Line($"using ZA{n} = {ZeroAllocAlias(n)}::Keryx.Benchmarks.Dispatch{n}.ZeroAllocMediator;");
     }
 
     w.Blank();
@@ -703,8 +583,8 @@ static string Benchmarks(int[] sizes)
         w.Line($"///     <c>Send</c> of the next of 1,024 requests over {n} request types, a synchronous handler each, through each library's generic entry");
         w.Line($"///     point: {(IndexSwitch(n) ? "above" : "at or below")} Keryx's <c>DispatchThreshold</c> (32), so Keryx's generic <c>Send</c> is "
           + (IndexSwitch(n) ? "the <c>FrozenDictionary</c> index switch." : "the type-pattern switch."));
-        w.Line("///     The baseline is the hand-written dispatch of the same shape calling the handlers directly (the floor); ZeroAlloc.Mediator's");
-        w.Line("///     <c>IMediator</c> has no generic <c>Send</c>, so its row adds the baseline's dispatch in front of its typed overloads (OQ-86).");
+        w.Line("///     The baseline is the hand-written dispatch of the same shape calling the handlers directly (the floor). ZeroAlloc.Mediator and");
+        w.Line("///     Immediate.Handlers have no generic entry point and are n/a (owner decision 59, OQ-86).");
         w.Line("/// </summary>");
         w.Line("[Expect(Result = DispatchSequence.Result, Hits = 1)]");
         w.Line($"public class DispatchScale{n} : DispatchScaleBenchmark");
@@ -714,12 +594,10 @@ static string Benchmarks(int[] sizes)
         w.Line("private Mediator.IRequest<int>[] _mediatorScoped = null!;");
         w.Line("private Mediator.IRequest<int>[] _mediatorSingleton = null!;");
         w.Line("private MediatR.IRequest<int>[] _mediatr = null!;");
-        w.Line("private ZeroAlloc.Mediator.IRequest<int>[] _zeroAlloc = null!;");
         w.Line("private IMediator _keryxMediator = null!;");
         w.Line("private Mediator.IMediator _mediatorScopedMediator = null!;");
         w.Line("private Mediator.IMediator _mediatorSingletonMediator = null!;");
         w.Line("private MediatR.IMediator _mediatrMediator = null!;");
-        w.Line($"private {ZeroAllocAlias(n)}::ZeroAlloc.Mediator.IMediator _zeroAllocMediator = null!;");
         w.Blank();
         w.Line($"internal override int Size => {n};");
         w.Blank();
@@ -730,7 +608,6 @@ static string Benchmarks(int[] sizes)
         w.Line($"_mediatorScoped = Sequence(MS{n}.Requests.Create);");
         w.Line($"_mediatorSingleton = Sequence(MSi{n}.Requests.Create);");
         w.Line($"_mediatr = Sequence(MR{n}.Requests.Create);");
-        w.Line($"_zeroAlloc = Sequence(ZA{n}.Requests.Create);");
         w.Line($"_keryxMediator = subjects.Dispatch(Library.KeryxDispatch, K{n}.KeryxDispatchSetup.AddKeryxDispatchBenchmarks(new ServiceCollection()))");
         w.Line("   .GetRequiredService<IMediator>();");
         w.Line(
@@ -745,9 +622,6 @@ static string Benchmarks(int[] sizes)
         w.Line($"_mediatrMediator = subjects.Dispatch(Library.MediatRDispatch, MR{n}.MediatRDispatchSetup.AddMediatRDispatchBenchmarks(new ServiceCollection()))");
         w.Line("   .GetRequiredService<MediatR.IMediator>();");
         w.Close();
-        w.Blank();
-        w.Line($"_zeroAllocMediator = subjects.Dispatch(Library.ZeroAllocDispatch, ZA{n}.ZeroAllocDispatchSetup.AddZeroAllocDispatchBenchmarks(new ServiceCollection()))");
-        w.Line($"   .GetRequiredService<{ZeroAllocAlias(n)}::ZeroAlloc.Mediator.IMediator>();");
         w.Close();
         w.Blank();
         w.Line("[Benchmark(Baseline = true)]");
@@ -764,9 +638,6 @@ static string Benchmarks(int[] sizes)
         w.Blank();
         w.Line("[Benchmark]");
         w.Line("public Task<int> MediatR_Generic() => _mediatrMediator.Send(_mediatr[Next()]);");
-        w.Blank();
-        w.Line("[Benchmark]");
-        w.Line($"public ValueTask<int> ZeroAlloc_IMediator() => ZA{n}.ZeroAllocDispatch.Send(_zeroAllocMediator, _zeroAlloc[Next()]);");
         w.Close();
     }
 
@@ -794,12 +665,17 @@ internal static class Libraries
     public const string MediatorScoped = "MediatorScoped";
     public const string MediatorSingleton = "MediatorSingleton";
     public const string MediatR = "MediatRHandlers";
-    public const string ZeroAlloc = "ZeroAllocMediator";
 
     /// <summary>Keryx's HostEmitter.DispatchThreshold: up to this many request types, its generic Send is a type-pattern switch.</summary>
     public const int DispatchThreshold = 32;
 
-    public static readonly string[] All = [Baseline, KeryxHost, MediatorScoped, MediatorSingleton, MediatR, ZeroAlloc];
+    /// <summary>
+    ///     Every library with a subject. ZeroAlloc.Mediator and Immediate.Handlers have none: neither has a generic entry point
+    ///     (ZeroAlloc.Mediator's IMediator has a Send overload per request type, chosen at compile time), so a request whose type is known only
+    ///     at run time, as every request of the sequence is, cannot be sent through either without a dispatch the caller writes (owner
+    ///     decision 59, OQ-86).
+    /// </summary>
+    public static readonly string[] All = [Baseline, KeryxHost, MediatorScoped, MediatorSingleton, MediatR];
 
     public static string Title(string library) =>
         library switch
@@ -809,7 +685,7 @@ internal static class Libraries
             MediatorScoped => "Mediator 3.0.2 (scoped lifetime)",
             MediatorSingleton => "Mediator 3.0.2 (singleton lifetime)",
             MediatR => "MediatR 15.0.0",
-            _ => "ZeroAlloc.Mediator 7.0.1",
+            _ => throw new ArgumentOutOfRangeException(nameof(library), library, null),
         };
 }
 

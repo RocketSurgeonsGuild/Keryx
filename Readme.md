@@ -878,13 +878,14 @@ size is a compilation of its own per library (`test/benchmark-subjects/Keryx.Ben
 Keryx's generic `Send` tests a type pattern per sealed request type up to 32 types (`DispatchThreshold`) and above that looks the type
 up in a `FrozenDictionary<Type, int>` and jumps on the index, so 20 is below the threshold and 50, 100 and 1,000 are above it. Mediator
 looks the request's handler wrapper up in a `FrozenDictionary<Type, object>` at every size, and MediatR in a `ConcurrentDictionary`. The
-subjects are Keryx's `IMediator`, Mediator's `IMediator` scoped and singleton, MediatR's `IMediator` and ZeroAlloc.Mediator's
-`IMediator`. The floor is a hand-written dispatch, unlike the single typed direct call in the other tables: a static `Send(object)` per
+subjects are Keryx's `IMediator`, Mediator's `IMediator` scoped and singleton and MediatR's `IMediator`. The floor is a hand-written
+dispatch, unlike the single typed direct call in the other tables: a static `Send(object)` per
 size that dispatches on the request's runtime type
 the way Keryx's generator does at that size (a type-pattern `switch` at 20 types, the `FrozenDictionary<Type, int>` index switch above)
-and calls each type's static handler directly, not inlined, as Keryx's arms are not. ZeroAlloc.Mediator's `IMediator` has an overload
-per request type and no generic `Send`, so its row sends through that same hand-written dispatch to its typed overloads (open-questions
-OQ-86): it measures the floor's dispatch plus the library's typed call. Immediate.Handlers has no generic entry point (n/a).
+and calls each type's static handler directly, not inlined, as Keryx's arms are not. ZeroAlloc.Mediator and Immediate.Handlers are
+n/a here: neither has a generic entry point (ZeroAlloc.Mediator's `IMediator` has a `Send` overload per request type, chosen at compile
+time), so a request whose type is known only at run time, as every request of the sequence is, cannot be sent through either without a
+dispatch the caller writes (owner decision 59, open-questions OQ-86).
 
 These four classes were measured in a run of their own, after the tables above: on 2026-11-28 at commit `5d005c2`, built from a clean
 `git archive` of it (whose `--verify` passed under the JIT first), on the same machine with the same job, under the JIT and then under
@@ -910,7 +911,7 @@ OQ-87), not a per-call allocation. MediatR is n/a under NativeAOT, as in every s
 | Mediator 3.0.2 scoped, `IMediator` | 72.1 ns · 64 B | 18.73 | 91.3 ns · 48 B | 23.00 |
 | Mediator 3.0.2 singleton, `IMediator` | 16.7 ns · 0 B | 4.35 | 17.1 ns · 0 B | 4.30 |
 | MediatR 15.0.0, `IMediator` | 68.6 ns · 261 B | 17.80 | n/a | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 22.6 ns · 24 B | 5.87 | 53.8 ns · 24 B | 13.56 |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
 50 request types (Keryx's `FrozenDictionary` index switch):
 
@@ -921,7 +922,7 @@ OQ-87), not a per-call allocation. MediatR is n/a under NativeAOT, as in every s
 | Mediator 3.0.2 scoped, `IMediator` | 100 ns · 64 B | 11.25 | 100 ns · 48 B | 4.63 |
 | Mediator 3.0.2 singleton, `IMediator` | 19.7 ns · 0 B | 2.21 | 21.9 ns · 0 B | 1.01 |
 | MediatR 15.0.0, `IMediator` | 113 ns · 262 B | 12.66 | n/a | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 33.4 ns · 24 B | 3.75 | 76.7 ns · 24 B | 3.54 |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
 100 request types (Keryx's `FrozenDictionary` index switch):
 
@@ -932,7 +933,7 @@ OQ-87), not a per-call allocation. MediatR is n/a under NativeAOT, as in every s
 | Mediator 3.0.2 scoped, `IMediator` | 141 ns · 64 B | 13.77 | 146 ns · 48 B | 6.73 |
 | Mediator 3.0.2 singleton, `IMediator` | 17.4 ns · 0 B | 1.70 | 36.2 ns · 0 B | 1.66 |
 | MediatR 15.0.0, `IMediator` | 151 ns · 264 B | 14.76 | n/a | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 33.7 ns · 24 B | 3.28 | 80.9 ns · 24 B | 3.72 |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
 1,000 request types (Keryx's `FrozenDictionary` index switch):
 
@@ -943,7 +944,7 @@ OQ-87), not a per-call allocation. MediatR is n/a under NativeAOT, as in every s
 | Mediator 3.0.2 scoped, `IMediator` | 233 ns · 64 B | 17.66 | 296 ns · 48 B | 12.82 |
 | Mediator 3.0.2 singleton, `IMediator` | 33.7 ns · 0 B | 2.56 | 82.3 ns · 0 B | 3.57 |
 | MediatR 15.0.0, `IMediator` | 189 ns · 264 B | 14.35 | n/a | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` behind the hand-written dispatch | 150 ns · 24 B | 11.35 | 148 ns · 24 B | 6.43 |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
 - **Where the threshold sits.** `DispatchThreshold` is 32, so the 20-type host is the type-pattern switch and the 50, 100 and 1,000-type
   hosts are the index switch, for Keryx and for the floor, which has Keryx's shape at each size. From 20 types (type switch) to 50
@@ -967,10 +968,9 @@ OQ-87), not a per-call allocation. MediatR is n/a under NativeAOT, as in every s
   233 ns (JIT) and from 91.3 to 296 ns (NativeAOT) between 20 and 1,000 types.
 - **MediatR 15.0.0** grows from 68.6 to 189 ns between 20 and 1,000 types, 12.66 to 17.80 times the floor, and allocates 261, 262,
   263.5 and 263.9 B per call at 20, 50, 100 and 1,000 types (exact, from the GC lines).
-- **ZeroAlloc.Mediator 7.0.1** allocates 24 B per call at every size under both runtimes. Its row is the floor's dispatch plus the
-  library's typed `IMediator` call, so what it adds is that call: 18.8 to 24.5 ns under the JIT up to 100 types and 49.9 to 59.1 ns
-  under NativeAOT, and at 1,000 types 136 and 125 ns, a jump the dispatch does not make (the floor moves from 10.3 to 13.2 ns and from
-  21.8 to 23.1 ns), not investigated.
+- **ZeroAlloc.Mediator 7.0.1** is n/a, as Immediate.Handlers is: it has no generic entry point (above). The run at `5d005c2` measured
+  it behind the floor's hand-written dispatch, its typed `IMediator` overload in each arm; that row and its subject projects were
+  removed afterwards (owner decision 59, OQ-86), and the other rows' numbers are from the same run, since their code did not change.
 - At 50 types and above the floor's and Keryx's rows have a standard deviation of 3 to 7% of the mean (under 1% at 20 types), and the
   three JIT runs of `DispatchScale50` measured the floor at 9.09, 9.02 and 8.94 ns and Keryx at 11.9, 11.1 and 10.5 ns: compare those
   rows to within a nanosecond or two.
@@ -994,7 +994,7 @@ A library that cannot run under NativeAOT is n/a there, with the reason found by
 every scenario**. With the suite's behaviors, `AddMediatR` throws at startup (`AddOpenStreamBehavior`: "StreamPass1`2 must implement
 MediatR.IStreamPipelineBehavior`2"), and without any behaviors the container cannot construct MediatR's `Mediator`; MediatR.dll also
 produces trim and AOT warnings (IL2104, IL3053). Every other subject runs every scenario it runs under the JIT, and `--verify` checks them
-in a NativeAOT build of the suite (317 benchmarks pass, MediatR's 35 are listed as n/a). The setup is recorded in
+in a NativeAOT build of the suite (333 benchmarks pass, MediatR's 39 are listed as n/a). The setup is recorded in
 [open-questions.md](docs/adr/open-questions.md) ("NativeAOT benchmark run").
 
 Each cell is the JIT time and the NativeAOT time, then the bytes allocated (both, when they differ). Read the NativeAOT numbers with

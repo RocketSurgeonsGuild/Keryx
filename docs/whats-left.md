@@ -23,7 +23,8 @@ decision 49 (2026-11-28: bounded scope state layouts above 32 pipelines with a c
 updated for owner decision 54 (2026-11-28: the dispatch-scaling benchmark code; OQ-86 and OQ-87 raised), and again for its measured
 run (2026-11-28, at 5d005c2: the README's tables per size under the JIT and NativeAOT; decision 54 done); updated for owner decisions
 55 and 57 (2026-11-28: KRX015 on handler class names, handler classes derive from `object`; OQ-83 and OQ-84 decided); updated for
-owner decision 56 (2026-11-28: the scope probes report every window in their failure messages; OQ-85 decided).
+owner decision 56 (2026-11-28: the scope probes report every window in their failure messages; OQ-85 decided); updated for owner
+decision 59 (2026-11-28: ZeroAlloc.Mediator n/a in the dispatch-scaling benchmarks; OQ-86 decided).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -485,8 +486,9 @@ request of a 1,024-request sequence (`Comparison/DispatchScaleBenchmark.cs`, `Di
 shuffled, from one fixed seed, so every library at a size sends the same sequence) through each library's generic entry point from the
 long-lived scope: `Baseline` (the floor, a hand-written dispatch of Keryx's shape over the same types calling static handlers that are not
 inlined), `Keryx_Generic`, `MediatorScoped_Generic`, `MediatorSingleton_Generic` (from the root), `MediatR_Generic` and
-`ZeroAlloc_IMediator` (behind a caller-side dispatch: its `IMediator` has no generic `Send`, OQ-86, open); Immediate.Handlers is n/a.
-Each size is one project per library (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, 24 projects in `Keryx.slnx`), written
+`ZeroAlloc_IMediator` (behind a caller-side dispatch: its `IMediator` has no generic `Send`; removed by decision 59, OQ-86, below);
+Immediate.Handlers is n/a. Each size is one project per library (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, 24 projects
+in `Keryx.slnx`, 20 since decision 59), written
 with their project files, `test/Keryx.Benchmarks/DispatchScaleSubjects.props` and the classes by
 `test/benchmark-subjects/GenerateDispatchScale.cs`, whose `-- --check` (which also checks that `Keryx.slnx` lists every project) CI runs in
 the step that checks the fan-out files. Keryx's generic `Send` is the type-pattern switch at 20 and the index switch at 50, 100 and 1,000;
@@ -533,7 +535,8 @@ together, so they do not show how much of that step is the shape (Mediator singl
 to 19.7 ns and 17.1 to 21.9 ns). Mediator singleton measures 16.7 to 33.7 ns (JIT) and 17.1 to 82.3 ns (NativeAOT), 0 B, faster than
 Keryx only under NativeAOT at 50 types (21.9 against 32.7 ns); Keryx's is the fastest generic entry point at every other size and
 runtime; Mediator scoped 72.1 to 233 ns and 91.3 to 296 ns with 64 B and 48 B; MediatR 68.6 to 189 ns with 261 to 264 B
-(n/a under NativeAOT); ZeroAlloc.Mediator behind the hand-written dispatch 22.6 to 150 ns and 53.8 to 148 ns with 24 B. Not
+(n/a under NativeAOT); ZeroAlloc.Mediator behind the hand-written dispatch 22.6 to 150 ns and 53.8 to 148 ns with 24 B (a row
+decision 59 removed, below). Not
 investigated, and noted in the README: Keryx's ratio to the floor at 1,000 types under the JIT (1.89, against 1.13 to 1.20 below), its
 constant gap under NativeAOT, and ZeroAlloc.Mediator's jump at 1,000 types. No new open question. Nothing was committed by the run;
 the reports, logs and `ps` traces are in the session scratchpad (`dispatch-scaling/jit`, `dispatch-scaling/aot`).
@@ -563,6 +566,18 @@ and copied after the last, and three runs on each target framework before and af
 No assertion, snapshot or generated source changed, and nothing was benchmarked. Build, 1,684 tests, `--verify` (376, net10.0
 and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-85 (at the end).
 
+## Done: ZeroAlloc.Mediator n/a in the dispatch-scaling benchmarks (owner decision 59, 2026-11-28)
+
+ZeroAlloc.Mediator's `IMediator` has a `Send` overload per request type, chosen at compile time, and no generic entry point, so it is n/a
+in the dispatch-scaling scenarios, as Immediate.Handlers is (OQ-86 decided). `GenerateDispatchScale.cs` no longer writes the
+`ZeroAlloc_IMediator` benchmark of the four `DispatchScale` classes, the `ZeroAllocDispatch.cs` caller-side dispatch or the four
+`Keryx.Benchmarks.Dispatch{20,50,100,1000}.ZeroAllocMediator` projects (deleted, with their `Keryx.slnx` entries, their extern aliases in
+`DispatchScaleSubjects.props` and `Library.ZeroAllocDispatch`); the baseline's dispatch is unchanged. The README's four tables keep a
+ZeroAlloc.Mediator row marked n/a with the reason; the other rows' numbers stay from the run at 5d005c2, since their code did not
+change, and nothing was measured. `--verify` passes 372 comparison benchmarks under the JIT (net10.0 and net11.0, 376 before) and 333
+in the NativeAOT publish with 39 n/a (337 before); build, 1,684 tests and both generators' `--check` pass. Details: open-questions,
+OQ-86 (at the end).
+
 ## Decisions for the owner
 
 **OQ-87** is open ([open-questions.md](adr/open-questions.md)): the NativeAOT Dry job shows 720 B or 1,008 B for some Keryx
@@ -572,11 +587,8 @@ not known; the proposal reads Keryx's bytes from the GC lines against the baseli
 allocation listener before the measured run. The measured run (decision 54, above) used the interim rule: its GC lines show the same
 672 or 1,008 B per iteration for the floor's rows and Keryx's.
 
-**OQ-86** is open ([open-questions.md](adr/open-questions.md)): decision 54 lists ZeroAlloc.Mediator's `IMediator` as a generic entry
-point, but it has only an overload per request type; its dispatch-scaling rows send through a caller-side dispatch of the baseline's
-shape for now, and the proposal keeps them so labelled (alternative: n/a, as Immediate.Handlers).
-
-Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above). OQ-83 and OQ-84 (decisions 55 and 57: KRX015 on
+Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above), and OQ-86 (decision 59: ZeroAlloc.Mediator n/a
+there) is decided (above). OQ-83 and OQ-84 (decisions 55 and 57: KRX015 on
 handler class names, a handler class derives from `object`, KRX007) and OQ-85 (decision 56: the scope probes report every window in
 their failure messages) are decided (above). OQ-78 (decision 49: bounded scope state layouts above
 32 pipelines with a context measured slower on the long-lived path, one field per pipeline kept), OQ-82 (decision 53: the typed `Send` with
@@ -624,11 +636,12 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   at startup with the suite's behaviors; without behaviors the container cannot construct MediatR's `Mediator`), and every other subject
   runs every scenario it runs under the JIT; `Comparison/NativeAot.cs` holds the reason, `Subjects` skips MediatR's containers there and the
   runner's config leaves its benchmarks out of NativeAOT jobs. `--verify` runs in the suite published with NativeAOT
-  (`-p:KeryxBenchmarksNativeAot=true`): 317 benchmarks pass and 35 are listed n/a since the fan-out classes of decision 41 (215 and 23 n/a
-  when the NativeAOT job was added); its scenarios are listed (no assembly scan, no trim warnings), and a benchmark run fails when one is
-  missing from the list. No trim or AOT warning in Keryx's own code, none suppressed; the benchmark and subject projects build with the
-  trim, AOT and single-file analyzers. The Phase 4 prototype is JIT-only (left out of NativeAOT jobs: BenchmarkDotNet rejects its Linux
-  `DisassemblyDiagnoser` there). Local Dry runs of every benchmark pass under NativeAOT (242) and the JIT (271), and the NativeAOT job's
+  (`-p:KeryxBenchmarksNativeAot=true`): 333 benchmarks pass and 39 are listed n/a since owner decision 59 (317 and 35 after the fan-out
+  classes of decision 41, 337 and 39 after decision 54's dispatch-scaling classes; 215 and 23 n/a when the NativeAOT job was added); its
+  scenarios are listed (no assembly scan, no trim warnings), and a benchmark run fails when one is missing from the list. No trim or AOT
+  warning in Keryx's own code, none suppressed; the benchmark and subject projects build with the trim, AOT and single-file analyzers. The
+  Phase 4 prototype is JIT-only (left out of NativeAOT jobs: BenchmarkDotNet rejects its Linux `DisassemblyDiagnoser` there). Local Dry
+  runs of every benchmark pass under NativeAOT (242) and the JIT (271), and the NativeAOT job's
   steps pass on Linux (linux-arm64 container: `--verify` 215 passed, 23 n/a; Dry run 242, exit 0); those Dry and Linux counts predate the
   fan-out classes of decision 41, whose Dry job of `*Publish*` ran 190 (JIT) and 170 (NativeAOT) benchmarks. Measured in decision 37's run
   and in the third full run (README, NativeAOT: 317 benchmarks, MediatR's 35 n/a), without the probe (decision 34, OQ-73); one benchmark,
