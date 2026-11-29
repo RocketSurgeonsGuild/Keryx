@@ -530,8 +530,10 @@ which CI also runs with `-- --check`, failing also on files, folders and `Keryx.
 write), against a hand-written dispatch of Keryx's shape as the floor; `--verify` also runs the whole sequence and checks that every
 call reaches its own request type's handler (`Probe.TakeLastHandler`) and each handler's hits; ZeroAlloc.Mediator, whose `IMediator`
 has a `Send` overload per request type and no generic one, is n/a there, as Immediate.Handlers is (owner decision 59, OQ-86); the
-NativeAOT Dry job's non-zero bytes for some Keryx rows are the benchmark process's per-iteration
-floor, not Keryx's code, whose source is not known (OQ-87, open). Measured 2026-11-28 at 5d005c2, class by class under the JIT and then
+NativeAOT Dry job's non-zero bytes for some Keryx rows are the benchmark process's floor, not Keryx's code: the runtime's finalizer
+thread trims each `ArrayPool<T>.Shared` the process has used (336 B a pool; 672 B at 20 types, 1,008 B where a `FrozenDictionary` adds
+`ArrayPool<int>`) while BenchmarkDotNet's allocation window is open, so a NativeAOT row's bytes are its GC line's less that floor (owner
+decision 60, OQ-87). Measured 2026-11-28 at 5d005c2, class by class under the JIT and then
 NativeAOT with the README's job and the quiet-machine guard (each class that another process overlapped ran again), the README showing a
 table per size with both runtimes: Keryx allocates 0 B per call at every size under both, measures 1.13 to 1.20 times the floor under
 the JIT up to 100 types and 1.89 at 1,000, and under NativeAOT 9.4 to 12.7 ns above it at every size; from 20 types (type-pattern

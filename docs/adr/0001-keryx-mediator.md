@@ -128,7 +128,7 @@ Amended a twenty-fifth time 2026-11-28 (owner decision 54), with no design chang
 sequence of 1,024 requests through each library's generic entry point in hosts with 20, 50, 100 and 1,000 request types, one
 compilation per library and size that one program writes, against a hand-written dispatch of Keryx's shape as the floor, measured
 under the JIT and NativeAOT: Keryx's generic `Send` allocates 0 B per call at every size, on both sides of `DispatchThreshold`
-(Benchmarks; open-questions OQ-86, decided by the twenty-eighth amendment, and OQ-87, open).
+(Benchmarks; open-questions OQ-86 and OQ-87, decided by the twenty-eighth and twenty-ninth amendments).
 Amended a twenty-sixth time 2026-11-28 (owner decisions 55 and 57, OQ-83 and OQ-84): a handler class derives from `object` directly
 (it may implement interfaces); any other base class is KRX007, which names the base, so no generated member can hide an inherited one
 (CS0108), no handler class derives from another and the generated constructor needs no base constructor; the KRX007 rules on a base
@@ -143,6 +143,11 @@ Amended a twenty-eighth time 2026-11-28 (owner decision 59, OQ-86), with no desi
 dispatch-scaling benchmarks, as Immediate.Handlers is: its `IMediator` has a `Send` overload per request type, chosen at compile time,
 and no generic entry point, so its row, which sent through a caller-side dispatch of the floor's shape, and its subject projects are
 gone; the other rows' code and numbers are unchanged (Benchmarks; open-questions, OQ-86).
+Amended a twenty-ninth time 2026-11-28 (owner decision 60, OQ-87), with no design change: the bytes that BenchmarkDotNet's NativeAOT
+benchmark process reports for rows that allocate nothing (672 B at 20 request types, 1,008 B above) are the runtime's finalizer thread
+trimming each `ArrayPool<T>.Shared` the process has used, 336 B a pool, after BenchmarkDotNet's last forced collection and while its
+process-wide allocation counter runs; they are not Keryx's code. Under NativeAOT a row's bytes per call are its GC line's total less
+that floor (Benchmarks; open-questions, OQ-87).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1763,7 +1768,10 @@ above:
   every size; under NativeAOT at 50 types Mediator singleton's `IMediator` (21.9 ns) is faster than Keryx's (32.7 ns), and at 20, 100
   and 1,000 types Keryx's is faster (13.9 against 17.1, 31.2 against 36.2, 35.8 against 82.3 ns). The other generic entry points
   measure 1.01 to 23 times the floor, and Mediator scoped (64 B under the JIT, 48 B under NativeAOT) and MediatR (261 to 264 B) allocate
-  per call. Under NativeAOT a row's bytes are read from its GC lines against the floor's (OQ-87's interim).
+  per call. Under NativeAOT a row's bytes are its GC line's total less the benchmark process's floor: 336 B for each
+  `ArrayPool<T>.Shared` the process has used, which the finalizer thread allocates trimming the pools while BenchmarkDotNet's allocation
+  window is open (672 B at 20 types, 1,008 B where a `FrozenDictionary`, the floor's and Keryx's type table or Mediator's, adds
+  `ArrayPool<int>`; OQ-87).
 - **n/a cells**, each checked by building or running it: Mediator singleton in the behavior scenarios and the per-request publish (its
   singleton handlers cannot take the scoped repository and validator); ZeroAlloc.Mediator's static class in the behavior scenarios (its
   static `Send` passes no services to behaviors) and in every per-request scenario (it has no scope); every library but Keryx in the
@@ -1786,7 +1794,13 @@ with a baseline group by job, so a run with several runtimes never computes one 
 100 handlers has the same shape; the pilot measured it, and the config gives those three NativeAOT jobs fixed counts as a safeguard
 (115,000,000, 115,000,000 and 1,250,000 calls per iteration, about what the pilot chose). Each case stays in its class's logical group,
 so it is still the baseline of that class's ratios, and every other job (the JIT's, the Dry job, one with `--invocationCount` given) and
-every other benchmark keeps its settings.
+every other benchmark keeps its settings. Under NativeAOT every GC line also carries the benchmark process's floor, 336 B for each
+`ArrayPool<T>.Shared` the process has used: BenchmarkDotNet's last forced collection queues the pools' trims on the finalizer thread and
+nothing waits for them, so they run while its process-wide allocation counter is read (under the JIT that read comes later, after
+`MeasureWithGc` is compiled). BenchmarkDotNet's `FinalizerBlocker`, which would hold the finalizer thread across that read, is an
+undocumented unit-test hook behind an environment variable; the jobs leave it off, since under NativeAOT it puts a larger floor in
+the window instead (1,568 B in most rows). It is not the library's, and the README leaves it out where it changes the rounded bytes per call
+(open-questions, OQ-87).
 `--verify` runs in the NativeAOT build too: the benchmark project published with
 NativeAOT (`-p:KeryxBenchmarksNativeAot=true`, which sets `PublishAot` for that publish only, since `PublishAot` writes the AOT feature
 switches into a JIT build's runtimeconfig) checks every NativeAOT subject's results and handler and behavior calls, and lists the n/a ones.

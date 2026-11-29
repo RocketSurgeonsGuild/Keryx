@@ -44,42 +44,14 @@ decided, at the end).
 OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it (decided, at the end). OQ-81,
 decided by the owner the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78,
 decided by the owner the same day (decision 49), comes after them. OQ-86 was raised while implementing owner decision 54 (the
-dispatch-scaling benchmarks, the same day) and OQ-87 by its review, open; decision 54's measured run (the same day, at 5d005c2)
-is in the README and in [whats-left.md](../whats-left.md), and OQ-87 records its GC lines. OQ-83 and OQ-84, decided by the owner the
-same day (decisions 55 and 57), follow OQ-78, then OQ-85, decided by the owner the same day (decision 56), and OQ-86, decided by the
-owner the same day (decision 59), comes at the end.
+dispatch-scaling benchmarks, the same day) and OQ-87 by its review (both decided, at the end); decision 54's measured run (the same
+day, at 5d005c2) is in the README and in [whats-left.md](../whats-left.md), and OQ-87 records its GC lines. OQ-83 and OQ-84, decided
+by the owner the same day (decisions 55 and 57), follow OQ-78, then OQ-85, decided by the owner the same day (decision 56), and OQ-86
+and OQ-87, decided by the owner the same day (decisions 59 and 60), come at the end.
 
 ## Open
 
-### OQ-87: What allocates the NativeAOT benchmark process's per-iteration floor is not known (2026-11-28)
-
-Raised by the review of owner decision 54's code. The NativeAOT Dry job reported 720 B for `DispatchScale1000.Keryx_Generic` (0 B for
-the baseline at the same size and for Keryx at 20, 50 and 100 types, and under the JIT); a rerun of the four classes from the same build
-reported 1,008 B for Keryx at 100 and 1,000 types and 0 B at 20 and 50, and moved MediatorScoped's 20-type row from 3,192 to 8,048 B.
-The Dry job's GC line is BenchmarkDotNet's extra statistics iteration, one call made after the measured one, so the first call, which
-builds Keryx's static `FrozenDictionary<Type, int>` (215,840 B at 1,000 types, 29,720 B at 100), is not in it. Checked:
-
-- A NativeAOT probe (the `Dispatch1000.KeryxHost`, `Dispatch100.KeryxHost` and `Dispatch1000.Baseline` subjects published with
-  `KeryxBenchmarksProbe=false`, the seed-54 sequence, `GC.GetTotalAllocatedBytes(precise: true)` around each `Send`, three runs) reads
-  0 B for every call after the first, for Keryx and the baseline, in the first pass and the second.
-- The alloc-check runs (NativeAOT, 102,400 calls per iteration) give Keryx and the baseline identical GC lines at every size: 672 B per
-  iteration at 20 types, 1,008 B at 50, 100 and 1,000.
-
-So the bytes are not allocated by Keryx's dispatch: they are a per-iteration amount of the BenchmarkDotNet NativeAOT process (its
-`GetTotalAllocatedBytes` is process-wide), the same for a row that allocates nothing, and with one call per iteration it shows up in the
-rounded column of whichever rows it lands on. What allocates it (a runtime or BenchmarkDotNet thread, and why it differs between 20 and
-50 types and from run to run) is not known.
-
-- **Interim:** the README's NativeAOT tables for the dispatch-scaling rows take bytes from the GC lines over the measured run's
-  invocations (the `tables.py` approach), set against the baseline's at the same size; a row whose bytes equal the baseline's allocates
-  0 B per call. The Dry job's `Allocated` column is not read as a per-call allocation.
-- **Proposal:** keep the interim rule and, before the measured run, look for the floor's source with an allocation listener in the
-  NativeAOT benchmark process (an `EventListener` on the GC's `AllocationTick` events around the Baseline row's iterations), and record
-  it here. Needs a decision only if the floor turns out to come from the measured code.
-- **Measured run** (owner decision 54, 2026-11-28, at 5d005c2, NativeAOT with the README's job): the README's tables use the interim
-  rule. The GC lines over one iteration each (the GC-stats iteration) give the baseline and Keryx the same bytes at every size, 672 B
-  at 20 types and 1,008 B at 50, 100 and 1,000, and Mediator singleton 1,008 B at every size, over 2.4 to 41.8 million operations per
-  row, so those rows show 0 B per call. The allocation listener was not run, so the floor's source is still not known.
+No question is open.
 
 ## Decided
 
@@ -3861,3 +3833,128 @@ position.
 Folded into the ADR (status, twenty-eighth amendment, and the twenty-fifth's note; Benchmarks, dispatch scaling and the n/a cells), the
 brief (Benchmarks), the README ("Send across 20, 50, 100 and 1,000 request types": the subjects, the four tables and the notes; the
 NativeAOT section's `--verify` count) and whats-left.md. No term changes (CONTEXT.md has no dispatch-scaling term).
+
+### OQ-87: What allocates the NativeAOT benchmark process's per-iteration floor is not known (2026-11-28)
+
+Raised by the review of owner decision 54's code. The NativeAOT Dry job reported 720 B for `DispatchScale1000.Keryx_Generic` (0 B for
+the baseline at the same size and for Keryx at 20, 50 and 100 types, and under the JIT); a rerun of the four classes from the same build
+reported 1,008 B for Keryx at 100 and 1,000 types and 0 B at 20 and 50, and moved MediatorScoped's 20-type row from 3,192 to 8,048 B.
+The Dry job's GC line is BenchmarkDotNet's extra statistics iteration, one call made after the measured one, so the first call, which
+builds Keryx's static `FrozenDictionary<Type, int>` (215,840 B at 1,000 types, 29,720 B at 100), is not in it. Checked:
+
+- A NativeAOT probe (the `Dispatch1000.KeryxHost`, `Dispatch100.KeryxHost` and `Dispatch1000.Baseline` subjects published with
+  `KeryxBenchmarksProbe=false`, the seed-54 sequence, `GC.GetTotalAllocatedBytes(precise: true)` around each `Send`, three runs) reads
+  0 B for every call after the first, for Keryx and the baseline, in the first pass and the second.
+- The alloc-check runs (NativeAOT, 102,400 calls per iteration) give Keryx and the baseline identical GC lines at every size: 672 B per
+  iteration at 20 types, 1,008 B at 50, 100 and 1,000.
+
+So the bytes are not allocated by Keryx's dispatch: they are a per-iteration amount of the BenchmarkDotNet NativeAOT process (its
+`GetTotalAllocatedBytes` is process-wide), the same for a row that allocates nothing, and with one call per iteration it shows up in the
+rounded column of whichever rows it lands on. What allocates it (a runtime or BenchmarkDotNet thread, and why it differs between 20 and
+50 types and from run to run) is not known.
+
+- **Interim:** the README's NativeAOT tables for the dispatch-scaling rows take bytes from the GC lines over the measured run's
+  invocations (the `tables.py` approach), set against the baseline's at the same size; a row whose bytes equal the baseline's allocates
+  0 B per call. The Dry job's `Allocated` column is not read as a per-call allocation.
+- **Proposal:** keep the interim rule and, before the measured run, look for the floor's source with an allocation listener in the
+  NativeAOT benchmark process (an `EventListener` on the GC's `AllocationTick` events around the Baseline row's iterations), and record
+  it here. Needs a decision only if the floor turns out to come from the measured code.
+- **Measured run** (owner decision 54, 2026-11-28, at 5d005c2, NativeAOT with the README's job): the README's tables use the interim
+  rule. The GC lines over one iteration each (the GC-stats iteration) give the baseline and Keryx the same bytes at every size, 672 B
+  at 20 types and 1,008 B at 50, 100 and 1,000, and Mediator singleton 1,008 B at every size, over 2.4 to 41.8 million operations per
+  row, so those rows show 0 B per call. The allocation listener was not run, so the floor's source is still not known.
+
+- **Decision** (owner decision 60, 2026-11-28): find what allocates the floor, for example with an `EventListener` on the GC's
+  `AllocationTick` events (or what NativeAOT supports) in the NativeAOT benchmark process around the Baseline row's iterations, and
+  record it here: Decided if it is outside the measured code, left open with the finding for the owner if it is in it.
+- **Finding:** outside the measured code. The runtime's finalizer thread allocates the floor, trimming `ArrayPool<T>.Shared`, while
+  BenchmarkDotNet's allocation window is open:
+    - BenchmarkDotNet 0.15.8's GC-stats iteration (`Engine.GetExtraStats`, read decompiled from the package) runs `ForceGcCollect`
+      (`GC.Collect()`, `GC.WaitForPendingFinalizers()`, `GC.Collect()`) and then `MeasureWithGc`, which reads
+      `GC.GetTotalAllocatedBytes(precise: true)` before and after `WorkloadAction`. Nothing else runs between the two reads on the
+      benchmark's thread, and that counter counts every thread. Between the collections and `MeasureWithGc` it enters
+      `Engine.FinalizerBlocker.MaybeStart()`, which would collect until a finalizer of its own runs and park the finalizer thread in it
+      until the window closes, but it is a no-op unless the environment variable
+      `BENCHMARKDOTNET_UNITTEST_BLOCK_FINALIZER_FOR_MEMORYDIAGNOSER` is `BENCHMARKDOTNET_UNITTEST_BLOCK_FINALIZER_FOR_MEMORYDIAGNOSER_ACTIVE`
+      (BenchmarkDotNet's unit-test hook, not documented), and the benchmarks do not set it.
+    - Every `ArrayPool<T>.Shared` the process has rented from registers a `Gen2GcCallback`, whose finalizer runs after each full
+      collection and calls the pool's `Trim`. Each trim allocates a `GCMemoryInfo` read (`Utilities.GetMemoryPressure`, 288 B) and the
+      enumerator of its thread-local buckets' `ConditionalWeakTable` (48 B): 336 B. The second `GC.Collect()` queues those finalizers and
+      nothing waits for them, so under NativeAOT they run while the window is open, 336 B per pool.
+    - BenchmarkDotNet's own code uses two pools in the benchmark process: `ArrayPool<char>.Shared` (its `RuntimeInformation` parses a type
+      name) and one reference-type `ArrayPool<T>.Shared` (LINQ's `ToArray` in its `CharacteristicHelper`), so 672 B. A `FrozenDictionary`
+      built in the process adds `ArrayPool<int>.Shared` (`KeysAndValuesFrozenDictionary`'s constructor rents from it): the floor's and
+      Keryx's `FrozenDictionary<Type, int>` type table above `DispatchThreshold`, built on the first `Send`, and Mediator's
+      `ContainerMetadata`, at 20 types too, so 1,008 B for those rows. At 20 types neither the floor nor Keryx builds one: 672 B.
+    - Under the JIT the window opens later. `MeasureWithGc` (`NoInlining | AggressiveOptimization`) runs once per process and is compiled
+      at that call, after the collections, so the trims are done before the first read and the JIT's GC lines show 0 B.
+    - The same race explains the Keryx and baseline rows' moves: the Dry job's 720 B, the rerun's 1,008 B and 0 B, and one plain run
+      below that read 48 B. A trim that straddles the first read counts in part (720 B is two trims and one more enumerator, 48 B one
+      enumerator). It cannot explain MediatorScoped's 20-type row going from 3,192 to 8,048 B in the one-call Dry job: the floor is at
+      most 1,008 B and moves in pieces of 288 and 48 B, so that 4,856 B is not attributed. It is a recorded unknown, not an open
+      question: the row allocates per call, and the README's tables take it from the measured run (48 B per call under NativeAOT).
+- **Evidence** (the session scratchpad's `oq87/`, from a `git worktree` of 650bb28; the scripts are `run.sh`, `evidence.sh`,
+  `lldb-gen.sh`, `summarize.py` and `scan_gc.py`):
+    - An allocation listener cannot attribute it. Under NativeAOT (`EventSourceSupport=true`) an `EventListener` does receive the runtime's
+      `AllocationTick` events (99 for 10 MB, as under the JIT), but they fire about every 100 KB and their type name is empty there, so
+      336 B never shows (`listener/`, `evidence/listener.txt`). The benchmark process was examined with lldb instead.
+    - The NativeAOT benchmark executable that BenchmarkDotNet published (`--keepFiles`) runs on its own with BenchmarkDotNet's console
+      host and reads 672 B (`DispatchScale20` Baseline and Keryx) or 1,008 B (`DispatchScale20.MediatorSingleton_Generic`, Baseline at
+      50, 100 and 1,000 types and Keryx at 50 and 1,000) in each of three runs (`evidence/gc-plain.txt`). With one lldb stop at
+      `MeasureWithGc`'s entry, which holds the benchmark's thread while the finalizer runs, it reads 0 B in every run (three each of
+      `DispatchScale20` and `DispatchScale50` Baseline and Keryx, and of `DispatchScale1000.Baseline`; `evidence/gc-stop.txt`).
+    - Breakpoints on every NativeAOT allocation helper from `GetExtraStats` to `ExceptionsStats.Stop` (`evidence/trace-*-summary.txt`):
+      between `MeasureWithGc`'s entry and the window's end only the `.NET Finalizer` thread allocates, in `Gen2GcCallback.Finalize` →
+      `SharedArrayPool<T>.Trim` → `GC.GetGCMemoryInfo` and the `ConditionalWeakTable` enumerator, for `char` and the reference-type pool
+      in `DispatchScale20.Baseline`, and for `int` too in `DispatchScale50.Baseline` and `DispatchScale20.MediatorSingleton_Generic`.
+      The benchmark's thread allocates nothing there.
+    - A one-shot breakpoint on `SharedArrayPool<int>.Rent` stops in `FrozenDictionary.CreateFromDictionary` from Keryx's generated
+      `KeryxMediator` static constructor at 50 and 1,000 types and from Mediator's `ContainerMetadata` at 20, and never stops for the
+      baseline or Keryx at 20 types (`evidence/rent-int.txt`).
+    - A scratch harness that repeats the GC-stats iteration around a loop that allocates nothing (`harness/`, `evidence/harness.txt`):
+      under NativeAOT 336 B per pool in every window (336, 672 and 1,008 B with one, two and three pools), and 0 B in every window with a
+      `GC.WaitForPendingFinalizers()` after the second collection; under the JIT 0 B in the first window, where `MeasureWithGc` is
+      compiled, and 336 B per pool after it. `ArrayPoolEventSource`'s `BufferTrimPoll` events put every trim on the finalizer thread, inside
+      the window whenever bytes appear. The sizes of the two objects were measured on one thread (`sizes/`, `evidence/sizes.txt`).
+    - BenchmarkDotNet's `FinalizerBlocker` (`decomp/FinalizerBlocker.cs`, the nested type of `ilspycmd -t BenchmarkDotNet.Engines.Engine`)
+      does not remove the floor under NativeAOT. With its variable set, five NativeAOT runs of nine rows (the eight above and
+      `DispatchScale100.Keryx_Generic`) read 1,568 B in 39 of the 45 GC lines and 760 B in the other six, at every size and whatever the
+      pools (`runs/blocker-1/` to `runs/blocker-5/`, `evidence-blocker/gc-blocker.txt`). The harness with the blocker copied around the
+      window (`blocker.sh`, `evidence-blocker/harness-blocker.txt`) runs every trim before the window, and the window still reads 760 to
+      1,488 B in its first pass (BenchmarkDotNet's GC-stats iteration is a process's first and only one) and 0, 104 or 368 B after it;
+      under the JIT 0 B in every pass, and after the first pass the benchmark's thread allocates the same 96 B under both, the blocker's
+      setup. The likely source is the finalizer thread parking itself in the blocker (its `lock` and `Monitor.Wait`, after it signals the
+      benchmark's thread); that is not traced.
+- **What it changes:** nothing in Keryx: no code, test or snapshot. The interim rule is the README's reading, now explained: under
+  NativeAOT a row's bytes per call are its GC line's total less the floor (336 B per pool) over its operations. Elsewhere the README
+  shows BenchmarkDotNet's column, which divides the GC line by the iteration's operations, so the floor shows only where an iteration
+  has few calls. In the third full run's NativeAOT GC lines (`scan-bench-final-3-aot.txt`) 259 of the 317 rows carry exactly 672 or
+  1,008 B more than their calls allocate (none under the JIT), and in six cells, at about 1,400 calls per iteration, that moves the
+  rounded column by 1 B: Mediator's four `116,001 B` in the sequential publish to 100 handlers that await the query (1,008 B over 1,376
+  or 1,408 calls) and the two `123,201 B` of ZeroAlloc.Mediator's static class there and in the parallel one (672 B over 1,328 calls). The
+  README now shows them as 116,000 B and 123,200 B, the GC lines less the floor, and says why. The NativeAOT job could turn on
+  BenchmarkDotNet's `FinalizerBlocker` with `Job.WithEnvironmentVariables`, but the benchmarks do not: it is BenchmarkDotNet's
+  undocumented unit-test hook, and under NativeAOT it swaps the floor for a larger one that no longer follows the pools (1,568 B in most
+  rows, above), so the README's reading would still subtract a floor. A `GC.WaitForPendingFinalizers()` after the second collection
+  (the harness's settle case) closes the race, but that is in BenchmarkDotNet's engine.
+- **Tests:** none added or changed (no code changed). Build, 1,684 tests (842 per target framework, as before), `--verify` (372
+  comparison benchmarks under the JIT, net10.0 and net11.0) and both generators' `--check` pass (`oq87/final/build.log`,
+  `oq87/final/test.log`, `oq87/final/verify-net{10.0,11.0}.log`, `oq87/final/check-{fanout,dispatch}.log`).
+- **Snapshots:** none changed.
+- **Measured:** allocations only, no timing. Each run started after four `ps` samples 10 s apart showed no dotnet-related process outside
+  its own tree busy (under 40% CPU in sum, none over 20%), was watched every 3 s, and MSBuild node reuse, the MSBuild server and shared
+  compilation were off for its builds. BenchmarkDotNet's NativeAOT run of eight dispatch-scaling rows with `--keepFiles`
+  (`runs/aot-final/`, LaunchCount=1, WarmupCount=3, IterationCount=5, IterationTime=100ms; no overlap) gave the same GC lines as the
+  measured run: 672 B for Baseline and Keryx at 20 types, 1,008 B for Mediator singleton at 20, Baseline at 50, 100 and 1,000 types and
+  Keryx at 50 and 1,000, except `DispatchScale1000.Baseline` at 720 B (the race). `evidence.sh` ran three times: the first two
+  overlapped other processes (the NuGet and binlog MCP servers starting, the Claude desktop app's renderer) and the third once (the
+  renderer, during the second lldb-stop run of `DispatchScale1000.Baseline`, run again three times with no overlap,
+  `runs/evidence-rerun/`); every GC line of the three agrees with those above, except one plain `DispatchScale20.Baseline` run in the
+  first that read 48 B (the race). The blocker harness ran once with no overlap (`runs/blocker/`). The five `FinalizerBlocker` runs
+  (the same job, with the variable set) each overlapped other processes in three or four samples (VS Code's C# language server, the
+  Claude desktop app's renderer, the NuGet and binlog MCP servers), again after each rerun; they count allocations only, and all five
+  agree.
+
+Folded into the ADR (status, twenty-ninth amendment, and the twenty-fifth's note; Benchmarks, dispatch scaling and NativeAOT), the brief
+(Benchmarks), the README (the dispatch-scaling note, the NativeAOT notes and the six cells) and whats-left.md. No term changes
+(CONTEXT.md has no benchmark-floor term).
