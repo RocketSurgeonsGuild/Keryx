@@ -22,7 +22,8 @@ owner decision 53 (2026-11-28: the typed `Send` with a yielding handler bisected
 decision 49 (2026-11-28: bounded scope state layouts above 32 pipelines with a context measured and not adopted, OQ-78 decided);
 updated for owner decision 54 (2026-11-28: the dispatch-scaling benchmark code; OQ-86 and OQ-87 raised), and again for its measured
 run (2026-11-28, at 5d005c2: the README's tables per size under the JIT and NativeAOT; decision 54 done); updated for owner decisions
-55 and 57 (2026-11-28: KRX015 on handler class names, handler classes derive from `object`; OQ-83 and OQ-84 decided).
+55 and 57 (2026-11-28: KRX015 on handler class names, handler classes derive from `object`; OQ-83 and OQ-84 decided); updated for
+owner decision 56 (2026-11-28: the scope probes report every window in their failure messages; OQ-85 decided).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -422,9 +423,9 @@ class run alongside the whole suite, every scenario settled after two or three w
 third window is needed where a scenario first resolves a service type, whose first window carries the container's one-time cost of
 that call site. Disabling the container's dynamic
 engine changed no settled value, so OQ-80's inferred cause (measuring before the compiled call sites are in) cannot explain its one
-failure, which the old probe did not repeat in 15 runs under load either; that is OQ-85 (open). Build, 1,620 tests (repeated quiet and
-under load) and `--verify` (352) pass; no snapshot changed, no benchmark was measured. Details: open-questions, OQ-80 (at the end); the
-logs are in the session scratchpad (`oq80/`).
+failure, which the old probe did not repeat in 15 runs under load either; that is OQ-85 (decided since by decision 56, below). Build,
+1,620 tests (repeated quiet and under load) and `--verify` (352) pass; no snapshot changed, no benchmark was measured. Details:
+open-questions, OQ-80 (at the end); the logs are in the session scratchpad (`oq80/`).
 
 ## Done: fixed NativeAOT invocation counts for the fan-out direct call (owner decision 52, 2026-11-28)
 
@@ -551,6 +552,17 @@ class (a referenced assembly's included), an unresolved base (the compiler's CS0
 measured. Build, 1,684 tests, `--verify` (376, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-83
 and OQ-84 (at the end).
 
+## Done: scope probes report window sequences on failure (owner decision 56, 2026-11-28)
+
+`ScopeWindows.Measure` returns every window's bytes in order, ending with the two equal windows, and `ScopeProbe` and `HandlerProbe`
+return each scenario's sequence. The three tests that compare scenarios give every comparison the sequences of the scenarios it compares
+as its failure reason, for example `windows of 1,000 scopes: publish: two mediators: 480,000 B, 480,000 B; publish: KeryxMediator:
+448,040 B, 448,000 B, 448,000 B` (from a forced failure in a scratch copy), so a recurrence of OQ-80's one failure shows which windows
+carried the extra bytes and whether they repeated; its cause stays unknown. The sequence's array is allocated before the first window
+and copied after the last, and three runs on each target framework before and after the change settled every scenario on the same bytes.
+No assertion, snapshot or generated source changed, and nothing was benchmarked. Build, 1,684 tests, `--verify` (376, net10.0
+and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-85 (at the end).
+
 ## Decisions for the owner
 
 **OQ-87** is open ([open-questions.md](adr/open-questions.md)): the NativeAOT Dry job shows 720 B or 1,008 B for some Keryx
@@ -564,12 +576,9 @@ allocation listener before the measured run. The measured run (decision 54, abov
 point, but it has only an overload per request type; its dispatch-scaling rows send through a caller-side dispatch of the baseline's
 shape for now, and the proposal keeps them so labelled (alternative: n/a, as Immediate.Handlers).
 
-**OQ-85** is open ([open-questions.md](adr/open-questions.md)): one full test run read 28 B per scope too many in one scope probe
-(OQ-80), and the cause OQ-80 inferred is ruled out by measurement; the proposal makes the scope probes report each scenario's window
-sequence in the tests' failure messages, so a recurrence shows where the bytes came from.
-
 Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above). OQ-83 and OQ-84 (decisions 55 and 57: KRX015 on
-handler class names, a handler class derives from `object`, KRX007) are decided (above). OQ-78 (decision 49: bounded scope state layouts above
+handler class names, a handler class derives from `object`, KRX007) and OQ-85 (decision 56: the scope probes report every window in
+their failure messages) are decided (above). OQ-78 (decision 49: bounded scope state layouts above
 32 pipelines with a context measured slower on the long-lived path, one field per pipeline kept), OQ-82 (decision 53: the typed `Send` with
 a yielding handler is the thread-pool hop, closed with no code change), OQ-81 (decision 52: fixed NativeAOT invocation counts for
 `PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope allocation probes wait for two equal windows) are decided (above). OQ-76

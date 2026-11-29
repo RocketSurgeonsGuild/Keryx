@@ -110,7 +110,7 @@ both are KRX015 and KRX007 since the twenty-sixth amendment.
 Amended a twenty-first time 2026-11-28 (owner decision 51, OQ-80): an allocation test that measures what a scope costs runs windows of
 1,000 scopes until two consecutive windows allocate the same, through one helper, and fails with the last two windows' bytes when a
 cap is reached (Performance contract; open-questions, OQ-80). Why one full test run read 28 B per scope too many is not known
-(OQ-85, open).
+(OQ-85); since the twenty-seventh amendment such a failure reports every window.
 Amended a twenty-second time 2026-11-28 (owner decision 52, OQ-81): the runner's config also gives the NativeAOT jobs of the direct
 call's `Publish` to 25, 50 and 100 handlers fixed invocation counts (115,000,000, 115,000,000 and 1,250,000 calls per iteration), as a
 safeguard against the pilot failure of the `Publish` to one handler, each kept in its class's logical group (Benchmarks, NativeAOT;
@@ -135,6 +135,10 @@ Amended a twenty-sixth time 2026-11-28 (owner decisions 55 and 57, OQ-83 and OQ-
 type's parameterless constructor and on inherited `required` members are gone with it. KRX015 also reports a handler class whose own
 name is `InvokeAsync` or starts with `__keryx_` (a member cannot be named like its enclosing type, CS0542). Both apply in libraries and
 hosts alike, and the handler generator skips such a handler (Handler classes; Diagnostics; open-questions, OQ-83 and OQ-84).
+Amended a twenty-seventh time 2026-11-28 (owner decision 56, OQ-85): the scope-window helper returns each scenario's window sequence
+with its bytes, and the tests that compare scenarios include the sequences of the scenarios they compare in their failure messages, so
+a recurrence of OQ-80's failure shows which windows carried the extra bytes and whether they repeated; what a window measures is
+unchanged (Performance contract; open-questions, OQ-85).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1572,10 +1576,11 @@ These replace the draft's "minimal allocations" and the handoff's "must not allo
   compile the test host with optimizations on: a Debug build compiles an `async` method's state machine to a class, allocated on every
   call even when it completes synchronously, and that allocation is the behavior's own. A test that measures what a scope costs (each
   scope created, used and disposed in the measured region) warms up until two consecutive windows of 1,000 scopes allocate the same and
-  reports that window, through one helper shared by every such test, and fails with the last two windows' bytes after a cap (100
+  compares that window, through one helper shared by every such test, and fails with the last two windows' bytes after a cap (100
   windows); the first window of a scenario that resolves a service for the first time carries the container's one-time cost of that call
-  site (open-questions OQ-80). BenchmarkDotNet `[MemoryDiagnoser]` results are the authoritative evidence; the thread-counter tests are
-  regression guards.
+  site (open-questions OQ-80). The helper returns every window's bytes in order, and a test that compares scenarios puts the compared
+  scenarios' window sequences in its failure message (open-questions OQ-85). BenchmarkDotNet `[MemoryDiagnoser]` results are the
+  authoritative evidence; the thread-counter tests are regression guards.
 
 ### Phase 4 gate
 

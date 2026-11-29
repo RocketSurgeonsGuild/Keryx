@@ -41,31 +41,14 @@ last; OQ-80 and OQ-81 were raised while implementing it (both decided, below). T
 decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82 (decided, below).
 OQ-79, decided by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review (both
 decided, at the end).
-OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
-the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78, decided by the owner the
-same day (decision 49), comes at the end. OQ-86 was raised while implementing owner decision 54 (the dispatch-scaling benchmarks, the
-same day), open, and OQ-87 by its review, open; decision 54's measured run (the same day, at 5d005c2) is in the README and in
-[whats-left.md](../whats-left.md), and OQ-87 records its GC lines. OQ-83 and OQ-84, decided by the owner the same day (decisions 55 and
-57), come at the end.
+OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it (decided, at the end). OQ-81,
+decided by the owner the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78,
+decided by the owner the same day (decision 49), comes after them. OQ-86 was raised while implementing owner decision 54 (the
+dispatch-scaling benchmarks, the same day), open, and OQ-87 by its review, open; decision 54's measured run (the same day, at 5d005c2)
+is in the README and in [whats-left.md](../whats-left.md), and OQ-87 records its GC lines. OQ-83 and OQ-84, decided by the owner the
+same day (decisions 55 and 57), follow OQ-78, and OQ-85, decided by the owner the same day (decision 56), comes at the end.
 
 ## Open
-
-### OQ-85: Why one full test run read 28 B per scope too many is not known (2026-11-28)
-
-Raised while implementing owner decision 51 (OQ-80, at the end). OQ-80's failure (`publish: two mediators` minus
-`publish: KeryxMediator` read 60,008 B over 1,000 scopes where 32,000 B is expected, so `publish: two mediators` read about 28 B per scope
-more than its steady state, in the smallest of five windows after a 100-scope warm-up) was attributed to a region measured before the
-container's compiled call sites were in. Measuring with the container's dynamic engine disabled shows that compiled and runtime call
-sites allocate the same per scope in every one of these scenarios (OQ-80, "Measured"), so that cause cannot make the steady state
-differ, and the failure did not recur in 10 runs of the class and 5 full runs with the old probe, under load. Something allocated on the
-measuring thread in all five windows of that one region, and it is not known what (28,008 B is not a whole number of objects per
-scope). The scope-window helper reports a window only when the next one allocates the same, so a cost that varies from window to window
-is not reported, but one that repeats exactly in two consecutive windows would be.
-
-- **Interim:** the helper as decided; a run that fails one of these tests is re-run and its log kept.
-- **Proposal:** make the scope probes return each scenario's window sequence with its bytes, and have the three tests include the
-  sequences of the scenarios they compare in their failure messages, so a recurrence shows which windows carried the extra bytes and
-  whether they repeated. Alternative: close this as not reproducible. Needs a decision.
 
 ### OQ-86: ZeroAlloc.Mediator has no generic `Send` for the dispatch-scaling benchmarks (2026-11-28)
 
@@ -3795,3 +3778,58 @@ Folded with OQ-83 into the ADR (status, twenty-sixth amendment; Handler classes,
 Injected parameters; Diagnostics, the KRX007, KRX015 and KRX025 rows), the brief (summary), the README (handler classes, the KRX007,
 KRX015 and KRX025 rows), `AnalyzerReleases.Unshipped.md` (the KRX007 and KRX015 notes) and whats-left.md. No term changes (CONTEXT.md's
 handler class needs no base-class wording).
+
+### OQ-85: Why one full test run read 28 B per scope too many is not known (2026-11-28)
+
+Raised while implementing owner decision 51 (OQ-80, at the end). OQ-80's failure (`publish: two mediators` minus
+`publish: KeryxMediator` read 60,008 B over 1,000 scopes where 32,000 B is expected, so `publish: two mediators` read about 28 B per scope
+more than its steady state, in the smallest of five windows after a 100-scope warm-up) was attributed to a region measured before the
+container's compiled call sites were in. Measuring with the container's dynamic engine disabled shows that compiled and runtime call
+sites allocate the same per scope in every one of these scenarios (OQ-80, "Measured"), so that cause cannot make the steady state
+differ, and the failure did not recur in 10 runs of the class and 5 full runs with the old probe, under load. Something allocated on the
+measuring thread in all five windows of that one region, and it is not known what (28,008 B is not a whole number of objects per
+scope). The scope-window helper reports a window only when the next one allocates the same, so a cost that varies from window to window
+is not reported, but one that repeats exactly in two consecutive windows would be.
+
+- **Interim:** the helper as decided; a run that fails one of these tests is re-run and its log kept.
+- **Proposal:** make the scope probes return each scenario's window sequence with its bytes, and have the three tests include the
+  sequences of the scenarios they compare in their failure messages, so a recurrence shows which windows carried the extra bytes and
+  whether they repeated. Alternative: close this as not reproducible. Needs a decision.
+- **Decision** (owner decision 56, 2026-11-28): adopt the proposal. The scope probes return each scenario's window sequence with its
+  bytes, and the three tests that compare scenarios include those sequences in their failure messages. What allocated the extra 28 B
+  per scope in OQ-80's one failure stays unknown; the failure has not recurred, and a recurrence now reports its windows.
+- **Implemented:** `HostAllocationTests.ScopeWindows.Measure` returns `long[]`, every window's bytes in order, ending with the two equal
+  windows (the last element is the settled window), in place of the settled window's bytes. The array (`cap` elements) is allocated
+  before the first window and written between windows, after one window's closing `GC.GetAllocatedBytesForCurrentThread` and before
+  the next one's opening read, and the returned copy (`AsSpan(0, n).ToArray()`) is made after the last window, so no window counts
+  either; `Window` itself is unchanged. The cap's exception and its message are unchanged. `ScopeProbe.Measure` and
+  `HandlerProbe.Measure` return `Dictionary<string, long[]>`. On the test side, `WindowSequences` wraps a probe's result: its indexer
+  gives a scenario's settled window and `Of(scenarios)` formats the named scenarios' sequences
+  (`windows of 1,000 scopes: {scenario}: {bytes} B, ...; {scenario}: ...`, invariant culture). Every assertion of the three tests
+  (`A_Mediator_Adds_Only_Itself_To_A_Scope_And_Shares_The_Scope_State`,
+  `An_Own_Handler_With_Services_Costs_A_Scope_What_A_Behavior_With_Them_Costs`,
+  `A_Service_Shared_In_A_Context_Costs_A_Scope_What_One_Consumer_Costs`) that compares scenarios has a `.Because(...)` with the
+  sequences of exactly the scenarios it compares (both sides of an equality, the scenario and its baseline in the loop, the two sides of
+  a `IsGreaterThan`); the `Count` checks compare no scenarios and have none. No assertion's condition changed.
+- **Tests:** no new test; the existing seven `HostAllocationTests` per target framework pass, among them
+  `A_Scope_Window_Measurement_That_Never_Settles_Fails_At_The_Cap_With_The_Last_Two_Windows` (the cap's message and its 3,000 scopes are
+  unchanged). A forced failure in a scratch copy (the last assertion of
+  `A_Mediator_Adds_Only_Itself_To_A_Scope_And_Shares_The_Scope_State` expecting 28,008 B more, OQ-80's excess) reads on net10.0:
+  `Expected to be 60008, because windows of 1,000 scopes: publish: two mediators: 480,000 B, 480,000 B; publish: KeryxMediator: 448,040 B,
+  448,000 B, 448,000 B but found 32000` (the session scratchpad's `oq85/after-run-{1,2,3}.log`; the scratch change is
+  `oq85/scratch-after-forced-failure.diff`). Build, 1,684 tests (842 per target framework, as before), `--verify`
+  (376 comparison benchmarks under the JIT, net10.0 and net11.0) and both generators' `--check` pass (`oq85/build-2.log`, `oq85/test-full-2.log`, `oq85/verify-net{10,11}.log`,
+  `oq85/check-{fanout,dispatch}.log`).
+- **Snapshots:** none changed (no generated source or diagnostic changed).
+- **Measured:** no benchmark (test code only). The windows allocate what they did: `HostAllocationTests` ran three times on each target
+  framework at HEAD (b495cb6) and three times with this change, each with a temporary line that wrote every scenario's result to a file
+  (`oq85/dump-before/`, `oq85/dump-after/`, logs `oq85/{before,after}-run-{1,2,3}.log`), and every scenario settled on the same bytes in
+  every run before and after, on net10.0 and net11.0 (for 1,000 scopes: `scope` 128,000 B; `KeryxMediator`, `IMediator`, `ISender`,
+  `IPublisher` 160,000 B; `all four` 256,000 B; one-mediator `send:` and `publish:` 448,000 B, two-mediator 480,000 B; `ping` 184,000 B;
+  the other five `HandlerProbe` scenarios 472,000 B, the same as OQ-80 recorded). Of the 156 settlements after the change, 96 took two
+  windows and 60 three, where the first window carried a new call site's one-time cost (for example `KeryxMediator` 160,680, 160,000,
+  160,000 B). These are thread allocation counters in tests, not benchmarks (the measurement rule's quiet machine is not needed; a `ps`
+  sample before the runs showed no other busy dotnet process).
+
+Folded into the ADR (status, twenty-seventh amendment, and the twenty-first's note; Performance contract), the brief (Performance), the
+README (Building) and whats-left.md. No term changes.

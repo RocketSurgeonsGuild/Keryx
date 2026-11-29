@@ -16,7 +16,8 @@ namespace Keryx.Tests.Hosts;
 ///     (generic virtual method and cast caches) can grow on the measuring thread while other code fills them. For the same reason the class
 ///     runs alone (<c>[NotInParallel]</c> without a key: no other test runs at the same time). The probes that measure what a scope costs
 ///     use <see cref="ScopeWindows" /> instead (owner decision 51): windows of 1,000 scopes until two consecutive ones allocate the same,
-///     with a cap that fails with the last two windows' bytes.
+///     with a cap that fails with the last two windows' bytes. They return each scenario's window sequence, and the tests that compare
+///     scenarios put the compared sequences in their failure messages (owner decision 56, OQ-85).
 /// </remarks>
 [Timeout(ModuleInitializer.TestTimeout)]
 [NotInParallel]
@@ -178,10 +179,13 @@ public class HostAllocationTests : HostTest
     /// <summary>
     ///     The scope-window helper every probe that measures what a scope allocates compiles into its host (owner decision 51, OQ-80). A
     ///     window is 1,000 scopes that each run the scenario's work and are disposed. <c>Measure</c> runs windows until two consecutive ones
-    ///     allocate the same and returns that; after <c>cap</c> windows (100 unless the caller says otherwise) it throws with the last two
-    ///     windows' bytes. The first window of a scenario that resolves a service for the first time carries the container's one-time cost
-    ///     of building that call site (and of queuing its compilation to the thread pool), so it is never the one reported; nor is any other
-    ///     window that allocates differently from the next.
+    ///     allocate the same and returns every window's bytes in order, so the last two are the settled window and the one that agreed with
+    ///     it (owner decision 56, OQ-85: the tests that compare scenarios put these sequences in their failure messages); after <c>cap</c>
+    ///     windows (100 unless the caller says otherwise) it throws with the last two windows' bytes. The first window of a scenario that
+    ///     resolves a service for the first time carries the container's one-time cost of building that call site (and of queuing its
+    ///     compilation to the thread pool), so it is never the one compared; nor is any other window that allocates differently from the
+    ///     next. The sequence's array is allocated before the first window and only written between windows, and the returned copy is made
+    ///     after the last, so no window counts either.
     /// </summary>
     private const string ScopeWindows = """
 
@@ -190,31 +194,33 @@ public class HostAllocationTests : HostTest
             public const int Scopes = 1_000;
             public const int Cap = 100;
 
-            /// <summary>The bytes of one window of 1,000 scopes once two consecutive windows allocate the same.</summary>
-            public static long Measure<T>(string scenario, IServiceScopeFactory scopes, Func<IServiceProvider, T> work, int cap = Cap)
+            /// <summary>
+            ///     Each window's bytes, in order, until two consecutive windows of 1,000 scopes allocate the same: the last element is the
+            ///     settled window.
+            /// </summary>
+            public static long[] Measure<T>(string scenario, IServiceScopeFactory scopes, Func<IServiceProvider, T> work, int cap = Cap)
             {
                 if (cap < 2)
                 {
                     throw new ArgumentOutOfRangeException(nameof(cap), cap, "Two windows are the fewest that can agree.");
                 }
 
-                var previous = Window(scopes, work);
-                for (var window = 2; ; window++)
+                var windows = new long[cap];
+                windows[0] = Window(scopes, work);
+                for (var window = 1; ; window++)
                 {
-                    var current = Window(scopes, work);
-                    if (current == previous)
+                    windows[window] = Window(scopes, work);
+                    if (windows[window] == windows[window - 1])
                     {
-                        return current;
+                        return windows.AsSpan(0, window + 1).ToArray();
                     }
 
-                    if (window == cap)
+                    if (window == cap - 1)
                     {
                         throw new InvalidOperationException(
-                            $"{scenario}: no two consecutive windows of {Scopes} scopes allocated the same in {cap} windows; the last two allocated {previous} B and {current} B."
+                            $"{scenario}: no two consecutive windows of {Scopes} scopes allocated the same in {cap} windows; the last two allocated {windows[window - 1]} B and {windows[window]} B."
                         );
                     }
-
-                    previous = current;
                 }
             }
 
@@ -232,6 +238,28 @@ public class HostAllocationTests : HostTest
         }
         """;
 
+    /// <summary>
+    ///     A scope probe's result (owner decision 56, OQ-85): each scenario's window sequence from <see cref="ScopeWindows" />. The indexer
+    ///     gives a scenario's settled window, and <see cref="Of" /> formats the sequences of the scenarios an assertion compares for its
+    ///     failure message, so a failure shows which windows carried the extra bytes and whether they repeated.
+    /// </summary>
+    private sealed class WindowSequences(Dictionary<string, long[]> windows)
+    {
+        public int Count => windows.Count;
+
+        /// <summary>The bytes of the scenario's settled window of 1,000 scopes.</summary>
+        public long this[string scenario] => windows[scenario][^1];
+
+        /// <summary>
+        ///     The scenarios' window sequences, for example <c>windows of 1,000 scopes: scope: 128,000 B, 128,000 B; KeryxMediator: 160,680 B,
+        ///     160,000 B, 160,000 B</c>.
+        /// </summary>
+        public string Of(params string[] scenarios) => "windows of 1,000 scopes: " + string.Join("; ", scenarios.Select(Sequence));
+
+        private string Sequence(string scenario) =>
+            $"{scenario}: {string.Join(", ", windows[scenario].Select(static bytes => bytes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " B"))}";
+    }
+
     private const string ScopeProbe = """
 
         public static class ScopeProbe
@@ -239,10 +267,10 @@ public class HostAllocationTests : HostTest
             private static readonly Echo EchoRequest = new("echo");
             private static readonly Rang RangNotification = new();
 
-            public static global::System.Collections.Generic.Dictionary<string, long> Measure(IServiceProvider root)
+            public static global::System.Collections.Generic.Dictionary<string, long[]> Measure(IServiceProvider root)
             {
                 var scopes = root.GetRequiredService<IServiceScopeFactory>();
-                var results = new global::System.Collections.Generic.Dictionary<string, long>();
+                var results = new global::System.Collections.Generic.Dictionary<string, long[]>();
                 void Region(string scenario, Func<IServiceProvider, object> resolve) => results[scenario] = ScopeWindows.Measure(scenario, scopes, resolve);
 
                 // A scope alone, then a scope that resolves one mediator, or one of each service type.
@@ -314,13 +342,13 @@ public class HostAllocationTests : HostTest
         var host = await CompileHostAsync(Requests + ScopeProbe + ScopeWindows, cancellationToken);
         await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
 
-        var allocated = Call<Dictionary<string, long>>(host, "Sample.ScopeProbe", "Measure", provider);
+        var allocated = new WindowSequences(Call<Dictionary<string, long[]>>(host, "Sample.ScopeProbe", "Measure", provider));
 
         await Assert.That(allocated.Count).IsEqualTo(14);
         const long scopes = 1_000;
         long mediator = 4 * IntPtr.Size;
-        await Assert.That(allocated["KeryxMediator"] - allocated["scope"]).IsEqualTo(scopes * mediator);
-        await Assert.That(allocated["all four"] - allocated["scope"]).IsEqualTo(scopes * 4 * mediator);
+        await Assert.That(allocated["KeryxMediator"] - allocated["scope"]).IsEqualTo(scopes * mediator).Because(allocated.Of("KeryxMediator", "scope"));
+        await Assert.That(allocated["all four"] - allocated["scope"]).IsEqualTo(scopes * 4 * mediator).Because(allocated.Of("all four", "scope"));
         (string Scenario, string Baseline)[] same =
         [
             ("IMediator", "KeryxMediator"),
@@ -333,13 +361,17 @@ public class HostAllocationTests : HostTest
         ];
         foreach (var (scenario, baseline) in same)
         {
-            await Assert.That(allocated[scenario]).IsEqualTo(allocated[baseline]).Because(scenario);
+            await Assert.That(allocated[scenario]).IsEqualTo(allocated[baseline]).Because(allocated.Of(scenario, baseline));
         }
 
-        await Assert.That(allocated["send: KeryxMediator"]).IsGreaterThan(allocated["KeryxMediator"]);
-        await Assert.That(allocated["send: two mediators"] - allocated["send: KeryxMediator"]).IsEqualTo(scopes * mediator);
-        await Assert.That(allocated["publish: KeryxMediator"]).IsGreaterThan(allocated["KeryxMediator"]);
-        await Assert.That(allocated["publish: two mediators"] - allocated["publish: KeryxMediator"]).IsEqualTo(scopes * mediator);
+        await Assert.That(allocated["send: KeryxMediator"]).IsGreaterThan(allocated["KeryxMediator"]).Because(allocated.Of("send: KeryxMediator", "KeryxMediator"));
+        await Assert.That(allocated["send: two mediators"] - allocated["send: KeryxMediator"])
+            .IsEqualTo(scopes * mediator)
+            .Because(allocated.Of("send: two mediators", "send: KeryxMediator"));
+        await Assert.That(allocated["publish: KeryxMediator"]).IsGreaterThan(allocated["KeryxMediator"]).Because(allocated.Of("publish: KeryxMediator", "KeryxMediator"));
+        await Assert.That(allocated["publish: two mediators"] - allocated["publish: KeryxMediator"])
+            .IsEqualTo(scopes * mediator)
+            .Because(allocated.Of("publish: two mediators", "publish: KeryxMediator"));
     }
 
     /// <summary>
@@ -395,10 +427,10 @@ public class HostAllocationTests : HostTest
 
         public static class HandlerProbe
         {
-            public static global::System.Collections.Generic.Dictionary<string, long> Measure(IServiceProvider root)
+            public static global::System.Collections.Generic.Dictionary<string, long[]> Measure(IServiceProvider root)
             {
                 var scopes = root.GetRequiredService<IServiceScopeFactory>();
-                var results = new global::System.Collections.Generic.Dictionary<string, long>();
+                var results = new global::System.Collections.Generic.Dictionary<string, long[]>();
 
                 // Each scope resolves the mediator and sends or publishes once.
                 void Region(string scenario, Func<KeryxMediator, ValueTask<int>> send) =>
@@ -430,10 +462,10 @@ public class HostAllocationTests : HostTest
         var host = await CompileHostAsync(HandlerServices + ScopeWindows, cancellationToken);
         await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
 
-        var allocated = Call<Dictionary<string, long>>(host, "Sample.HandlerProbe", "Measure", provider);
+        var allocated = new WindowSequences(Call<Dictionary<string, long[]>>(host, "Sample.HandlerProbe", "Measure", provider));
 
-        await Assert.That(allocated["handler service"]).IsEqualTo(allocated["behavior service"]);
-        await Assert.That(allocated["handler service"]).IsGreaterThan(allocated["ping"]);
+        await Assert.That(allocated["handler service"]).IsEqualTo(allocated["behavior service"]).Because(allocated.Of("handler service", "behavior service"));
+        await Assert.That(allocated["handler service"]).IsGreaterThan(allocated["ping"]).Because(allocated.Of("handler service", "ping"));
     }
 
     [Test]
@@ -445,11 +477,13 @@ public class HostAllocationTests : HostTest
         var host = await CompileHostAsync(HandlerServices + ScopeWindows, cancellationToken);
         await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
 
-        var allocated = Call<Dictionary<string, long>>(host, "Sample.HandlerProbe", "Measure", provider);
+        var allocated = new WindowSequences(Call<Dictionary<string, long[]>>(host, "Sample.HandlerProbe", "Measure", provider));
 
-        await Assert.That(allocated["shared by handler and behavior"]).IsEqualTo(allocated["handler service"]);
-        await Assert.That(allocated["shared by two handlers"]).IsEqualTo(allocated["one handler"]);
-        await Assert.That(allocated["one handler"]).IsGreaterThan(allocated["ping"]);
+        await Assert.That(allocated["shared by handler and behavior"])
+            .IsEqualTo(allocated["handler service"])
+            .Because(allocated.Of("shared by handler and behavior", "handler service"));
+        await Assert.That(allocated["shared by two handlers"]).IsEqualTo(allocated["one handler"]).Because(allocated.Of("shared by two handlers", "one handler"));
+        await Assert.That(allocated["one handler"]).IsGreaterThan(allocated["ping"]).Because(allocated.Of("one handler", "ping"));
     }
 
     [Test]
