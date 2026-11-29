@@ -381,7 +381,7 @@ internal static class HandlerAnalysis
     ///     The class-level rules for a type with handler candidates: KRX004 (not a class), KRX006, KRX007, KRX012 (handler class), KRX014,
     ///     KRX015, KRX025.
     /// </summary>
-    public static void AnalyzeClass(INamedTypeSymbol type, IReadOnlyList<HandlerSignature> handlers, KeryxSymbols symbols, IssueCollector issues)
+    public static void AnalyzeClass(INamedTypeSymbol type, IReadOnlyList<HandlerSignature> handlers, IssueCollector issues)
     {
         var typeName = type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
         var typeLocation = type.Locations.FirstOrDefault();
@@ -434,19 +434,24 @@ internal static class HandlerAnalysis
             );
         }
 
-        if (!type.IsStatic
-         && type.TypeKind == TypeKind.Class
-         && injected.Length > 0
-         && type.BaseType is { SpecialType: not SpecialType.System_Object } baseType
-         && !baseType.InstanceConstructors.Any(c => c.Parameters.All(static p => p.IsOptional || p.IsParams)
-                                                  && symbols.Compilation.IsSymbolAccessibleWithin(c, type)))
+        // OQ-84 (owner decision 57): a handler class derives from object directly, so no inherited member can collide with a generated one
+        // (CS0108), no handler class derives from another, and the generated constructor needs no base constructor. Interfaces are allowed.
+        if (type.TypeKind == TypeKind.Class && type.BaseType is { SpecialType: not SpecialType.System_Object } baseType)
         {
-            issues.Add(
-                Descriptors.InvalidHandlerConstructor,
-                typeLocation,
-                typeName,
-                $"has injected parameters, but its base type '{baseType.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}' has no accessible parameterless constructor for the generated constructor to call"
-            );
+            if (baseType.TypeKind == TypeKind.Error)
+            {
+                // The compiler reports the unresolved base type; the generator skips the class.
+                issues.Invalidate();
+            }
+            else
+            {
+                issues.Add(
+                    Descriptors.InvalidHandlerConstructor,
+                    typeLocation,
+                    typeName,
+                    $"derives from '{baseType.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}', but a handler class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor"
+                );
+            }
         }
 
         if (!type.IsStatic && type.TypeKind == TypeKind.Class && injected.Length > 0)
@@ -480,18 +485,29 @@ internal static class HandlerAnalysis
             issues.Add(Descriptors.DisposableHandlerClass, typeLocation, typeName, disposable.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat));
         }
 
+        // OQ-83 (owner decision 55): a member cannot be named like its enclosing type (CS0542), so a handler class named like a generated
+        // member cannot take that member.
+        if (IsReservedName(type.Name))
+        {
+            issues.Add(Descriptors.ReservedHandlerMember, typeLocation, typeName, "is named like a member Keryx generates in handler classes; rename it");
+        }
+
         foreach (var member in type.GetMembers())
         {
-            if (member.IsImplicitlyDeclared
-             || ( member.Name != InvokerName && !member.Name.StartsWith(ReservedMemberPrefix, StringComparison.Ordinal) )
-             || KeryxSymbols.IsKeryxGenerated(member))
+            if (member.IsImplicitlyDeclared || !IsReservedName(member.Name) || KeryxSymbols.IsKeryxGenerated(member))
             {
                 continue;
             }
 
-            issues.Add(Descriptors.ReservedHandlerMember, member.Locations.FirstOrDefault() ?? typeLocation, typeName, member.Name);
+            issues.Add(Descriptors.ReservedHandlerMember, member.Locations.FirstOrDefault() ?? typeLocation, typeName, $"declares '{member.Name}', a name Keryx generates in handler classes");
         }
     }
+
+    /// <summary>
+    ///     Whether a name is one KRX015 reserves in a handler class: <see cref="InvokerName" /> or one that starts with
+    ///     <see cref="ReservedMemberPrefix" />. Only the handler class's own members are checked, since it derives from object (KRX007).
+    /// </summary>
+    private static bool IsReservedName(string name) => name == InvokerName || name.StartsWith(ReservedMemberPrefix, StringComparison.Ordinal);
 
     /// <summary>
     ///     The KRX004 rules for one type that is or contains a handler class: <c>partial</c> always, <c>public</c> outside a host, at least
@@ -575,7 +591,7 @@ internal static class HandlerAnalysis
         }
 
         var signature = AnalyzeMethod(method, symbols, issues);
-        AnalyzeClass(type, [signature], symbols, issues);
+        AnalyzeClass(type, [signature], issues);
         return signature;
     }
 
@@ -589,23 +605,12 @@ internal static class HandlerAnalysis
              || i is { Name: "IAsyncDisposable", Arity: 0, ContainingType: null, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } }
         );
 
-    /// <summary>The required fields and properties of a type and its base types, by name, nearest first.</summary>
-    private static List<string> RequiredMembers(INamedTypeSymbol type)
-    {
-        var names = new List<string>();
-        for (var current = type; current is not null; current = current.BaseType)
-        {
-            foreach (var member in current.GetMembers())
-            {
-                if (member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true } && !names.Contains(member.Name))
-                {
-                    names.Add(member.Name);
-                }
-            }
-        }
-
-        return names;
-    }
+    /// <summary>
+    ///     The required fields and properties a handler class declares, by name, in declaration order. A handler class derives from object
+    ///     (KRX007), so it inherits none.
+    /// </summary>
+    private static List<string> RequiredMembers(INamedTypeSymbol type) =>
+        [.. type.GetMembers().Where(static m => m is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true }).Select(static m => m.Name)];
 
     public static bool IsPartial(INamedTypeSymbol type)
     {

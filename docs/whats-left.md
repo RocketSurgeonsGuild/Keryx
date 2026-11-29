@@ -21,7 +21,8 @@ fields named `__keryx_p_<parameterName>`, OQ-79 decided; OQ-83 raised, and OQ-84
 owner decision 53 (2026-11-28: the typed `Send` with a yielding handler bisected, the thread-pool hop, OQ-82 decided); updated for owner
 decision 49 (2026-11-28: bounded scope state layouts above 32 pipelines with a context measured and not adopted, OQ-78 decided);
 updated for owner decision 54 (2026-11-28: the dispatch-scaling benchmark code; OQ-86 and OQ-87 raised), and again for its measured
-run (2026-11-28, at 5d005c2: the README's tables per size under the JIT and NativeAOT; decision 54 done).
+run (2026-11-28, at 5d005c2: the README's tables per size under the JIT and NativeAOT; decision 54 done); updated for owner decisions
+55 and 57 (2026-11-28: KRX015 on handler class names, handler classes derive from `object`; OQ-83 and OQ-84 decided).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -406,9 +407,9 @@ invokers' parameters, the handler method and keywords, and runs them through the
 constructors; another pins that KRX015 does not report such parameters. 15 snapshots change (the 14 handler partials with injected
 parameters, renames and `this.` only, and the KRX015 description). No benchmark was measured: the benchmark hosts' generated sources are
 the same as before once the rename is undone. Build, 1,618 tests and `--verify` (352, net10.0 and net11.0) pass. A handler class named
-like a generated member still fails with CS0542, OQ-83 (open). KRX015 checks the class's own members only, so one that inherits an
-accessible member named `InvokeAsync` or starting with `__keryx_` gets CS0108 in its generated partial, OQ-84 (open, raised by the
-review). Details: open-questions, OQ-79 (at the end).
+like a generated member still failed with CS0542, OQ-83, and one that inherited an accessible member named `InvokeAsync` or starting
+with `__keryx_` got CS0108 in its generated partial, OQ-84 (raised by the review); both are decided (decisions 55 and 57, below).
+Details: open-questions, OQ-79 (at the end).
 
 ## Done: scope allocation probes that wait for two equal windows (owner decision 51, 2026-11-28)
 
@@ -536,6 +537,20 @@ investigated, and noted in the README: Keryx's ratio to the floor at 1,000 types
 constant gap under NativeAOT, and ZeroAlloc.Mediator's jump at 1,000 types. No new open question. Nothing was committed by the run;
 the reports, logs and `ps` traces are in the session scratchpad (`dispatch-scaling/jit`, `dispatch-scaling/aot`).
 
+## Done: KRX015 on handler class names, handler classes derive from `object` (owner decisions 55 and 57, 2026-11-28)
+
+KRX015 also reports a handler class whose own name is `InvokeAsync` or starts with `__keryx_` ("is named like a member Keryx generates in
+handler classes; rename it"), which failed with CS0542 in its generated partial (OQ-83). KRX007 also reports a handler class or record
+class whose base class is not `object`, naming the base; interfaces stay allowed. That closes OQ-84 (an inherited member named like a
+generated one, CS0108) and a handler class deriving from another, and replaces KRX007's base-constructor rule; required members can only
+be declared now. Both apply in libraries and hosts, and the handler generator skips such handlers. No sample or benchmark subject had a
+handler class with a base class; the tests that had one are updated (a referenced handler whose base class became disposable is now one
+whose interface did). New tests cover the four class names in a library and a host, other names that are not reserved, every kind of base
+class (a referenced assembly's included), an unresolved base (the compiler's CS0246 only) and the allowed shapes. One snapshot changes
+(`Reports_Every_Rule_With_Its_Message`: the two descriptors and two new diagnostics); no generated source changes, so nothing was
+measured. Build, 1,684 tests, `--verify` (376, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-83
+and OQ-84 (at the end).
+
 ## Decisions for the owner
 
 **OQ-87** is open ([open-questions.md](adr/open-questions.md)): the NativeAOT Dry job shows 720 B or 1,008 B for some Keryx
@@ -553,17 +568,8 @@ shape for now, and the proposal keeps them so labelled (alternative: n/a, as Imm
 (OQ-80), and the cause OQ-80 inferred is ruled out by measurement; the proposal makes the scope probes report each scenario's window
 sequence in the tests' failure messages, so a recurrence shows where the bytes came from.
 
-**OQ-84** is open ([open-questions.md](adr/open-questions.md)): KRX015 checks the members a handler class declares, not those it
-inherits, so a base class member named `InvokeAsync` or starting with `__keryx_` (or a base handler class of the same notification) is
-hidden by the generated member and the generated partial gets CS0108, which breaks the build under `TreatWarningsAsErrors`; the
-proposal extends KRX015 to accessible inherited members, with open points on overloads and handler classes that derive from handler
-classes.
-
-**OQ-83** is open ([open-questions.md](adr/open-questions.md)): a handler class whose own name is `InvokeAsync`, `__keryx_InvokeAsync`
-(in a host, with injected parameters) or `__keryx_p_<parameterName>` of one of its parameters fails with CS0542 in its generated partial,
-since a member cannot be named like its type, and nothing reports it first; the proposal extends KRX015 to the class's own name.
-
-Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above). OQ-78 (decision 49: bounded scope state layouts above
+Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above). OQ-83 and OQ-84 (decisions 55 and 57: KRX015 on
+handler class names, a handler class derives from `object`, KRX007) are decided (above). OQ-78 (decision 49: bounded scope state layouts above
 32 pipelines with a context measured slower on the long-lived path, one field per pipeline kept), OQ-82 (decision 53: the typed `Send` with
 a yielding handler is the thread-pool hop, closed with no code change), OQ-81 (decision 52: fixed NativeAOT invocation counts for
 `PublishTo{25,50,100}.Baseline`) and OQ-80 (decision 51: the scope allocation probes wait for two equal windows) are decided (above). OQ-76

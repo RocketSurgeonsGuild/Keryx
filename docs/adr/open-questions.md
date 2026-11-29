@@ -39,62 +39,16 @@ decision 47 and OQ-79 while implementing decision 44 (both are decided, below). 
 43, the same day) follows, and "Publish to 25, 50 and 100 handlers" (owner decision 41, with decision 48's note, the same day) comes
 last; OQ-80 and OQ-81 were raised while implementing it (both decided, below). The full run after those
 decisions is recorded in "Full benchmark run" (third run, 2026-11-28); it measured OQ-81's cases and raised OQ-82 (decided, below).
-OQ-79, decided by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review, both open.
+OQ-79, decided by the owner on 2026-11-28 (decision 50), follows; OQ-83 was raised while implementing it and OQ-84 by its review (both
+decided, at the end).
 OQ-80, decided by the owner the same day (decision 51), follows; OQ-85 was raised while implementing it, open. OQ-81, decided by the owner
 the same day (decision 52), follows, then OQ-82, decided by the owner the same day (decision 53), and OQ-78, decided by the owner the
 same day (decision 49), comes at the end. OQ-86 was raised while implementing owner decision 54 (the dispatch-scaling benchmarks, the
 same day), open, and OQ-87 by its review, open; decision 54's measured run (the same day, at 5d005c2) is in the README and in
-[whats-left.md](../whats-left.md), and OQ-87 records its GC lines.
+[whats-left.md](../whats-left.md), and OQ-87 records its GC lines. OQ-83 and OQ-84, decided by the owner the same day (decisions 55 and
+57), come at the end.
 
 ## Open
-
-### OQ-83: A handler class named like a generated member (2026-11-28)
-
-While implementing owner decision 50 (OQ-79, at the end), every generated member name in the handler partial was checked against the
-field scheme. No injected parameter's name can collide with a generated member any more, but the class's own name can: C# forbids a
-member named like its enclosing type (CS0542), and the generator adds members named `InvokeAsync` (every handler class),
-`__keryx_InvokeAsync` (a host's own handler with injected parameters) and `__keryx_p_<parameterName>` (each injected parameter). KRX015
-checks the class's members, not its name. A probe compiled four handler classes with the handler generator, outside a host and in one,
-with nothing but the compiler's diagnostics: `public partial class InvokeAsync` with an injected `IServiceProvider sp`, and the same class
-`static` without one, fail with CS0542 ("'InvokeAsync': member names cannot be the same as their enclosing type") in both; a class named
-`__keryx_p_sp` that injects `sp` fails with CS0542 on its field in both; a class named `__keryx_InvokeAsync` that injects a service
-compiles outside a host and fails in a host, on the static entry. The errors are in generated code, and nothing reports them first. The
-class names before decision 50 collided the same way (`InvokeAsync` since the first handler generator, `__keryx_<parameterName>` with
-the old fields, `__keryx_InvokeAsync` since decision 44).
-
-- **Interim:** nothing reports it; such a handler fails to compile with CS0542 in its generated partial. No test covers it (the probe was
-  not kept).
-- **Proposal:** KRX015 also reports a handler class whose own name is `InvokeAsync` or starts with `__keryx_` ("'{0}' is named like a
-  member Keryx generates in handler classes; rename it"), in libraries and hosts alike, so a library cannot ship a handler a host cannot
-  compile, and the handler generator skips such a handler like any handler error (positive tests for the four names above, a negative one
-  for a class named `Invoke`). Alternative: leave it to the compiler and list the reserved class names in the README's KRX015 row. Needs
-  a decision.
-
-### OQ-84: A handler class that inherits a member with a generated member's name (2026-11-28)
-
-Raised by a review of owner decision 50 (OQ-79, at the end). KRX015 checks the members a handler class declares itself
-(`type.GetMembers()`), not the ones it inherits, so a base class member named `InvokeAsync` or starting with `__keryx_` is hidden by
-the generated member of the same name, and the generated partial gets CS0108 ("hides inherited member"), a warning that breaks the
-build under `TreatWarningsAsErrors`. A probe compiled eight cases with the handler generator and the handler analyzer, outside a host
-and in one (the session scratchpad's `oq84-probe/`, source and output; the probe was not kept as a test): a base with a public
-`InvokeAsync(Ping, CancellationToken)`, and one with a property `int InvokeAsync`, give CS0108 on the generated `InvokeAsync` in both;
-a base with a `protected IServiceProvider __keryx_p_sp` under a handler that injects `sp` gives CS0108 on the field in both; a base with
-an `internal static __keryx_InvokeAsync(Ping, IServiceProvider, CancellationToken)` gives CS0108 on the static entry in a host only.
-None is reported by the analyzer. Two cases do not collide: a base `InvokeAsync(int)` is an overload (nothing reported), and a `private`
-base field is not inherited (nothing). A handler class that derives from another handler class of the same notification (both Keryx
-classes, so the base's members are Keryx-generated) gets CS0108 on `InvokeAsync`, and in a host with injected parameters also on the
-static entry, so a check that skips Keryx-generated members would miss it. The old `__keryx_<parameterName>` fields had the same gap.
-
-- **Interim:** nothing reports it; such a handler fails with CS0108 in its generated partial when warnings are errors, and otherwise
-  compiles with the generated member hiding the base's. No test covers it.
-- **Proposal:** KRX015 also walks the handler class's base types up to `object` and reports each member that the class can access
-  (`Compilation.IsSymbolAccessibleWithin`), is not implicitly declared, and is named `InvokeAsync` or starts with `__keryx_`, in
-  libraries and hosts alike ("'{0}' inherits '{1}' from '{2}', a name Keryx generates in handler classes"), at the base member's source
-  location or the handler's; Keryx-generated base members are reported too, which forbids a handler class deriving from an accessible
-  handler class (or only when the request type matches). Open points: whether an overload with another signature (`InvokeAsync(int)`)
-  is reported, which is safe but stricter than the compiler; whether a handler class may derive from another handler class at all.
-  Alternative: the generator adds `new` to a generated member that hides an inherited one, which compiles but silently hides the base's
-  member. Tests: the probe's cases, as `HandlerAnalyzerTests` positives and negatives in a library and a host. Needs a decision.
 
 ### OQ-85: Why one full test run read 28 B per scope too many is not known (2026-11-28)
 
@@ -3339,9 +3293,9 @@ host, and the generated partial does not compile (CS0102). Outside a host there 
   next to `InvokeAsync`) hid that field, so `__keryx_p_InvokeAsync = InvokeAsync;` assigned the parameter instead: CS0029 when the two
   types differ (the test below failed so), a field silently left `null` when they are the same. The old scheme had it too (a parameter
   named `__keryx_clock` next to `clock`). The constructor now assigns every field through `this.` (`this.__keryx_p_clock = clock;`).
-  The class's own name can still collide (CS0542), which is OQ-83 (open, above). The check covered the members the partial declares,
+  The class's own name can still collide (CS0542), which is OQ-83 (decided, at the end). The check covered the members the partial declares,
   not those the class inherits: a base class member named `InvokeAsync` or starting with `__keryx_` is hidden by the generated one
-  (CS0108), which KRX015 does not report, OQ-84 (open, above).
+  (CS0108), which KRX015 does not report, OQ-84 (decided, at the end).
 - **Tests:** `HostRuntimeTests.Injected_Parameter_Names_Never_Collide_With_Generated_Members` compiles a library and a host that each
   declare a request, a notification and a stream handler, each with seven injected parameters named like the generated members
   (`InvokeAsync`, `__keryx_InvokeAsync`, `__keryx_p_InvokeAsync`, `__keryx_p_notification`), the invokers' parameters (`request`,
@@ -3717,3 +3671,127 @@ with many pipelines (decision 41's 25, 50 and 100 notification handlers in the b
 Folded into the ADR (status, twenty-fourth amendment; Mediator; Alternatives considered), the brief (the host; Phase 8), the
 README (Hosts, the notes on the scope-per-request rows, Benchmarks: `KeryxContextPadding`) and whats-left.md. No term changes (CONTEXT.md's
 scope state already says one field per pipeline with a context).
+
+### OQ-83: A handler class named like a generated member (2026-11-28)
+
+While implementing owner decision 50 (OQ-79, at the end), every generated member name in the handler partial was checked against the
+field scheme. No injected parameter's name can collide with a generated member any more, but the class's own name can: C# forbids a
+member named like its enclosing type (CS0542), and the generator adds members named `InvokeAsync` (every handler class),
+`__keryx_InvokeAsync` (a host's own handler with injected parameters) and `__keryx_p_<parameterName>` (each injected parameter). KRX015
+checks the class's members, not its name. A probe compiled four handler classes with the handler generator, outside a host and in one,
+with nothing but the compiler's diagnostics: `public partial class InvokeAsync` with an injected `IServiceProvider sp`, and the same class
+`static` without one, fail with CS0542 ("'InvokeAsync': member names cannot be the same as their enclosing type") in both; a class named
+`__keryx_p_sp` that injects `sp` fails with CS0542 on its field in both; a class named `__keryx_InvokeAsync` that injects a service
+compiles outside a host and fails in a host, on the static entry. The errors are in generated code, and nothing reports them first. The
+class names before decision 50 collided the same way (`InvokeAsync` since the first handler generator, `__keryx_<parameterName>` with
+the old fields, `__keryx_InvokeAsync` since decision 44).
+
+- **Interim:** nothing reports it; such a handler fails to compile with CS0542 in its generated partial. No test covers it (the probe was
+  not kept).
+- **Proposal:** KRX015 also reports a handler class whose own name is `InvokeAsync` or starts with `__keryx_` ("'{0}' is named like a
+  member Keryx generates in handler classes; rename it"), in libraries and hosts alike, so a library cannot ship a handler a host cannot
+  compile, and the handler generator skips such a handler like any handler error (positive tests for the four names above, a negative one
+  for a class named `Invoke`). Alternative: leave it to the compiler and list the reserved class names in the README's KRX015 row. Needs
+  a decision.
+- **Decision** (owner decision 55, 2026-11-28): adopt the proposal. KRX015 also reports a handler class named `InvokeAsync` or starting
+  with `__keryx_` ("'{0}' is named like a member Keryx generates in handler classes; rename it"), in libraries and hosts alike, and the
+  handler generator skips it like any handler error. Decided together with OQ-84 (owner decision 57, below): a handler class derives from
+  `object`, so KRX015 stays on the members the class declares plus its own name.
+- **Implemented:** `HandlerAnalysis.AnalyzeClass` reports KRX015 on the class's location when `IsReservedName(type.Name)` (`InvokeAsync`,
+  or the `__keryx_` prefix), the same test the member check now uses. The descriptor's message format is `'{0}' {1}`, so the member
+  case reads as before ("'H' declares 'InvokeAsync', a name Keryx generates in handler classes") and the class case as decided; the
+  title is "Handler class declares a member name Keryx generates, or is named like one", and the description names the class-name rule.
+  Only the handler class's own name counts: a containing type named `InvokeAsync` gets no generated member of that name. KRX015 is an
+  error, so the handler generator (`HandlerModelFactory`) and the host (`HostModelFactory.CreateHandler`, which goes through it) skip
+  the handler; its request still counts as handled, so no KRX001 or KRX030 joins it.
+- **Tests:** `HandlerAnalyzerTests.KRX015_Handler_Class_Named_Like_A_Generated_Member`, in a library and a host each: `InvokeAsync` with
+  an injected `IServiceProvider sp`, `static` `InvokeAsync` without one, `__keryx_p_sp` that injects `sp`, `__keryx_InvokeAsync` with an
+  injected service, and (host) a nested `Outer.__keryx_anything`. Each asserts KRX015 alone with the decided message on the class's
+  location, that the handler generator emitted only `KeryxManifest.g.cs`, and that KRX015 is the only error of the final compilation (no
+  CS0542). `KRX015_Not_Reported_For_Other_Handler_Class_Names`: `Invoke` (library and host), `InvokeAsyncHandler`, `_keryx_Handler`,
+  `Keryx_InvokeAsync` (host) report nothing and compile. `KRX015_Reserved_Member` now checks the member messages too.
+- **Snapshots:** `HandlerAnalyzerTests.Reports_Every_Rule_With_Its_Message` (the one snapshot that changed in this step, shared by both
+  target frameworks, diff read): KRX015's and KRX007's titles, descriptions and message format (OQ-84 below), and two new diagnostics from
+  a class added to its source, `public partial class InvokeAsync : Exception` with a notification handler: KRX007 ("'InvokeAsync' derives
+  from 'Exception', ...") and KRX015 ("'InvokeAsync' is named like a member Keryx generates in handler classes; rename it"). Every other
+  diagnostic in it is unchanged; no generated source changed.
+- **Measured:** no benchmark: no generated code changes (every snapshot of generated source is unchanged, and the benchmark subjects,
+  samples and both generators' `--check` are unaffected).
+
+Folded with OQ-84 into the ADR (status, twenty-sixth amendment; Handler classes; Diagnostics, the KRX015 row), the brief (summary),
+the README (handler classes, the KRX015 row) and whats-left.md. No term changes.
+
+### OQ-84: A handler class that inherits a member with a generated member's name (2026-11-28)
+
+Raised by a review of owner decision 50 (OQ-79, at the end). KRX015 checks the members a handler class declares itself
+(`type.GetMembers()`), not the ones it inherits, so a base class member named `InvokeAsync` or starting with `__keryx_` is hidden by
+the generated member of the same name, and the generated partial gets CS0108 ("hides inherited member"), a warning that breaks the
+build under `TreatWarningsAsErrors`. A probe compiled eight cases with the handler generator and the handler analyzer, outside a host
+and in one (the session scratchpad's `oq84-probe/`, source and output; the probe was not kept as a test): a base with a public
+`InvokeAsync(Ping, CancellationToken)`, and one with a property `int InvokeAsync`, give CS0108 on the generated `InvokeAsync` in both;
+a base with a `protected IServiceProvider __keryx_p_sp` under a handler that injects `sp` gives CS0108 on the field in both; a base with
+an `internal static __keryx_InvokeAsync(Ping, IServiceProvider, CancellationToken)` gives CS0108 on the static entry in a host only.
+None is reported by the analyzer. Two cases do not collide: a base `InvokeAsync(int)` is an overload (nothing reported), and a `private`
+base field is not inherited (nothing). A handler class that derives from another handler class of the same notification (both Keryx
+classes, so the base's members are Keryx-generated) gets CS0108 on `InvokeAsync`, and in a host with injected parameters also on the
+static entry, so a check that skips Keryx-generated members would miss it. The old `__keryx_<parameterName>` fields had the same gap.
+
+- **Interim:** nothing reports it; such a handler fails with CS0108 in its generated partial when warnings are errors, and otherwise
+  compiles with the generated member hiding the base's. No test covers it.
+- **Proposal:** KRX015 also walks the handler class's base types up to `object` and reports each member that the class can access
+  (`Compilation.IsSymbolAccessibleWithin`), is not implicitly declared, and is named `InvokeAsync` or starts with `__keryx_`, in
+  libraries and hosts alike ("'{0}' inherits '{1}' from '{2}', a name Keryx generates in handler classes"), at the base member's source
+  location or the handler's; Keryx-generated base members are reported too, which forbids a handler class deriving from an accessible
+  handler class (or only when the request type matches). Open points: whether an overload with another signature (`InvokeAsync(int)`)
+  is reported, which is safe but stricter than the compiler; whether a handler class may derive from another handler class at all.
+  Alternative: the generator adds `new` to a generated member that hides an inherited one, which compiles but silently hides the base's
+  member. Tests: the probe's cases, as `HandlerAnalyzerTests` positives and negatives in a library and a host. Needs a decision.
+- **Decision** (owner decision 57, 2026-11-28): neither proposal. A handler class must derive from `object` directly: a handler class
+  (or record class) with any other base class is an error (KRX007 extended; the message names the base type), in libraries and hosts
+  alike, and the handler generator skips it. Interfaces stay allowed (KRX025 still covers `IDisposable`/`IAsyncDisposable`). This removes
+  the inherited-member CS0108 gap and the derived-handler case, so KRX015 stays on declared members plus the class name (OQ-83, owner
+  decision 55). The KRX007 rule about a base type with an accessible parameterless instance constructor and inherited `required` members
+  is simplified accordingly: required members can only be declared. Every existing test, sample and benchmark subject with a handler
+  class that has a base class is updated.
+- **Implemented:** `HandlerAnalysis.AnalyzeClass` reports KRX007 on the class's location for a `class` or `record class` whose `BaseType`
+  is not `System.Object`: "'{0}' derives from '{base}', but a handler class derives from object directly (it may implement interfaces),
+  because Keryx generates its members and constructor". An unresolved base (an error type, which the compiler reports) invalidates the
+  handler without a diagnostic of its own. The base-constructor rule is removed (with it the last use of `KeryxSymbols` in
+  `AnalyzeClass`, whose parameter is dropped), and `RequiredMembers` reads the class's own members only. The abstract rule and the
+  required-member rule for a class with injected parameters stay. KRX007's title is "Handler class declares a constructor, derives from a
+  base class, or cannot be constructed", and its description says the class derives from object. A static class and a record class
+  without a base record derive from `object`, so neither is affected. The host's check of referenced handler classes (KRX034, KRX025 in
+  the resolved assemblies) is unchanged: a referenced handler class's base is `object` in its own assembly's metadata.
+- **Updated tests:** the search for handler classes with a base class (a grep of every `.cs` file for partial classes and records with a
+  base list, then the build of every project in `Keryx.slnx`, samples, `Keryx.Benchmarks` and every benchmark subject included, and the
+  full test run) found them only in tests; no sample or benchmark subject has one (both generators' `--check` pass unchanged).
+  `HandlerAnalyzerTests.KRX007_Constructor` loses its base-without-parameterless-constructor case and
+  `KRX007_Allowed_Constructors_And_Base_Types` (three base-class cases that were allowed) is replaced by the negatives below;
+  `KRX007_A_Constructed_Handler_Class_Is_Abstract_Or_Has_Required_Members` replaces its inherited-`required` case with a record class
+  that declares two required members (`'Count', 'Name'`); `KRX025_Disposable_Handler_Class` drops its "through a base class" case (the
+  "through another interface" case stays); `HostGeneratorTests.A_Handler_Class_The_Host_Cannot_Construct_Is_KRX007_And_Not_Generated`
+  keeps its inherited-`required` case (now KRX007 for the base) and adds a base with an `InvokeAsync` property;
+  `CrossAssemblyTests.KRX034_For_A_Referenced_Handler_Whose_Base_Class_Became_Disposable` becomes
+  `..._Whose_Interface_Became_Disposable` (a contracts interface that gains `IDisposable` in the version the host resolves; same KRX034
+  message).
+- **Tests:** `HandlerAnalyzerTests.KRX007_A_Handler_Class_With_A_Base_Class` (positives): a user base class, a base with members named
+  `InvokeAsync` and `__keryx_p_services` (the probe's CS0108 cases), a base handler class of the same notification (library and host), an
+  abstract base with a `required` field, an abstract base record, `Exception` with an interface, and (host) a plain and an abstract base;
+  `KRX007_A_Handler_Class_With_A_Base_Class_From_A_Referenced_Assembly` (library and host). Each asserts KRX007 alone with the message
+  naming the base, no handler partial for the class, and KRX007 as the only error of the final compilation (no CS0108). Negatives,
+  `KRX007_A_Handler_Class_That_Derives_From_Object_Is_Allowed`: no base (with and without injected parameters), interfaces only (an
+  interface chain plus `IComparable`), a record class with and without an interface, and a static class, in a library and a host; each
+  reports nothing, generates the partial and compiles without warnings. `KRX007_Not_Reported_For_An_Unresolved_Base_Class` (library
+  and host, `H : MissingBase`) pins the error-type branch: HandlerAnalyzer reports nothing, no handler partial for `H`, the final
+  compilation's only error is the compiler's CS0246, and (host) no KRX030, since the request counts as handled; making the branch report
+  KRX007 instead fails all four runs. A base whose only constructors take arguments was tried and is not a test: the class's implicit
+  constructor fails with CS7036 in the user's code, before anything Keryx generates. With OQ-83's tests, build, 1,684 tests (842 per
+  target framework, 31 more than the 811 before), `--verify` (376 comparison benchmarks under the JIT,
+  net10.0 and net11.0) and both generators' `--check` pass.
+- **Snapshots:** `HandlerAnalyzerTests.Reports_Every_Rule_With_Its_Message` only (with OQ-83, above).
+- **Measured:** no benchmark (no generated code changes).
+
+Folded with OQ-83 into the ADR (status, twenty-sixth amendment; Handler classes, the base-class and constructed-class rules and KRX025;
+Injected parameters; Diagnostics, the KRX007, KRX015 and KRX025 rows), the brief (summary), the README (handler classes, the KRX007,
+KRX015 and KRX025 rows), `AnalyzerReleases.Unshipped.md` (the KRX007 and KRX015 notes) and whats-left.md. No term changes (CONTEXT.md's
+handler class needs no base-class wording).
