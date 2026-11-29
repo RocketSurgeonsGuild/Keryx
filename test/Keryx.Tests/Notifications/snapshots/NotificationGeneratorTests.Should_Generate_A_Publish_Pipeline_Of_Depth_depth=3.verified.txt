@@ -30,14 +30,22 @@ namespace Sample
         /// <inheritdoc />
         public global::System.Threading.Tasks.ValueTask<TResponse> Send<TResponse>(global::Keryx.IRequest<TResponse> request, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            global::System.ArgumentNullException.ThrowIfNull(request);
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
             throw __HandlerNotFound(request.GetType());
         }
 
         /// <inheritdoc />
         public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(global::Keryx.IStreamRequest<TItem> request, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            global::System.ArgumentNullException.ThrowIfNull(request);
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
             throw __HandlerNotFound(request.GetType());
         }
 
@@ -97,6 +105,10 @@ namespace Sample
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static global::Keryx.KeryxHandlerNotFoundException __HandlerNotFound(global::System.Type requestType) =>
             new(requestType);
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static global::System.ArgumentNullException __RequestIsNull() =>
+            new("request");
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private __KeryxScopeState __ResolveState()

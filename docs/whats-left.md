@@ -25,7 +25,9 @@ run (2026-11-28, at 5d005c2: the README's tables per size under the JIT and Nati
 55 and 57 (2026-11-28: KRX015 on handler class names, handler classes derive from `object`; OQ-83 and OQ-84 decided); updated for
 owner decision 56 (2026-11-28: the scope probes report every window in their failure messages; OQ-85 decided); updated for owner
 decision 59 (2026-11-28: ZeroAlloc.Mediator n/a in the dispatch-scaling benchmarks; OQ-86 decided); updated for owner decision 60
-(2026-11-28: the NativeAOT benchmark process's allocation floor found outside the measured code; OQ-87 decided).
+(2026-11-28: the NativeAOT benchmark process's allocation floor found outside the measured code; OQ-87 decided); updated for owner
+decision 58 (2026-11-28: where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks, the null check of generic
+`Send` and `Stream` changed, the README's dispatch-scaling tables re-measured; OQ-88 raised and decided).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -603,10 +605,42 @@ about 1,400 calls and the floor moved BenchmarkDotNet's rounded column by 1 B, n
 the quiet check; build, 1,684 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions,
 OQ-87 (at the end).
 
+## Done: where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks (owner decision 58, 2026-11-28)
+
+Decision 54's run showed Keryx's generic `Send` a constant 9 to 13 ns above the hand-written floor under NativeAOT and 1.89 times it at
+1,000 types under the JIT. Read from both runtimes' code and measured hop by hop in the benchmark runner (OQ-88): at 1,000 types neither
+the JIT nor ILC inlined `ArgumentNullException.ThrowIfNull(request)` into the generic `Send`, so every call made that call. Generic `Send`
+and `Stream` now check with `if (request is null) { throw __RequestIsNull(); }` (the same exception, from a non-inlined helper, so the
+JIT code on a request's path up to 100 types is unchanged), and in an interleaved before/after run Keryx measured 23.1 ns against
+27.6 ns under the JIT at 1,000 types (the floor 13.1 ns), the other sizes and NativeAOT within noise. The rest is outside the generated
+code: the caller's resolution of the generic virtual `IMediator.Send<TResponse>` (1.6 to 2.7 ns where measurable), and under NativeAOT a
+second call, from Keryx's arm to the handler, because ILC does not inline a handler that makes a call (these handlers call the
+verification probe; OQ-89, open); the JIT inlines them. Inline sections in place of the arms were generated and measured, and rejected
+under the JIT, which zeroed a frame of results on every call (10.1 against 4.4 ns at 20 types); under NativeAOT they measured 6.97
+against 13.2 and 13.4 ns (OQ-90, open). One new test (a null request throws what `ThrowIfNull` throws,
+on both sides of the threshold, for `Send` and `Stream`); the 44 host mediator snapshots changed in the two null checks and the helper,
+each checked by script against its committed version. The README's four dispatch-scaling tables are the new run's (every row), with
+notes on each cost; the comparison rows whose generated `Send` or `Stream` changed measured the same before and after. Build, 1,692
+tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-88 (at the end).
+The review of the step (2026-11-29) compared the JIT code of `Send<int>` at 50 types too (the same on a request's path), ran the JIT
+`DispatchScale50` pair twice more (Keryx 10.4 → 11.6 and 10.7 → 9.92 ns, the same code at other addresses), quoted only the runs
+nothing overlapped for the hop-by-hop probes, measured the inline sections under NativeAOT (OQ-90) and raised OQ-89 (the probe call).
+
 ## Decisions for the owner
 
-No question is open ([open-questions.md](adr/open-questions.md)).
+Two questions are open ([open-questions.md](adr/open-questions.md)):
 
+- **OQ-89** (raised by the review of decision 58's step, 2026-11-29): the verification probe's body is compiled out of the benchmark
+  builds, but each handler and behavior still calls the empty `Probe.Hit()`, and under NativeAOT that call keeps ILC from inlining the
+  handler. In the dispatch-scaling benchmarks that is the main part of Keryx's constant 9 to 12 ns above the floor under NativeAOT (a
+  hand-written dispatch with the extra call measured 12.0 against 4.17 ns at 20 types). Proposal: `[Conditional]` on `Probe.Hit` so the
+  benchmark builds drop the call, then re-measure the NativeAOT rows. Interim: the call stays and the README says so.
+- **OQ-90** (raised by the same review): inline dispatch sections, rejected under the JIT (10.1 against 4.4 ns at 20 types), measured
+  6.97 against 13.2 and 13.4 ns under NativeAOT (two interleaved rounds, the floor 4.0 ns). Proposal: after OQ-89, measure them again
+  under NativeAOT and, if they still help, emit them only for hosts compiled for NativeAOT (`build_property.PublishAot`). Interim: the
+  arms for both runtimes.
+
+Decision 58 (where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks) is done and OQ-88 decided (above).
 Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above), and OQ-86 (decision 59: ZeroAlloc.Mediator n/a
 there) and OQ-87 (decision 60: the NativeAOT benchmark process's allocation floor is the finalizer thread's `ArrayPool` trims, outside
 the measured code) are decided (above). OQ-83 and OQ-84 (decisions 55 and 57: KRX015 on
@@ -675,7 +709,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   behavior. The one generated async path, `UnitAdapter.ToUnit`, is checked by `SendUnitYieldValueTask` and `SendUnitYieldTask`: typed
   and `IMediator` both allocate 96 B, the same as the handler awaited directly, so the adapter adds 0 B in steady state. The generic
   `Send` allocates 0 B per call in hosts with 20, 50, 100 and 1,000 request types too, below and above `DispatchThreshold`, under the
-  JIT and NativeAOT (the dispatch-scaling run, 2026-11-28, at 5d005c2; owner decision 54). The numbers
+  JIT and NativeAOT (the dispatch-scaling runs, 2026-11-28 at 5d005c2 and 2026-11-29 for owner decision 58; owner decision 54). The numbers
   come from one machine (Apple M4 Max) with a 15-iteration job, not BenchmarkDotNet's default job; re-run on other hardware before
   quoting them. Generic `Send` with a synchronous handler measures 2.44 to 2.68 ns (2.69 to 3.37 ns in decision 37's run, 3.22 to
   3.51 ns before the type patterns), three stream behaviors allocate 648 B (OQ-65), and the typed `Publish` measures 0.50 and 0.33 ns
@@ -705,7 +739,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
 - Add `icons/keryx-icon-512.png`; the package picks it up when the file exists.
 - Keryx depends on a prerelease, `Specular.Scanning.Sources` 0.4.3-beta.2 (pinned exactly); move to a stable version when one ships.
 - Re-run the comparison benchmarks (JIT and NativeAOT) on the release candidate and update the README's numbers (its tables are from
-  the third full run at bdaf06f, 2026-11-28, and the dispatch-scaling tables from their own run at 5d005c2, the same day).
+  the third full run at bdaf06f, 2026-11-28, and the dispatch-scaling tables from their own run for owner decision 58, 2026-11-29).
 - Generic `Stream` at depth 0 (owner decision 22, tracked for the release, not investigated now): after the type patterns (6e7465a)
   `StreamDepth0` through `IMediator` measured 20 to 60 ns (3 to 9%) slower than before, while its typed row, `StreamDepth3` and the generic
   `Stream<int>` dispatch code did not get worse (open-questions, "Requests are sealed"); code placement is the unverified suspect. The full

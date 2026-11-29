@@ -5,6 +5,8 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
 using Keryx.Analyzers.Hosts;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Keryx.Tests.Hosts;
@@ -156,6 +158,48 @@ public class JumpTableDispatchTests : HostTest
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
         }
+    }
+
+    [Test]
+    [Arguments(Kind.Request, HostEmitter.DispatchThreshold)]
+    [Arguments(Kind.Request, HostEmitter.DispatchThreshold + 1)]
+    [Arguments(Kind.Stream, HostEmitter.DispatchThreshold)]
+    [Arguments(Kind.Stream, HostEmitter.DispatchThreshold + 1)]
+    public async Task A_Null_Request_Throws_What_ThrowIfNull_Throws_On_Both_Sides_Of_The_Threshold(Kind kind, int count, CancellationToken cancellationToken)
+    {
+        // The generic Send and Stream check for null with an if that throws __RequestIsNull(), not a call of ArgumentNullException.ThrowIfNull,
+        // which neither the JIT nor ILC inlines into a dispatching method with many request types (owner decision 58, OQ-88). The exception
+        // is the one ThrowIfNull throws: an ArgumentNullException for the parameter "request", with ThrowIfNull's message, synchronously.
+        var result = await HostBuilder.AddSources(Usings + Messages(kind, count)).Build().GenerateAsync(cancellationToken);
+        result.AssertCompilationWasSuccessful();
+        var method = CSharpSyntaxTree.ParseText(TestSources.HostSource(result, HostEmitter.MediatorHintName), cancellationToken: cancellationToken)
+                                     .GetRoot(cancellationToken)
+                                     .DescendantNodes()
+                                     .OfType<MethodDeclarationSyntax>()
+                                     .Single(m => m.Identifier.Text == GenericMethodName(kind) && m.TypeParameterList is { Parameters.Count: 1 });
+        await Assert.That(method.Body!.Statements[0].ToString()).StartsWith("if (request is null)");
+        await Assert.That(method.ToString()).DoesNotContain("ThrowIfNull");
+
+        await using var provider = BuildProvider(result.Assembly!);
+        await using var scope = provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        ArgumentNullException? expected = null;
+        try
+        {
+            ArgumentNullException.ThrowIfNull((object?)null, "request");
+        }
+        catch (ArgumentNullException thrown)
+        {
+            expected = thrown;
+        }
+
+        var exception = kind == Kind.Request
+            ? ThrowsSynchronously<ArgumentNullException>(() => Ignore(mediator.Send<int>(null!, cancellationToken)))
+            : ThrowsSynchronously<ArgumentNullException>(() => _ = mediator.Stream<int>(null!, cancellationToken));
+
+        await Assert.That(exception.GetType()).IsEqualTo(typeof(ArgumentNullException));
+        await Assert.That(exception.ParamName).IsEqualTo("request");
+        await Assert.That(exception.Message).IsEqualTo(expected!.Message);
     }
 
     [Test]

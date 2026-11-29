@@ -252,7 +252,9 @@ sets wins, so KRX031 means an explicit `true` below `net10.0`), `build/Keryx.pro
 `build_property.KeryxHost` (unset is not a host; tests set it with the `WithKeryxHost()` builder helper). Host diagnostics without a source
 location are reported with `Location.None`. KRX031 (via `build/Keryx.props` and the `System.Runtime` fallback), `KeryxMediator` (transient,
 over a scoped state whose lazy pipeline contexts are created with `Interlocked.CompareExchange`), typed overloads (`IRequest` overloads return `ValueTask<Unit>`), generic
-`Send` with exact-type dispatch (a switch statement with a type pattern per sealed request type, `case global::X r: return
+`Send` with exact-type dispatch (after a null check, `if (request is null) { throw __RequestIsNull(); }`, which throws what
+`ArgumentNullException.ThrowIfNull` throws and which a dispatching method with 1,000 types did not inline, owner decision 58 and OQ-88;
+a switch statement with a type pattern per sealed request type, `case global::X r: return
 __Dispatch0<TResponse>(r, cancellationToken);`, ending `default: throw __HandlerNotFound(request.GetType());`, and above the threshold a switch on
 the index of `request.GetType()`; switch statements with one `return` per section, never switch expressions, which lose the arms' tail
 calls, owner decision 16 and OQ-67; a struct request's section has no designation, `case global::S: return __Dispatch1<TResponse>(request,
@@ -534,22 +536,28 @@ NativeAOT Dry job's non-zero bytes for some Keryx rows are the benchmark process
 thread trims each `ArrayPool<T>.Shared` the process has used (336 B a pool; 672 B at 20 types, 1,008 B where a `FrozenDictionary` adds
 `ArrayPool<int>`) while BenchmarkDotNet's allocation window is open, so a NativeAOT row's bytes are its GC line's less that floor (owner
 decision 60, OQ-87). Measured 2026-11-28 at 5d005c2, class by class under the JIT and then
-NativeAOT with the README's job and the quiet-machine guard (each class that another process overlapped ran again), the README showing a
-table per size with both runtimes: Keryx allocates 0 B per call at every size under both, measures 1.13 to 1.20 times the floor under
-the JIT up to 100 types and 1.89 at 1,000, and under NativeAOT 9.4 to 12.7 ns above it at every size; from 20 types (type-pattern
-switch) to 50 (index switch) the floor goes from 3.85 to 8.94 ns under the JIT and from 3.97 to 21.7 ns under NativeAOT, and since
-these sizes change the shape and the number of types together they do not show how much of that step is the shape; Keryx's is the
-fastest generic entry point at every size and runtime except NativeAOT at 50 types, where Mediator singleton's measures 21.9 against
-32.7 ns. Decision 54 is done. The same bodies
+NativeAOT with the README's job and the quiet-machine guard (each class that another process overlapped ran again), and again for owner
+decision 58 (2026-11-29, before and after its change, interleaved), whose run the README's table per size shows with both runtimes:
+Keryx allocates 0 B per call at every size under both, measures 1.10 to 1.32 times the floor under the JIT up to 100 types and 1.77 at
+1,000 (2.15 before decision 58's null check), and under NativeAOT 9.1 to 12.0 ns above it at every size; decision 58 found the rest
+outside the generated code (the caller's resolution of the generic virtual `Send`, and under NativeAOT a call from the arm to a handler
+ILC does not inline; OQ-88), the second because the benchmark handlers call the verification probe (OQ-89, open: the probe's body is
+compiled out of the benchmark builds and its call is not, and ILC does not inline a handler that makes a call; inline dispatch
+sections, rejected under the JIT, measured faster under NativeAOT, OQ-90, open); from 20 types
+(type-pattern switch) to 50 (index switch) the floor goes from 3.87 to 9.10 ns under the JIT
+and from 4.05 to 21.3 ns under NativeAOT, and since these sizes change the shape and the number of types together they do not show how
+much of that step is the shape; Keryx's is the fastest generic entry point at every size and runtime except NativeAOT at 50 types,
+where Mediator singleton's measures 21.1 against 32.8 ns. Decisions 54 and 58 are done. The same bodies
 in every subject, 104 real-world benchmarks that `--verify` counts (372 comparison benchmarks in all with the fan-out and dispatch-scaling ones), the setup confirmed by the owner (decision 33, OQ-72) and written in
 the ADR's Benchmarks section ("Real-world setup rules"); every logging behavior and the baseline read the message type's name once per type
 through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36, OQ-75). The comparison suite also runs with
 BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a subject that cannot run there is n/a with
 the reason found by building and running it (MediatR 15, in every scenario; `Comparison/NativeAot.cs`), and `--verify` runs in the
 benchmark project published with NativeAOT (`-p:KeryxBenchmarksNativeAot=true`), with no trim or AOT warning in Keryx's own code and none
-suppressed (open-questions, "NativeAOT benchmark run"). The verification probe is compiled out of the builds BenchmarkDotNet makes
+suppressed (open-questions, "NativeAOT benchmark run"). The verification probe's body is compiled out of the builds BenchmarkDotNet makes
 (decision 34, OQ-73): `Program.cs` sets `KeryxBenchmarksProbe=false` in its environment before BenchmarkDotNet builds, under which
-`Probe.Enabled` is a `const` `false` and `Probe.Hit()` is empty; `--verify` builds without it. Every comparison benchmark's
+`Probe.Enabled` is a `const` `false` and `Probe.Hit()` is empty (the handlers and behaviors still call it, which under NativeAOT keeps
+ILC from inlining them, OQ-89, open); `--verify` builds without it. Every comparison benchmark's
 `[GlobalSetup]` throws unless `Probe.IsCompiledOut()`, so a benchmark build with the probe fails the run (the CI Dry jobs enforce it;
 `--inProcess` runs the runner's probe-on build and fails too; `--verify` calls `CreateSubjects()` instead). The benchmarks workflow runs the suite with
 `--verify` and `--job Dry`, a NativeAOT job publishes it with NativeAOT, runs `--verify` in that binary and runs it with
@@ -593,7 +601,7 @@ notification type), streaming (stream behaviors only), notifications (handlers h
 scoped state; pipeline contexts call the host's own handlers through their static entries and construct only referenced handlers; a host referenced by another host keeps the handlers it wants composed public, enforced by KRX030;
 KRX043), where requests are handled (their own assembly; KRX023) and what contracts assemblies hold (notifications), testing handlers
 through `InvokeAsync`, a diagnostics table matching the ADR with help links (KRX020 retired, KRX023, KRX024, KRX038 and KRX043 included), and benchmark results from a local run with machine details (JIT and NativeAOT; decision 32's rules, the third full run at bdaf06f, and
-the dispatch-scaling tables from their own run at 5d005c2). A short "what is left" note in
+the dispatch-scaling tables from their own run for owner decision 58). A short "what is left" note in
 `docs/whats-left.md`.
 
 **Done when:** benchmarks run locally and in CI with `--job Dry`, under the JIT and under NativeAOT, and `Keryx.Benchmarks --verify`
