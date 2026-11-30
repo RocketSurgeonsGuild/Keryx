@@ -30,7 +30,8 @@ decision 58 (2026-11-28: where Keryx's generic `Send` spends its time in the dis
 `Send` and `Stream` changed, the README's dispatch-scaling tables re-measured; OQ-88 raised and decided); updated for owner decision 61
 (2026-11-29: hosts intercept their own `ISender`/`IPublisher`/`IMediator` calls and route them to the typed overloads; OQ-91 raised);
 updated for decision 64 (2026-11-30: generic `Publish`'s null check checked for decision 58's prolog cost and unaffected, no change;
-recorded in OQ-88).
+recorded in OQ-88); updated for decision 63 (2026-11-30: the inline dispatch sections re-measured under NativeAOT and the JIT, with a
+recommendation; OQ-90 stays open).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -699,12 +700,20 @@ Two questions are open ([open-questions.md](adr/open-questions.md)):
   fallback. Proposal: the fallback in a non-inlined helper and the interceptor `AggressiveInlining`, then measure again. Interim: the
   interceptors as decided.
 
-- **OQ-90** (raised by the review of decision 58's step, 2026-11-29): inline dispatch sections, rejected under the JIT (10.1 against
-  4.4 ns at 20 types), measured 6.97 against 13.2 and 13.4 ns under NativeAOT (two interleaved rounds, the floor 4.0 ns), while the
-  probe call kept ILC from inlining the handlers; with OQ-89 decided the arms measure 4.65 ns there (the floor 4.03 ns). Proposal: after
-  OQ-89, measure them again under NativeAOT and, if they still help, emit them only for hosts compiled for NativeAOT
-  (`build_property.PublishAot`). Interim: the arms for both runtimes.
+- **OQ-90** (raised by the review of decision 58's step, 2026-11-29; re-measured for decision 63, 2026-11-30): inline dispatch sections
+  in generic `Send`, which measured 6.97 against 13.2 ns under NativeAOT while the probe call kept ILC from inlining the handlers. Measured
+  again at dccae16 (the arms against the same with the sections, two `git worktree` copies, interleaved pairs, two rounds, under the
+  measurement rule), they no longer help under NativeAOT: `DispatchScale20` 4.46 and 4.49 ns with the arms against 4.84 ns (the floor 4.1
+  to 4.2 ns), `SendSyncDepth0` and `SendSyncDepth8` generic 2.60 to 2.90 against 5.60 to 5.65 ns, `RealWorldPing` generic 4.94 and 4.96
+  against 5.58 and 5.60 ns, `RealWorldBehaviors` within noise; ILC inlines the cores into `Send` and builds each result in a zeroed stack
+  frame (0x150 bytes in the comparison host). Under the JIT the sections no longer measure slower at 20 types (4.39 and 4.41 against 4.50
+  and 4.92 ns; decision 58's 10.1 ns had the first null check) but do in the comparison host (3.93 to 4.63 against 2.55 to 3.04 ns at
+  depths 0 and 8). BenchmarkDotNet's NativeAOT toolchain sets `PublishAot` only in its generated project, so the benchmark hosts compile
+  with it empty and a `PublishAot` switch would not have been measured. Recommendation: close it with the arms for both runtimes, no
+  `PublishAot` variant, no change to the generated code (a comment in `HostEmitter.cs` and the README note change, with the ADR's three
+  passages). Interim: the arms for both runtimes.
 
+Decision 63 (the inline dispatch sections re-measured, OQ-90) is done; OQ-90 stays open for the owner with the recommendation above.
 Decision 64 (generic `Publish`'s null check checked, unaffected, no change) is done (above).
 Decision 61 (hosts intercept their own calls) is done (above).
 Decision 62 (the benchmark builds drop the probe's calls) is done and OQ-89 decided (above). Decision 58 (where Keryx's generic `Send`

@@ -51,7 +51,8 @@ and OQ-87, decided by the owner the same day (decisions 59 and 60), come at the 
 same day (where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks; the null check of generic `Send` and
 `Stream` changed), follows them; decision 64's check of generic `Publish`'s null check (2026-11-30, no change) is an update at its
 end. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29); OQ-89, decided by the
-owner the same day (decision 62: the benchmark builds drop the verification probe's calls), comes at the end, and OQ-90 is open.
+owner the same day (decision 62: the benchmark builds drop the verification probe's calls), comes at the end, and OQ-90 is open
+(re-measured for owner decision 63 on 2026-11-30, with a recommendation, in its entry).
 "Hosts intercept their own calls" (owner decision 61, 2026-11-29) comes after OQ-89; OQ-91 was raised while implementing it (open).
 
 ## Open
@@ -77,15 +78,81 @@ JIT's numbers. Measured under NativeAOT too after the review, they help there:
   dispatch-scaling handler into its arm, so a request takes one call after `Send` under NativeAOT too. In that step's adjacent pair
   (2026-11-30) `DispatchScale20` measured Keryx 13.2 → 4.65 ns under NativeAOT (the floor 4.03 and 4.03 ns), with the arms; the inline
   sections were not measured again there (that is this entry's next step, owner decision 63).
+- **Re-measured** (owner decision 63, 2026-11-30). Two `git worktree` copies of dccae16: the arms as shipped, and the same with the inline
+  sections (decision 58's patch re-applied to `Send`'s emitter only, since the null check it also carried had shipped; the generated
+  `KeryxMediator` of `Keryx.Benchmarks.Dispatch20.KeryxHost` and `Keryx.Benchmarks.KeryxHost` differs only in the sections). The README's
+  job, two rounds per class, the side that runs first alternating by round, both sides of a case from one attempt pair run back to back,
+  under the measurement rule: before each attempt four samples 10 s apart with no developer process outside the run's tree over 20% CPU
+  (40% in sum), no other process over 50% and the 5-minute load under 6; ps every 3 s during it; a case counts only from an attempt pair
+  in which nothing overlapped its benchmark process on either side, and the pair ran again otherwise (MSBuild node reuse, the MSBuild
+  server and shared compilation off, artifacts in a `.noindex` folder). Under NativeAOT (arms → inline, round 1 and round 2):
+    - `DispatchScale20` `Keryx_Generic`: 4.49 → 4.84 and 4.46 → 4.84 ns (the floor 4.11 → 4.19 and 4.14 → 4.20 ns), 0 B.
+    - `SendSyncDepth0` `Keryx_Generic`: 2.67 → 5.64 and 2.60 → 5.62 ns; `Keryx_Typed` 0.51 → 0.56 and 0.49 → 0.57 ns; the direct call
+      0.62 → 0.48 and 0.61 → 0.49 ns (the same code on both sides: where it lands), 0 B.
+    - `SendSyncDepth8` `Keryx_Generic`: 2.82 → 5.65 and 2.90 → 5.60 ns; `Keryx_Typed` 1.43 → 1.44 and 1.44 → 1.45 ns; the direct call
+      0.61 → 0.50 and 0.62 → 0.51 ns, 0 B.
+    - `RealWorldPing` `Keryx_Generic`: 4.96 → 5.58 and 4.94 → 5.60 ns; `Keryx_Typed` 3.42 → 3.49 and 3.44 → 3.47 ns; the direct call
+      3.46 → 3.47 and 3.44 → 3.48 ns, 32 B in all.
+    - `RealWorldBehaviors` `Keryx_Generic`: 157.1 → 156.3 and 157.8 → 156.3 ns (errors 2.1 to 3.3 ns); `Keryx_Typed` 151.0 → 152.4 and
+      152.2 → 154.0 ns; the direct call 137.4 → 139.2 and 138.3 → 140.9 ns, 520 B in all.
+
+    Under the JIT, to check decision 58's JIT finding: `DispatchScale20` `Keryx_Generic` 4.50 → 4.39 and 4.92 → 4.41 ns (the floor 3.98 →
+    4.08 and 3.98 → 3.96 ns), so at 20 types the inline sections no longer measure slower under the JIT. Decision 58's 10.1 ns was
+    measured with the first version of the null check, `throw new ArgumentNullException(...)` in `Send` itself, whose cold block OQ-88
+    found makes the JIT save registers in the prolog; with `__RequestIsNull()` the sections measure as the arms there. This pair's JIT
+    code was not disassembled, so how much of decision 58's 0x170-byte frame came from that check is not shown. Because the ADR's reason
+    changes, the comparison host was measured under the JIT too: `SendSyncDepth0` `Keryx_Generic` 2.55 → 4.63 and 3.04 → 4.28 ns,
+    `SendSyncDepth8` 2.76 → 3.93 and 2.79 → 4.35 ns (`Keryx_Typed` 0.00 ns at depth 0 and 0.45 to 0.55 ns at depth 8 on both sides), 0 B.
+    Every case of every round came from an attempt pair nothing overlapped; 11 of the 16 class rounds needed more than one pair (under
+    NativeAOT `DispatchScale20` and `RealWorldPing` round 1, `SendSyncDepth0` round 2, and `SendSyncDepth8` and `RealWorldBehaviors` both
+    rounds, two or three pairs; under the JIT `SendSyncDepth0` and `SendSyncDepth8` both rounds, two to four), mostly for macOS services
+    (`corespotlightd`, `mediaanalysisd`, `biomesyncd`) and the Claude app's renderer and terminal shell. Saved in the session scratchpad's
+    `oq90.noindex/` (`aot-pairs.txt`, `jit-pairs.txt`, the reports and logs under `runs/`, `pair.sh`, `cases.py`, `tables.py`,
+    `inline-sections.patch`, `generated-arms-vs-inline.diff`).
+
+- **Why they no longer help** (objdump of the objects ILC wrote for a NativeAOT Dry run of each copy, `oq90.noindex/disasm/`). With the
+  arms, `Send<int>` has no frame beyond the frame pointer and link register: it compares the method table and branches to the arm, into
+  which ILC has inlined the handler, so a request takes one jump after `Send`. With inline sections ILC inlines each core into `Send`, and
+  the reinterpreted `ValueTask` goes through the stack: at 20 types `Send` keeps a 32-byte frame, zeroes 16 bytes of it on every call and
+  builds the result there (0.35 to 0.38 ns more than the arms); in the comparison host, whose 13 request types have pipelines with behaviors
+  and asynchronous handlers, it keeps a 0x150-byte frame, saves three register pairs and zeroes 280 bytes of it (four turns of a 64-byte
+  loop and 24 bytes more) on every call, whichever request is sent (about 3 ns more, twice the arms). In that copy ILC also folds
+  `Send<int>` into the identical `Send<Unit>`, in both hosts.
+- **`PublishAot` and BenchmarkDotNet** (a NativeAOT Dry run with `--keepFiles` in a third copy, `oq90.noindex/publishaot-probe/`, whose
+  `SOURCES.txt` gives where each saved file came from). The .NET SDK already makes `PublishAot` compiler visible
+  (`build_property.PublishAot` is in every project's generated `.editorconfig`), so the proposal would not need `build/Keryx.props` for
+  it. BenchmarkDotNet 0.15.8's NativeAOT toolchain sets `<PublishAot>true</PublishAot>` in its generated
+  `BenchmarkDotNet.Autogenerated.csproj` only, not on the `dotnet restore` and `dotnet publish` command lines (the saved BenchmarkDotNet
+  log, lines 5 and 7: no `/p:PublishAot`), so it is not a global property and does not reach the projects that one references. The
+  generated `.editorconfig`s of that publish agree: `build_property.PublishAot` is `true` for the generated project and empty for
+  `Keryx.Benchmarks.KeryxHost` and `Keryx.Benchmarks.Dispatch20.KeryxHost` (both files record an intermediate path under that publish's
+  `ArtifactsPath`) and for `Keryx.Benchmarks`, so a generator switch on it would have emitted the arms for every benchmark host. The same
+  holds for any host that is a class library referenced by a NativeAOT application whose project file sets `PublishAot`: only a project
+  whose own project file (or imports) sets `PublishAot` sees it; a `-p:PublishAot=true` on the command line is a global property and was
+  not tested here.
 - **Interim:** the arms, for both runtimes, as the ADR says. Nothing changes.
-- **Proposal:** after OQ-89 is decided and its NativeAOT rows re-measured, measure the inline sections again under NativeAOT
-  (`DispatchScale20`, `SendSyncDepth0` and `SendSyncDepth8` generic, `RealWorldPing`, `RealWorldBehaviors`). If they still help, emit
-  them only for a host compiled for NativeAOT, from `build_property.PublishAot` (made a `CompilerVisibleProperty` in `build/Keryx.props`),
-  with the arms otherwise. Nothing public and no behavior changes; the host snapshots get a NativeAOT variant. The cost: a project that
-  sets `PublishAot` in its project file also runs the inline shape in its JIT builds (`dotnet run`, tests), where it measured 5.7 ns
-  slower per generic `Send` at 20 types; and whether BenchmarkDotNet's NativeAOT toolchain sets `PublishAot` for the compilation of the
-  benchmark subjects has to be checked, or the benchmarks would not measure the shipped NativeAOT shape. If they no longer help, close
-  this with the arms.
+- **Proposal** (2026-11-29, before the re-measurement): after OQ-89 is decided and its NativeAOT rows re-measured, measure the inline
+  sections again under NativeAOT (`DispatchScale20`, `SendSyncDepth0` and `SendSyncDepth8` generic, `RealWorldPing`, `RealWorldBehaviors`).
+  If they still help, emit them only for a host compiled for NativeAOT, from `build_property.PublishAot` (made a `CompilerVisibleProperty`
+  in `build/Keryx.props`), with the arms otherwise. Nothing public and no behavior changes; the host snapshots get a NativeAOT variant. The
+  cost: a project that sets `PublishAot` in its project file also runs the inline shape in its JIT builds (`dotnet run`, tests), where it
+  measured 5.7 ns slower per generic `Send` at 20 types; and whether BenchmarkDotNet's NativeAOT toolchain sets `PublishAot` for the
+  compilation of the benchmark subjects has to be checked, or the benchmarks would not measure the shipped NativeAOT shape. If they no
+  longer help, close this with the arms.
+- **Recommendation** (2026-11-30): close this with the arms, for both runtimes, and no `PublishAot` variant. Since OQ-89 the arms measure
+  4.46 and 4.49 ns at 20 types under NativeAOT against 4.84 ns with inline sections, and in the comparison host, whose request types have
+  mixed pipelines, generic `Send` takes half the time with the arms under NativeAOT (2.60 to 2.90 against 5.60 to 5.65 ns) and 0.55 to 0.71
+  times it under the JIT; nothing measured faster with the sections beyond noise (`RealWorldBehaviors`' generic row, 1 ns of 157 within
+  errors of 2 to 3 ns; the JIT's `DispatchScale20`, 0.1 and 0.5 ns, where the arms' own two rounds differ by 0.4 ns). A `PublishAot` switch
+  would also not reach a host compiled as a library whose application sets `PublishAot` in its project file, which is the benchmarks' case,
+  so the suite would not have measured it (a `-p:PublishAot=true` on the command line was not tested). Deciding it so leaves the generated
+  code and the snapshots as they are. It changes the places that give decision 58's JIT reason (10.1 ns against 4.4 ns at 20 types, 0x170
+  bytes zeroed) or call NativeAOT-only emission open: the ADR's status paragraph (the sentence on inline sections, "under NativeAOT they
+  measured faster, OQ-90, open"), Generic entry points (the inline-sections sentence) and Alternatives considered ("Inline `Unsafe.BitCast`
+  sections"); the README's dispatch-scaling note on inline sections; and the `<remarks>` of `WriteDispatchArm` in
+  `src/Keryx.Analyzers/Hosts/HostEmitter.cs` (a comment only, so no emitted code or snapshot changes). In each, the inline sections are
+  rejected on both runtimes' numbers, the JIT reason becomes the comparison host's numbers (decision 58's 10.1 ns came with the first null
+  check), and the NativeAOT clause gives this entry's result in place of "open (OQ-90)".
 
 ### OQ-91: ILC calls the interceptor instead of inlining it (2026-11-30)
 
