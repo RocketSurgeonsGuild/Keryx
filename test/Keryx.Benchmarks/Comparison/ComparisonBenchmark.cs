@@ -1,3 +1,4 @@
+using System.Reflection;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 using Keryx.Benchmarks.Common;
@@ -35,10 +36,12 @@ public abstract class ComparisonBenchmark
     private protected ZeroAlloc.Mediator.IMediator ZeroAllocMediator = null!;
 
     /// <summary>
-    ///     Fails unless this build has no verification probe (owner decision 34, open-questions OQ-73): the runner sets
+    ///     Fails unless this build has no verification probe (owner decisions 34 and 62, open-questions OQ-73 and OQ-89): the runner sets
     ///     <c>KeryxBenchmarksProbe=false</c> before BenchmarkDotNet builds, and a build that missed it (a BenchmarkDotNet or MSBuild change,
     ///     or a toolchain that reuses the runner's own probe-on binaries, as <c>--inProcess</c> does) would measure the probe in every
-    ///     handler and behavior call. Then builds the subjects.
+    ///     handler and behavior call. <see cref="Probe.IsCompiledOut" /> says how Common was compiled; whether a call of the
+    ///     <c>[Conditional]</c> <c>Probe.Hit</c> stays is decided in each calling project, so after building the subjects it also checks
+    ///     every benchmark assembly then loaded, the subjects the scenario measures among them (<see cref="ProbeCompiledIn" />).
     /// </summary>
     [GlobalSetup]
     public void Setup()
@@ -51,6 +54,40 @@ public abstract class ComparisonBenchmark
         }
 
         CreateSubjects();
+        if (ProbeCompiledIn() is { } subject)
+        {
+            throw new InvalidOperationException(
+                $"{subject} was compiled with KERYX_BENCHMARKS_PROBE, so its handlers still call the verification probe in this benchmark build."
+            );
+        }
+    }
+
+    /// <summary>
+    ///     The name of the first loaded benchmark assembly compiled with <c>KERYX_BENCHMARKS_PROBE</c>, or <see langword="null" />:
+    ///     <c>test/benchmark-subjects/Directory.Build.targets</c> gives every project compiled with the symbol the assembly metadata
+    ///     <c>KeryxBenchmarksProbe</c>, whatever defined it. The loaded assemblies rather than this assembly's references, which NativeAOT
+    ///     cannot list; once the subjects are built, every subject whose code a benchmark call runs is loaded.
+    /// </summary>
+    private static string? ProbeCompiledIn()
+    {
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            var name = assembly.GetName().Name;
+            if (name?.StartsWith("Keryx.Benchmarks.", StringComparison.Ordinal) != true)
+            {
+                continue;
+            }
+
+            foreach (var metadata in assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
+            {
+                if (metadata.Key == "KeryxBenchmarksProbe")
+                {
+                    return name;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

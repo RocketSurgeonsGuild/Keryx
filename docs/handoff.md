@@ -508,91 +508,98 @@ public); the incremental test shows downstream steps cached after an unrelated e
 ### Phase 8: benchmarks, README, notes
 
 The benchmark suite in the ADR's Benchmarks section (baseline, Keryx, Mediator 3.0.2 scoped and singleton, MediatR 15.x without a key,
-Immediate.Handlers 4.4.0, ZeroAlloc.Mediator 7.0.1), each library in its own project under `test/benchmark-subjects`. The Keryx subject
-uses static behavior methods with the message constraint; there is no hook-behavior stream variant (OQ-51). Beside the depth scenarios,
+Immediate.Handlers 4.4.0, ZeroAlloc.Mediator 7.0.1), each library in its own project under `test/benchmark-subjects`. The Keryx subject uses
+static behavior methods with the message constraint; there is no hook-behavior stream variant (OQ-51). Beside the depth scenarios,
 real-world `Ping` -> `Pong` scenarios (owner decision 30): a plain handler from the long-lived scope and with a scope per request (create
 the scope, resolve the entry point, send, dispose, inside the measured method), a logging behavior (Microsoft.Extensions.Logging to an
 in-memory provider that formats every message, bounded) and a validation behavior (a hand-written `IValidator<TRequest>`) around a handler
 with a scoped repository, from the long-lived scope and per request, and a handler running a parameterized query against an in-memory
-Microsoft.Data.Sqlite database seeded once per process; and (decision 30d) `Pinged` notifications to 1 and 5 handlers (a repository
-lookup and a log message each) published per request scope, again with the logging behavior as a notification behavior (Keryx only: the
-other libraries' behaviors wrap requests only), to handlers that await the SQLite query published sequentially, and with each library's
-parallel strategy (Keryx `PublishStrategy.Parallel`, Mediator and MediatR `TaskWhenAllPublisher`, ZeroAlloc.Mediator
-`[ParallelNotification]`; Mediator's is per assembly, so `Keryx.Benchmarks.MediatorParallel` is its own subject project). The same
-publishes go to 25, 50 and 100 handlers too (owner decision 41: `PublishTo{25,50,100}`, `RealWorldPublish{25,50,100}ScopePerRequest`,
+Microsoft.Data.Sqlite database seeded once per process; and (decision 30d) `Pinged` notifications to 1 and 5 handlers (a repository lookup
+and a log message each) published per request scope, again with the logging behavior as a notification behavior (Keryx only: the other
+libraries' behaviors wrap requests only), to handlers that await the SQLite query published sequentially, and with each library's parallel
+strategy (Keryx `PublishStrategy.Parallel`, Mediator and MediatR `TaskWhenAllPublisher`, ZeroAlloc.Mediator `[ParallelNotification]`;
+Mediator's is per assembly, so `Keryx.Benchmarks.MediatorParallel` is its own subject project). The same publishes go to 25, 50 and 100
+handlers too (owner decision 41: `PublishTo{25,50,100}`, `RealWorldPublish{25,50,100}ScopePerRequest`,
 `RealWorldPublishBehavior{25,50,100}ScopePerRequest`, `RealWorldPublishAsync{25,50,100}`, `RealWorldPublishParallel{25,50,100}`), from
-fan-out projects of their own, one per library and configuration (`test/benchmark-subjects/Keryx.Benchmarks.FanOut.*`, so no other
-subject's generated code or scope state changes; OQ-78), whose code and benchmark classes `test/benchmark-subjects/GenerateFanOut.cs`
-writes from one list (`dotnet run --file test/benchmark-subjects/GenerateFanOut.cs`; CI runs it with `-- --check`); `Subjects` builds
-their containers only for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut`
-(open-questions, "Publish to 25, 50 and 100 handlers"). `DispatchScale{20,50,100,1000}` (owner decision 54) send a fixed-seed sequence of
-1,024 requests over that many request types through each library's generic entry point, from one project per library and size
+fan-out projects of their own, one per library and configuration (`test/benchmark-subjects/Keryx.Benchmarks.FanOut.*`, so no other subject's
+generated code or scope state changes; OQ-78), whose code and benchmark classes `test/benchmark-subjects/GenerateFanOut.cs` writes from one
+list (`dotnet run --file test/benchmark-subjects/GenerateFanOut.cs`; CI runs it with `-- --check`); `Subjects` builds their containers only
+for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut` (open-questions, "Publish
+to 25, 50 and 100 handlers"). `DispatchScale{20,50,100,1000}` (owner decision 54) send a fixed-seed sequence of 1,024 requests over that
+many request types through each library's generic entry point, from one project per library and size
 (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written with the classes by `test/benchmark-subjects/GenerateDispatchScale.cs`,
-which CI also runs with `-- --check`, failing also on files, folders and `Keryx.slnx` entries in the subject folders it does not
-write), against a hand-written dispatch of Keryx's shape as the floor; `--verify` also runs the whole sequence and checks that every
-call reaches its own request type's handler (`Probe.TakeLastHandler`) and each handler's hits; ZeroAlloc.Mediator, whose `IMediator`
-has a `Send` overload per request type and no generic one, is n/a there, as Immediate.Handlers is (owner decision 59, OQ-86); the
-NativeAOT Dry job's non-zero bytes for some Keryx rows are the benchmark process's floor, not Keryx's code: the runtime's finalizer
-thread trims each `ArrayPool<T>.Shared` the process has used (336 B a pool; 672 B at 20 types, 1,008 B where a `FrozenDictionary` adds
-`ArrayPool<int>`) while BenchmarkDotNet's allocation window is open, so a NativeAOT row's bytes are its GC line's less that floor (owner
-decision 60, OQ-87). Measured 2026-11-28 at 5d005c2, class by class under the JIT and then
-NativeAOT with the README's job and the quiet-machine guard (each class that another process overlapped ran again), and again for owner
-decision 58 (2026-11-29, before and after its change, interleaved), whose run the README's table per size shows with both runtimes:
-Keryx allocates 0 B per call at every size under both, measures 1.10 to 1.32 times the floor under the JIT up to 100 types and 1.77 at
-1,000 (2.15 before decision 58's null check), and under NativeAOT 9.1 to 12.0 ns above it at every size; decision 58 found the rest
-outside the generated code (the caller's resolution of the generic virtual `Send`, and under NativeAOT a call from the arm to a handler
-ILC does not inline; OQ-88), the second because the benchmark handlers call the verification probe (OQ-89, open: the probe's body is
-compiled out of the benchmark builds and its call is not, and ILC does not inline a handler that makes a call; inline dispatch
-sections, rejected under the JIT, measured faster under NativeAOT, OQ-90, open); from 20 types
-(type-pattern switch) to 50 (index switch) the floor goes from 3.87 to 9.10 ns under the JIT
-and from 4.05 to 21.3 ns under NativeAOT, and since these sizes change the shape and the number of types together they do not show how
-much of that step is the shape; Keryx's is the fastest generic entry point at every size and runtime except NativeAOT at 50 types,
-where Mediator singleton's measures 21.1 against 32.8 ns. Decisions 54 and 58 are done. The same bodies
-in every subject, 104 real-world benchmarks that `--verify` counts (372 comparison benchmarks in all with the fan-out and dispatch-scaling ones), the setup confirmed by the owner (decision 33, OQ-72) and written in
-the ADR's Benchmarks section ("Real-world setup rules"); every logging behavior and the baseline read the message type's name once per type
-through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36, OQ-75). The comparison suite also runs with
-BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a subject that cannot run there is n/a with
-the reason found by building and running it (MediatR 15, in every scenario; `Comparison/NativeAot.cs`), and `--verify` runs in the
-benchmark project published with NativeAOT (`-p:KeryxBenchmarksNativeAot=true`), with no trim or AOT warning in Keryx's own code and none
-suppressed (open-questions, "NativeAOT benchmark run"). The verification probe's body is compiled out of the builds BenchmarkDotNet makes
-(decision 34, OQ-73): `Program.cs` sets `KeryxBenchmarksProbe=false` in its environment before BenchmarkDotNet builds, under which
-`Probe.Enabled` is a `const` `false` and `Probe.Hit()` is empty (the handlers and behaviors still call it, which under NativeAOT keeps
-ILC from inlining them, OQ-89, open); `--verify` builds without it. Every comparison benchmark's
-`[GlobalSetup]` throws unless `Probe.IsCompiledOut()`, so a benchmark build with the probe fails the run (the CI Dry jobs enforce it;
-`--inProcess` runs the runner's probe-on build and fails too; `--verify` calls `CreateSubjects()` instead). The benchmarks workflow runs the suite with
-`--verify` and `--job Dry`, a NativeAOT job publishes it with NativeAOT, runs `--verify` in that binary and runs it with
-`--job Dry --runtimes nativeaot10.0` (the Phase 4 prototype is JIT-only and left out there; run `--runtimes nativeaot10.0` on its own, since
-side by side with the JIT the NativeAOT rows get no ratios), and a Linux job runs `--filter *PipelinePrototype*` with `DisassemblyDiagnoser`
-(OQ-36), whose output is the CI evidence for gate criterion 2.
-The README's tables come from one full local run of the comparison suite under the JIT and right after it under NativeAOT
-(owner decision 32: IterationCount=15, IterationTime=200ms, LaunchCount=1, WarmupCount=5, built from a clean copy of the measured commit,
-nothing else running; the README states the date, commit and environment and shows the NativeAOT times beside the JIT times); the run of
-2026-11-27 at 1652e50 is recorded in open-questions ("Full benchmark run") and raised OQ-74 (the `IMediator` forwarding registration's
-scope entry; decided: transient forwarders, owner decision 35) and OQ-75 (the benchmark behaviors' type names under NativeAOT; decided:
-`MessageName<T>`, owner decision 36). Decision 37's full run (2026-11-27, at 3575a50, after decisions 34 to 36, recorded in the same
-entry) showed that with a scope per request Keryx's `IMediator` rows allocate what its typed rows allocate, and under NativeAOT
-the typed `Send` stays at 1.40 to 1.41 ns at every depth and the behavior rows allocate what they allocate under the JIT. It raised OQ-77:
-BenchmarkDotNet 0.15.8 cannot measure the direct call's NativeAOT `Publish` to one handler with the job (its pilot reads 0 ns and throws).
-Decided (owner decision 39): the runner's config gives that benchmark's NativeAOT job a fixed invocation count, 160,000,000 calls per
-iteration, which skips the pilot (`Comparison/FixedInvocationCount.cs`, an orderer, the one place BenchmarkDotNet lets the config change
-a single case; it keeps the case in its class's logical group, so it stays the baseline), while the JIT and Dry jobs and every other
-benchmark keep their settings, so a full NativeAOT run of `--filter '*Comparison*'` no longer fails on it (proved on `PublishTo1`).
-The direct call's `Publish` to 25, 50 and 100 handlers (decision 41) has the same shape; the third run's pilot measured all three, and
-owner decision 52 (OQ-81, decided) gives their NativeAOT jobs fixed counts as a safeguard, 115,000,000, 115,000,000 and 1,250,000 calls
-per iteration (about what that pilot chose), proved by a NativeAOT run of the three classes (0.66, 0.66 and 159 ns). The current tables
-are that third full run (2026-11-28, at bdaf06f, after owner decisions 41 to 46; same entry), run class by class under the JIT and
-then NativeAOT with a guard that waits for a quiet machine and re-runs a class another build or benchmark overlapped (none did): with
-a scope per request Keryx's typed `Send` of `Ping` measures 29.9 ns and 192 B (the direct call 49.9 ns and 368 B), the behaviors 268 ns
-and 1,048 B, and a publish to 5 handlers 316 ns and 816 B, below the direct call and ZeroAlloc.Mediator; the 25, 50 and 100 handler
-classes have their tables. It raised OQ-82: under the JIT the typed `Send` with a yielding handler measured 1.11 to 1.47 times the
-direct call in every yielding class, reproduced, while `IMediator` did not. Decided (owner decision 53): an interleaved bisect of three of
-those classes over 2c97e91, the rework's commits, bdaf06f and HEAD (four rounds on a quiet machine) found the same generated typed path
-and the same Tier-1 code of the benchmark method at every commit; the depth rows did not reproduce, and `SendUnitYieldTask`'s typed row
-moved only at bdaf06f, which changed no Keryx code, so it is the thread-pool hop of `Task.Yield()` and is closed with no code change.
-Owner decision 49 (OQ-78): `KeryxContextPadding=true` (an environment variable, like `KeryxDispatchPadding`) compiles 40 more pipelines with
-a context into the Keryx benchmark host (`ContextPadding.cs`; 50 in all, every kind still below the dispatch threshold), on which a read of
-slot 0 only and 16-field pages were measured against the per-field scope state, interleaved; both regressed the long-lived rows (the slot-0
-read 0.6 to 1.2 ns per call for every pipeline but one, the pages 0.35 to 0.5 ns on the generic `Send`), so the generator did not change.
+which CI also runs with `-- --check`, failing also on files, folders and `Keryx.slnx` entries in the subject folders it does not write),
+against a hand-written dispatch of Keryx's shape as the floor; `--verify` also runs the whole sequence and checks that every call reaches
+its own request type's handler (`Probe.TakeLastHandler`) and each handler's hits; ZeroAlloc.Mediator, whose `IMediator` has a `Send`
+overload per request type and no generic one, is n/a there, as Immediate.Handlers is (owner decision 59, OQ-86); the NativeAOT Dry job's
+non-zero bytes for some Keryx rows are the benchmark process's floor, not Keryx's code: the runtime's finalizer thread trims each
+`ArrayPool<T>.Shared` the process has used (336 B a pool; 672 B at 20 types, 1,008 B where a `FrozenDictionary` adds `ArrayPool<int>`) while
+BenchmarkDotNet's allocation window is open, so a NativeAOT row's bytes are its GC line's less that floor (owner decision 60, OQ-87).
+Measured 2026-11-28 at 5d005c2, class by class under the JIT and then NativeAOT with the README's job and the quiet-machine guard (each
+class that another process overlapped ran again), and again for owner decision 58 (2026-11-29, before and after its change, interleaved),
+whose run the README's table per size shows with both runtimes: Keryx allocates 0 B per call at every size under both, measures 1.10 to 1.32
+times the floor under the JIT up to 100 types and 1.77 at 1,000 (2.15 before decision 58's null check); decision 58 found the rest outside
+the generated code (the caller's resolution of the generic virtual `Send`, and under NativeAOT a call from the arm to a handler ILC did not
+inline; OQ-88), the second because the benchmark handlers called the verification probe, whose body the benchmark builds compiled out but
+not its call. Owner decision 62 (OQ-89, decided) drops the call: ILC now inlines those handlers into Keryx's arms, and under NativeAOT Keryx
+measures 1.15 times the floor at 20 types (4.65 against 13.2 ns before, in an adjacent pair) and 0.90 to 0.99 times above the threshold
+(inline dispatch sections, rejected under the JIT, measured faster under NativeAOT while the probe call was there, OQ-90, open); from 20
+types (type-pattern switch) to 50 (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to 20.9 ns under
+NativeAOT (Keryx 4.41 to 12.0 and 4.65 to 20.8 ns), and since these sizes change the shape and the number of types together they do not
+show how much of that step is the shape; Keryx's is the fastest generic entry point at every size under the JIT and at 20, 100 and 1,000
+types under NativeAOT, and at 50 types under NativeAOT it measures what Mediator singleton's does (20.8 against 20.9 ns, in the adjacent
+re-pair), which was faster there before decision 62 (21.1 against 32.8 ns). Decisions 54, 58 and 62 are done. The same bodies in every
+subject, 104 real-world benchmarks that `--verify` counts (372 comparison benchmarks in all with the fan-out and dispatch-scaling ones), the
+setup confirmed by the owner (decision 33, OQ-72) and written in the ADR's Benchmarks section ("Real-world setup rules"); every logging
+behavior and the baseline read the message type's name once per type through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36,
+OQ-75). The comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a
+subject that cannot run there is n/a with the reason found by building and running it (MediatR 15, in every scenario;
+`Comparison/NativeAot.cs`), and `--verify` runs in the benchmark project published with NativeAOT (`-p:KeryxBenchmarksNativeAot=true`), with
+no trim or AOT warning in Keryx's own code and none suppressed (open-questions, "NativeAOT benchmark run"). The verification probe is
+compiled out of the builds BenchmarkDotNet makes, calls included (decisions 34 and 62, OQ-73 and OQ-89): `Program.cs` sets
+`KeryxBenchmarksProbe=false` in its environment before BenchmarkDotNet builds; every other build of the subjects and Common defines
+`KERYX_BENCHMARKS_PROBE` (`test/benchmark-subjects/Directory.Build.props`), on which `Probe.Hit()` and `Probe.Hit(int)` are `[Conditional]`,
+so the benchmark builds have no call in their IL and `Probe.Enabled` is a `const` `false` there; `--verify` builds without the property and
+keeps the calls. Every comparison benchmark's `[GlobalSetup]` throws unless `Probe.IsCompiledOut()` (Common was built without the symbol)
+and, after building the subjects, when a loaded subject carries the assembly metadata `KeryxBenchmarksProbe`, which
+`test/benchmark-subjects/Directory.Build.targets` gives every project compiled with the symbol, so a benchmark build with the probe in any
+subject fails the run (the CI Dry jobs enforce it; `--inProcess` runs the runner's probe-on build and fails too; `--verify` calls
+`CreateSubjects()` instead). The benchmarks workflow runs the suite with `--verify` and `--job Dry`, a NativeAOT job publishes it with
+NativeAOT, runs `--verify` in that binary and runs it with `--job Dry --runtimes nativeaot10.0` (the Phase 4 prototype is JIT-only and left
+out there; run `--runtimes nativeaot10.0` on its own, since side by side with the JIT the NativeAOT rows get no ratios), and a Linux job
+runs `--filter *PipelinePrototype*` with `DisassemblyDiagnoser` (OQ-36), whose output is the CI evidence for gate criterion 2. The README's
+tables come from one full local run of the comparison suite under the JIT and right after it under NativeAOT (owner decision 32:
+IterationCount=15, IterationTime=200ms, LaunchCount=1, WarmupCount=5, built from a clean copy of the measured commit, nothing else running;
+the README states the date, commit and environment and shows the NativeAOT times beside the JIT times); the run of 2026-11-27 at 1652e50 is
+recorded in open-questions ("Full benchmark run") and raised OQ-74 (the `IMediator` forwarding registration's scope entry; decided:
+transient forwarders, owner decision 35) and OQ-75 (the benchmark behaviors' type names under NativeAOT; decided: `MessageName<T>`, owner
+decision 36). Decision 37's full run (2026-11-27, at 3575a50, after decisions 34 to 36, recorded in the same entry) showed that with a scope
+per request Keryx's `IMediator` rows allocate what its typed rows allocate, and under NativeAOT the typed `Send` stays at 1.40 to 1.41 ns at
+every depth and the behavior rows allocate what they allocate under the JIT. It raised OQ-77: BenchmarkDotNet 0.15.8 cannot measure the
+direct call's NativeAOT `Publish` to one handler with the job (its pilot reads 0 ns and throws). Decided (owner decision 39): the runner's
+config gives that benchmark's NativeAOT job a fixed invocation count, 160,000,000 calls per iteration, which skips the pilot
+(`Comparison/FixedInvocationCount.cs`, an orderer, the one place BenchmarkDotNet lets the config change a single case; it keeps the case in
+its class's logical group, so it stays the baseline), while the JIT and Dry jobs and every other benchmark keep their settings, so a full
+NativeAOT run of `--filter '*Comparison*'` no longer fails on it (proved on `PublishTo1`). The direct call's `Publish` to 25, 50 and 100
+handlers (decision 41) has the same shape; the third run's pilot measured all three, and owner decision 52 (OQ-81, decided) gives their
+NativeAOT jobs fixed counts as a safeguard, 115,000,000, 115,000,000 and 1,250,000 calls per iteration (about what that pilot chose), proved
+by a NativeAOT run of the three classes (0.66, 0.66 and 159 ns). The current tables are that third full run (2026-11-28, at bdaf06f, after
+owner decisions 41 to 46; same entry), run class by class under the JIT and then NativeAOT with a guard that waits for a quiet machine and
+re-runs a class another build or benchmark overlapped (none did): with a scope per request Keryx's typed `Send` of `Ping` measures 29.9 ns
+and 192 B (the direct call 49.9 ns and 368 B), the behaviors 268 ns and 1,048 B, and a publish to 5 handlers 316 ns and 816 B, below the
+direct call and ZeroAlloc.Mediator; the 25, 50 and 100 handler classes have their tables. Its NativeAOT half has since been replaced by
+owner decision 62's NativeAOT run of every comparison class (2026-11-29 and 30, at 68f4e36 with the probe's calls dropped, OQ-89), whose
+before/after pairs (adjacent, 3 to 12 minutes apart) moved only the dispatch-scaling rows, the direct call's synchronous `Send`, Keryx's
+(typed at depth 0, `IMediator` at depths 0 and 8) and Immediate.Handlers'; the JIT tables stay. It raised OQ-82: under the JIT the typed
+`Send` with a yielding handler measured 1.11 to 1.47 times the direct call in every yielding class, reproduced, while `IMediator` did not.
+Decided (owner decision 53): an interleaved bisect of three of those classes over 2c97e91, the rework's commits, bdaf06f and HEAD (four
+rounds on a quiet machine) found the same generated typed path and the same Tier-1 code of the benchmark method at every commit; the depth
+rows did not reproduce, and `SendUnitYieldTask`'s typed row moved only at bdaf06f, which changed no Keryx code, so it is the thread-pool hop
+of `Task.Yield()` and is closed with no code change. Owner decision 49 (OQ-78): `KeryxContextPadding=true` (an environment variable, like
+`KeryxDispatchPadding`) compiles 40 more pipelines with a context into the Keryx benchmark host (`ContextPadding.cs`; 50 in all, every kind
+still below the dispatch threshold), on which a read of slot 0 only and 16-field pages were measured against the per-field scope state,
+interleaved; both regressed the long-lived rows (the slot-0 read 0.6 to 1.2 ns per call for every pipeline but one, the pages 0.35 to 0.5 ns
+on the generic `Send`), so the generator did not change.
 
 README, written to the ADR: install, the `Microsoft.Extensions.DependencyInjection.Abstractions` dependency, minimum SDK (.NET 10) and
 C# 14, handler rules, quick start (`AddKeryx()` registers neither handlers nor behaviors), behaviors (the three kind attributes, `[NotificationBehavior]`
@@ -601,7 +608,8 @@ notification type), streaming (stream behaviors only), notifications (handlers h
 scoped state; pipeline contexts call the host's own handlers through their static entries and construct only referenced handlers; a host referenced by another host keeps the handlers it wants composed public, enforced by KRX030;
 KRX043), where requests are handled (their own assembly; KRX023) and what contracts assemblies hold (notifications), testing handlers
 through `InvokeAsync`, a diagnostics table matching the ADR with help links (KRX020 retired, KRX023, KRX024, KRX038 and KRX043 included), and benchmark results from a local run with machine details (JIT and NativeAOT; decision 32's rules, the third full run at bdaf06f, and
-the dispatch-scaling tables from their own run for owner decision 58). A short "what is left" note in
+the dispatch-scaling tables from their own run for owner decision 58; the NativeAOT tables and the dispatch-scaling NativeAOT columns
+from decision 62's run without the probe's calls). A short "what is left" note in
 `docs/whats-left.md`.
 
 **Done when:** benchmarks run locally and in CI with `--job Dry`, under the JIT and under NativeAOT, and `Keryx.Benchmarks --verify`

@@ -547,7 +547,9 @@ JIT and then under NativeAOT ([below](#nativeaot)), with the settings below, one
 no build, test or benchmark busy on the machine and was watched every 3 s while it ran, to be run again if one started; none did.
 "Decision 37's run" in the notes is the previous full run (2026-11-27, at `3575a50`, on the same machine, before decisions 41 to 46), and
 "decision 32's run" the one before it (`1652e50`). The dispatch-scaling tables come from a later run of those classes alone, for owner
-decision 58 ([below](#send-across-20-50-100-and-1000-request-types)).
+decision 58 ([below](#send-across-20-50-100-and-1000-request-types)), and the NativeAOT times, in the NativeAOT tables and the
+dispatch-scaling NativeAOT columns, from a NativeAOT run of every class for owner decision 62 (2026-11-29 and 30, at `68f4e36` with the
+verification probe's calls removed from the benchmark builds; [below](#nativeaot)).
 
 ```
 BenchmarkDotNet v0.15.8, macOS 27.2.1 (26B131) [Darwin 27.2.0]
@@ -568,16 +570,16 @@ How to read them:
 - With a yielding handler, the time is the thread-pool hop of `Task.Yield()` and varies by a few hundred nanoseconds from run to run (804 to
   1,133 ns in the table below, 1,101 to 1,771 ns in decision 37's run and 844 to 1,384 ns in decision 32's); the allocation column is the
   meaningful one. In this run Keryx's typed overload measured 1,064 to 1,180 ns in every yielding scenario (the six classes of the two
-  tables), 1.11 to 1.47 times the direct call, while its `IMediator` rows measured 862 to 946 ns, with the same bytes, and a re-run of
-  three of those classes repeated it. That is the hop too, not Keryx's code (owner decision 53, open-questions OQ-82): four interleaved
-  rounds of `SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask` at the commits before, during and after the scope-cost rework
-  found the same generated typed path and the same JIT code of the benchmark method at every commit. Averaged over those rounds, at
-  `bdaf06f` and at the latest commit the typed overload measured 895 and 904 ns at depth 0 and 930 and 944 ns at depth 3 (`IMediator`
-  883 and 910 ns, 956 and 943 ns). With the `async Task` handler it measured 1,198 and 1,195 ns, against 1,027 to 1,098 ns at the four
-  commits before, while `IMediator` measured 1,222 to 1,277 ns at every commit; that row moved at `bdaf06f`, which changed only the
-  benchmark runner. NativeAOT did not show the pattern (typed 771 to 839 ns). The tables keep this run's rows. The direct call's 112 B
-  (averaged over thread-pool work, so it moves by a byte or two between runs) is the handler's own async state machine, so a library
-  that shows the same adds nothing.
+  tables), 1.11 to 1.47 times the direct call, while its `IMediator` rows measured 862 to 946 ns, with the same bytes, and a re-run of three
+  of those classes repeated it. That is the hop too, not Keryx's code (owner decision 53, open-questions OQ-82): four interleaved rounds of
+  `SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask` at the commits before, during and after the scope-cost rework found the same
+  generated typed path and the same JIT code of the benchmark method at every commit. Averaged over those rounds, at `bdaf06f` and at the
+  latest commit the typed overload measured 895 and 904 ns at depth 0 and 930 and 944 ns at depth 3 (`IMediator` 883 and 910 ns, 956 and 943
+  ns). With the `async Task` handler it measured 1,198 and 1,195 ns, against 1,027 to 1,098 ns at the four commits before, while `IMediator`
+  measured 1,222 to 1,277 ns at every commit; that row moved at `bdaf06f`, which changed only the benchmark runner. NativeAOT did not show
+  the pattern (typed 858 to 941 ns, `IMediator` 845 to 914 ns, in decision 62's NativeAOT run). The tables keep this run's rows. The direct
+  call's 112 B (averaged over thread-pool work, so it moves by a byte or two between runs) is the handler's own async state machine, so a
+  library that shows the same adds nothing.
 - In the stream scenarios the direct call's 120 B is the handler's iterator. Each stream behavior adds its own iterator.
 - In the real-world scenarios the handler's work (the `Pong` it allocates, the log messages, the query) is in every row, the direct call
   included, so compare each row with the direct call rather than with zero.
@@ -898,12 +900,19 @@ six times, and every number below is from a run that nothing overlapped. A burst
 services, a load average of 47) stopped the NativeAOT half after its first four classes; the remaining runs waited for it to end: from
 then on each run also started only after no process of any kind was over 50% CPU and the load average was under 6, and a run that took
 over 400 s (the machine was suspended during it) counted as overlapped. MSBuild node reuse, the MSBuild server and shared compilation were
-off for the benchmark builds. No NativeAOT pilot failed, so none of these benchmarks has a fixed invocation count. The tables are the
-"after" runs, every row, since every row ran again.
+off for the benchmark builds. No NativeAOT pilot failed, so none of these benchmarks has a fixed invocation count. The JIT columns are
+that run's "after" runs, every row, since every row ran again. The NativeAOT columns are from a later run, for owner decision 62
+(open-questions OQ-89), which removed the verification probe's calls from the benchmark builds: from two `git worktree` copies of commit
+`68f4e36`, one as committed and one with that change, each class run on the one and then on the other under the same guard, and the
+tables show the changed copy's runs. The 100-type pair ran on 2026-11-29, its two runs 5 minutes apart; the first pairs of the 20, 50
+and 1,000-type classes had measurements 39, 48 and 18 minutes apart, so those classes ran again on the morning of 2026-11-30 as
+adjacent pairs, the two runs of each 3 minutes apart, and the tables show those. The machine was in use and busy with macOS background
+work, so a run counted only when nothing overlapped BenchmarkDotNet's benchmark processes (the build before them excluded). The JIT pairs
+of that step measured the same as before, so the JIT columns stay.
 
 Each cell is the mean time per call and the bytes allocated per call, from BenchmarkDotNet's GC lines (total bytes over operations); the
 ratio is BenchmarkDotNet's, against the floor of the same run. Under NativeAOT the rows with 0 B have GC lines of 672 or 1,008 B over the
-one iteration BenchmarkDotNet measures allocations in (2.5 to 41.9 million calls), as the floor's rows do, and those bytes are not the
+one iteration BenchmarkDotNet measures allocations in (2.4 to 41.8 million calls), as the floor's rows do, and those bytes are not the
 benchmark's: BenchmarkDotNet's last forced collection before that iteration leaves the runtime's finalizer thread trimming each
 `ArrayPool<T>.Shared` the process has used, 336 B a pool, while it counts every thread's allocations. BenchmarkDotNet's own code uses
 two pools (672 B), and a `FrozenDictionary` adds a third (1,008 B): the floor's and Keryx's type table from 50 types, and Mediator's at
@@ -914,10 +923,10 @@ every scenario ([below](#nativeaot)).
 
 | Subject | JIT | Ratio | NativeAOT | Ratio |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written dispatch (the floor) | 3.87 ns · 0 B | 1.00 | 4.05 ns · 0 B | 1.00 |
-| **Keryx**, `IMediator` | 4.41 ns · 0 B | 1.14 | 13.2 ns · 0 B | 3.25 |
-| Mediator 3.0.2 scoped, `IMediator` | 70.8 ns · 64 B | 18.33 | 85.6 ns · 48 B | 21.13 |
-| Mediator 3.0.2 singleton, `IMediator` | 16.4 ns · 0 B | 4.24 | 16.9 ns · 0 B | 4.16 |
+| Hand-written dispatch (the floor) | 3.87 ns · 0 B | 1.00 | 4.03 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 4.41 ns · 0 B | 1.14 | 4.65 ns · 0 B | 1.15 |
+| Mediator 3.0.2 scoped, `IMediator` | 70.8 ns · 64 B | 18.33 | 90.7 ns · 48 B | 22.50 |
+| Mediator 3.0.2 singleton, `IMediator` | 16.4 ns · 0 B | 4.24 | 16.3 ns · 0 B | 4.06 |
 | MediatR 15.0.0, `IMediator` | 70.3 ns · 261 B | 18.18 | n/a | n/a |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
@@ -925,10 +934,10 @@ every scenario ([below](#nativeaot)).
 
 | Subject | JIT | Ratio | NativeAOT | Ratio |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written dispatch (the floor) | 9.10 ns · 0 B | 1.00 | 21.3 ns · 0 B | 1.00 |
-| **Keryx**, `IMediator` | 12.0 ns · 0 B | 1.32 | 32.8 ns · 0 B | 1.54 |
-| Mediator 3.0.2 scoped, `IMediator` | 101 ns · 64 B | 11.10 | 96.4 ns · 48 B | 4.54 |
-| Mediator 3.0.2 singleton, `IMediator` | 17.4 ns · 0 B | 1.91 | 21.1 ns · 0 B | 0.99 |
+| Hand-written dispatch (the floor) | 9.10 ns · 0 B | 1.00 | 20.9 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 12.0 ns · 0 B | 1.32 | 20.8 ns · 0 B | 0.99 |
+| Mediator 3.0.2 scoped, `IMediator` | 101 ns · 64 B | 11.10 | 99.6 ns · 48 B | 4.76 |
+| Mediator 3.0.2 singleton, `IMediator` | 17.4 ns · 0 B | 1.91 | 20.9 ns · 0 B | 1.00 |
 | MediatR 15.0.0, `IMediator` | 117 ns · 262 B | 12.90 | n/a | n/a |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
@@ -936,10 +945,10 @@ every scenario ([below](#nativeaot)).
 
 | Subject | JIT | Ratio | NativeAOT | Ratio |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written dispatch (the floor) | 11.1 ns · 0 B | 1.00 | 22.5 ns · 0 B | 1.00 |
-| **Keryx**, `IMediator` | 12.2 ns · 0 B | 1.10 | 33.9 ns · 0 B | 1.50 |
-| Mediator 3.0.2 scoped, `IMediator` | 140 ns · 64 B | 12.66 | 160 ns · 48 B | 7.11 |
-| Mediator 3.0.2 singleton, `IMediator` | 18.1 ns · 0 B | 1.64 | 37.0 ns · 0 B | 1.64 |
+| Hand-written dispatch (the floor) | 11.1 ns · 0 B | 1.00 | 23.0 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 12.2 ns · 0 B | 1.10 | 20.6 ns · 0 B | 0.90 |
+| Mediator 3.0.2 scoped, `IMediator` | 140 ns · 64 B | 12.66 | 144 ns · 48 B | 6.25 |
+| Mediator 3.0.2 singleton, `IMediator` | 18.1 ns · 0 B | 1.64 | 36.3 ns · 0 B | 1.58 |
 | MediatR 15.0.0, `IMediator` | 159 ns · 263 B | 14.38 | n/a | n/a |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
@@ -947,59 +956,65 @@ every scenario ([below](#nativeaot)).
 
 | Subject | JIT | Ratio | NativeAOT | Ratio |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written dispatch (the floor) | 13.1 ns · 0 B | 1.00 | 24.0 ns · 0 B | 1.00 |
-| **Keryx**, `IMediator` | 23.1 ns · 0 B | 1.77 | 36.0 ns · 0 B | 1.50 |
-| Mediator 3.0.2 scoped, `IMediator` | 228 ns · 64 B | 17.43 | 286 ns · 48 B | 11.95 |
-| Mediator 3.0.2 singleton, `IMediator` | 32.7 ns · 0 B | 2.50 | 83.3 ns · 0 B | 3.47 |
+| Hand-written dispatch (the floor) | 13.1 ns · 0 B | 1.00 | 24.7 ns · 0 B | 1.00 |
+| **Keryx**, `IMediator` | 23.1 ns · 0 B | 1.77 | 24.1 ns · 0 B | 0.98 |
+| Mediator 3.0.2 scoped, `IMediator` | 228 ns · 64 B | 17.43 | 295 ns · 48 B | 11.99 |
+| Mediator 3.0.2 singleton, `IMediator` | 32.7 ns · 0 B | 2.50 | 85.2 ns · 0 B | 3.46 |
 | MediatR 15.0.0, `IMediator` | 179 ns · 264 B | 13.69 | n/a | n/a |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
 - **Where the threshold sits.** `DispatchThreshold` is 32, so the 20-type host is the type-pattern switch and the 50, 100 and 1,000-type
   hosts are the index switch, for Keryx and for the floor, which has Keryx's shape at each size. From 20 types (type switch) to 50
-  (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.05 to 21.3 ns under NativeAOT, and Keryx from 4.41 to
-  12.0 ns and from 13.2 to 32.8 ns. These sizes change the shape and the number of types together, so they do not show how much of the
+  (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to 20.9 ns under NativeAOT, and Keryx from 4.41 to
+  12.0 ns and from 4.65 to 20.8 ns. These sizes change the shape and the number of types together, so they do not show how much of the
   step is the shape: Mediator singleton, the same `FrozenDictionary` lookup at every size, also goes from 16.4 to 17.4 ns under the JIT
-  and from 16.9 to 21.1 ns under NativeAOT. From 50 to 1,000 types (20 times as many) the floor measures 9.10, 11.1 and 13.1 ns under
-  the JIT and 21.3, 22.5 and 24.0 ns under NativeAOT, and Keryx 12.0, 12.2 and 23.1 ns and 32.8, 33.9 and 36.0 ns. These sizes do
+  and from 16.3 to 20.9 ns under NativeAOT. From 50 to 1,000 types (20 times as many) the floor measures 9.10, 11.1 and 13.1 ns under
+  the JIT and 20.9, 23.0 and 24.7 ns under NativeAOT, and Keryx 12.0, 12.2 and 23.1 ns and 20.8, 20.6 and 24.1 ns. These sizes do
   not show at what count between 20 and 50 the two shapes cost the same; that was not measured here. The floor's 3.87 ns at 20 types is
   partly the branch predictor learning the 1,024-request sequence, which repeats: with 65,536 requests over the same 20 types (a probe,
   OQ-88) the floor measured 9.6 ns under the JIT and 9.7 ns under NativeAOT.
 - **Keryx** allocates 0 B per call at every size under both runtimes. Under the JIT it measures 1.10 to 1.32 times the floor up to 100
-  types (0.5 to 2.9 ns more) and 1.77 times at 1,000 types (23.1 against 13.1 ns). Under NativeAOT it is 9.1 to 12.0 ns above the floor
-  at every size (3.25 times at 20 types, where the floor is 4.05 ns; 1.50 to 1.54 times above the threshold). Owner decision 58 (OQ-88)
-  looked for where that time goes, with disassembly of both runtimes' code and hand-written dispatches that add one of Keryx's steps at
-  a time (in the same process, with the same sequence):
+  types (0.5 to 2.9 ns more) and 1.77 times at 1,000 types (23.1 against 13.1 ns). Under NativeAOT it measures 1.15 times the floor at
+  20 types (4.65 against 4.03 ns) and 0.90 to 0.99 times above the threshold. Until owner decision 62 it measured 9 to 13 ns above the
+  floor at every size under NativeAOT; owner decision 58 (OQ-88) looked for where that time went, with disassembly of both runtimes' code
+  and hand-written dispatches that add one of Keryx's steps at a time (in the same process, with the same sequence):
     - **The null check** (changed). At 1,000 types neither the JIT nor ILC inlined `ArgumentNullException.ThrowIfNull(request)` into
       the generic `Send` (up to 100 types both did), so every `Send` called it. The generated `Send` now checks with an `if` and throws
       the same exception from a helper. In the interleaved run Keryx went from 27.6 to 23.1 ns under the JIT at 1,000 types (2.15 to
       1.77 times the floor); the other sizes, whose machine code did not change on the path a request takes, and NativeAOT, where the call
-      measured nothing, stayed within noise (JIT 4.92, 10.5 and 11.5 ns before, 4.41, 12.0 and 12.2 ns after; NativeAOT 13.3, 33.8, 34.8
-      and 36.9 ns before, 13.2, 32.8, 33.9 and 36.0 ns after).
+      measured nothing, stayed within noise (JIT 4.92, 10.5 and 11.5 ns before, 4.41, 12.0 and 12.2 ns after; NativeAOT, with the probe
+      call below still there, 13.3, 33.8, 34.8 and 36.9 ns before, 13.2, 32.8, 33.9 and 36.0 ns after).
     - **The interface call** (outside the generated code). `IMediator.Send<TResponse>` is a generic virtual method, so the caller
       resolves it through the runtime's cache on every call: under the JIT a helper call (the call site is not devirtualized), under
       NativeAOT `GVMLookupForSlot`. Calling the mediator's class directly instead saved 1.6 ns at 20 types and 2.4 ns at 1,000 under the
       JIT (24.8 against 22.4 ns), and 2.7 ns at 20 types under NativeAOT (nothing measurable at 1,000). Every library's
       generic `IMediator.Send` is a generic virtual method too; the hand-written floor is a static method.
-    - **One more call under NativeAOT** (the benchmark handlers' probe call, open-questions OQ-89). Keryx's generic `Send` calls a
-      non-inlined arm per request type, which keeps `Send`'s frame from zeroing a result per type on every call (ADR 0001, Generic entry
-      points). The JIT inlines these benchmarks' small handlers into their arms, so the arm is the only call after `Send`, as the floor's
-      handler call is. ILC does not inline a handler whose body calls another method, and these handlers call the verification probe (empty
-      in the benchmark builds, but a call), so under NativeAOT `Send` calls the arm and the arm calls the handler: a hand-written dispatch
-      with that extra hop measured 7.8 ns more than the floor at 20 types and 10 ns more at 1,000 (8.6 and 11.6 ns under the JIT). Arms
-      written inline in `Send` instead (with `Unsafe.BitCast`, no address-taken local) were measured and not shipped: the JIT then kept
-      every type's result in `Send`'s frame and zeroed it on every call (10.1 ns against 4.4 ns at 20 types under the JIT). Under
-      NativeAOT the same change measured 6.97 ns against 13.2 and 13.4 ns at 20 types (two interleaved rounds, the floor 4.0 ns), so
-      emitting it for NativeAOT builds only is an open question (OQ-90).
+    - **One more call under NativeAOT, gone since** (the benchmark handlers' probe call; owner decision 62, open-questions OQ-89).
+      Keryx's generic `Send` calls a non-inlined arm per request type, which keeps `Send`'s frame from zeroing a result per type on every
+      call (ADR 0001, Generic entry points). The JIT inlines these benchmarks' small handlers into their arms, so the arm is the only call
+      after `Send`, as the floor's handler call is. ILC does not inline a handler whose body calls another method, and these handlers
+      called the verification probe (empty in the benchmark builds, but a call), so under NativeAOT `Send` called the arm and the arm
+      called the handler: a hand-written dispatch with that extra hop measured 7.8 ns more than the floor at 20 types and 10 ns more at
+      1,000 (8.6 and 11.6 ns under the JIT). The benchmark builds now drop the probe's calls, ILC inlines every handler into its arm, and
+      in adjacent before/after pairs Keryx went from 13.2 to 4.65 ns at 20 types and from 33.5, 33.4 and 35.9 ns to 20.8, 20.6 and
+      24.1 ns at 50, 100 and 1,000 types (the floor 4.03, 20.9, 23.0 and 24.7 ns after). A handler ILC does not inline (an `async` one,
+      or one that does real work) still pays the arm's call. Arms written inline in `Send` instead (with `Unsafe.BitCast`, no
+      address-taken local) were measured and not shipped: the JIT then kept every type's result in `Send`'s frame and zeroed it on every
+      call (10.1 ns against 4.4 ns at 20 types under the JIT). Under NativeAOT, while the probe call was there, the same change measured
+      6.97 ns against 13.2 and 13.4 ns at 20 types (two interleaved rounds, the floor 4.0 ns), so emitting it for NativeAOT builds only
+      is an open question (OQ-90).
     - **Code layout.** At 1,000 types an exact copy of the floor's code measured 3.0 ns slower than the floor itself under the JIT
       (17.2 against 14.2 ns), so differences of a few nanoseconds at that size are partly where the code lands.
   With the 65,536-request sequence, where the predictor cannot learn the order, Keryx measured 9.4 ns under the JIT against the floor's
-  9.6 ns, and 20.0 ns under NativeAOT against 9.7 ns, the extra call and the interface call. Under the JIT Keryx's is the fastest generic
-  entry point at every size. Under NativeAOT at 50 types Mediator singleton's `IMediator` (21.1 ns) is faster than Keryx's (32.8 ns);
-  at 20, 100 and 1,000 types Keryx's is faster (13.2 against 16.9, 33.9 against 37.0, 36.0 against 83.3 ns).
+  9.6 ns, and 20.0 ns under NativeAOT against 9.7 ns while the extra call was there (not measured since). What is left under NativeAOT
+  at 20 types, 0.6 ns, is the interface call, as under the JIT; why Keryx measured below the floor above the threshold was not
+  investigated (the code layout note above applies). Keryx's is the fastest generic entry point at every size under the JIT, and under
+  NativeAOT at 20, 100 and 1,000 types (4.65 against Mediator singleton's 16.3, 20.6 against 36.3, 24.1 against 85.2 ns); at 50 types
+  it measures as Mediator singleton's does (20.8 against 20.9 ns), which measured faster than Keryx's there before decision 62.
 - **Mediator 3.0.2** looks up a `FrozenDictionary` at every size. Singleton measures 16.4, 17.4, 18.1 and 32.7 ns under the JIT and
-  16.9, 21.1, 37.0 and 83.3 ns under NativeAOT (at 50 types it equals the floor there, 21.1 against 21.3 ns, and is faster than
-  Keryx's 32.8 ns), 0 B. Scoped allocates 64 B per call under the JIT and 48 B under NativeAOT at every size and grows from 70.8 to
-  228 ns (JIT) and from 85.6 to 286 ns (NativeAOT) between 20 and 1,000 types.
+  16.3, 20.9, 36.3 and 85.2 ns under NativeAOT (at 50 types it equals the floor there, 20.9 ns), 0 B. Scoped allocates 64 B per call
+  under the JIT and 48 B under NativeAOT at every size and grows from 70.8 to 228 ns (JIT) and from 90.7 to 295 ns (NativeAOT) between
+  20 and 1,000 types.
 - **MediatR 15.0.0** grows from 70.3 to 179 ns between 20 and 1,000 types, 12.90 to 18.18 times the floor, and allocates 260.8, 262,
   263.3 and 263.9 B per call at 20, 50, 100 and 1,000 types (exact, from the GC lines).
 - **ZeroAlloc.Mediator 7.0.1** is n/a, as Immediate.Handlers is: it has no generic entry point (above). The run at `5d005c2` (decision
@@ -1018,8 +1033,18 @@ Run them on their own with `--filter '*Comparison.DispatchScale*'` (and `--runti
 ### NativeAOT
 
 The same comparison scenarios also run with BenchmarkDotNet's NativeAOT toolchain on net10.0 (owner decision 29), each benchmark compiled
-ahead of time instead of JIT-compiled with tiering and Dynamic PGO. That run followed the JIT run above, from the same copy of the
-commit, with the same settings, one class at a time, each waiting for a quiet machine and watched as the JIT classes were (above):
+ahead of time instead of JIT-compiled with tiering and Dynamic PGO. The NativeAOT numbers below are from a later run of every comparison
+class, for owner decision 62 (open-questions OQ-89), which removed the verification probe's calls from the benchmark builds: on 2026-11-29
+and 30, at commit `68f4e36` with that change (a `git worktree` copy), with the same settings, one class at a time. Each run started after
+four samples 10 s apart in which no developer process outside it (dotnet, MSBuild, compilers, language servers, MCP servers, Spotlight)
+was over 20% CPU, no other process over 50% and the load average was under 6, and was watched every 3 s. The machine was in use, so a
+measurement counted only when nothing overlapped the benchmark process it came from: BenchmarkDotNet runs each benchmark case in a
+process of its own, and a class ran again for the cases still missing, as often as that took. Six classes
+also ran as before/after pairs, on a copy of `68f4e36` as committed and on the changed copy, each pair's two runs at most 11 minutes
+apart (`SendSyncDepth0` and `SendSyncDepth8` ran again as adjacent pairs on 2026-11-30, 3 minutes apart, since their first pairs'
+measurements were up to 37 minutes and two hours apart, and the tables show those); outside the dispatch-scaling classes only the
+direct call's synchronous `Send`, Keryx's (typed at depth 0, `IMediator` at depths 0 and 8) and Immediate.Handlers' moved (below). The
+JIT times beside them are the third full run's (above, at `bdaf06f`), since that step's JIT pairs measured the same:
 
 ```
 NativeAOT 10.0 : .NET 10.0.15, Arm64 NativeAOT armv8.0-a
@@ -1037,27 +1062,31 @@ in a NativeAOT build of the suite (333 benchmarks pass, MediatR's 39 are listed 
 Each cell is the JIT time and the NativeAOT time, then the bytes allocated (both, when they differ). Read the NativeAOT numbers with
 four things in mind:
 
-- In the `Send` scenarios nothing is inlined into the benchmark the way the JIT inlines it, so the direct call's synchronous `Send`
-  measures 1.34 ns at every depth: that is the floor of a NativeAOT `Send` row, and the sub-nanosecond JIT `Send` rows have no NativeAOT
-  equivalent. The `Publish` rows of the direct call and Keryx's typed overload measure under a nanosecond up to 50 handlers (the direct
-  call 0.07, 0.66, 0.66 and 0.66 ns for 1, 5, 25 and 50 handlers, Keryx 0.48, 0.68, 0.71 and 0.71 ns), so compare those by order of
-  magnitude. The direct call's `Publish` to one handler is a call that returns `default`, and BenchmarkDotNet 0.15.8 cannot measure it
-  with the job above: its pilot stage reads 0 ns for the first 16 calls and throws. So the runner gives that one benchmark's NativeAOT
+- ILC inlines less into the benchmark than the JIT does. The direct call's synchronous `Send` measures 0.49 to 0.50 ns at every depth (its
+  handler is inlined into the benchmark; 1.38 ns while the handlers still called the probe) and Keryx's typed overload 0.56 ns up to 3
+  behaviors, so these and the `Publish` rows of the direct call and Keryx's typed overload, which measure under a nanosecond up to 50
+  handlers (the direct call 0.08, 0.67, 0.68 and 0.67 ns for 1, 5, 25 and 50 handlers, Keryx 0.49, 0.72, 0.74 and 0.73 ns), are compared by
+  order of magnitude. The direct call's `Publish` to one handler is a call that returns `default`, and BenchmarkDotNet 0.15.8 cannot measure
+  it with the job above: its pilot stage reads 0 ns for the first 16 calls and throws. So the runner gives that one benchmark's NativeAOT
   job a fixed invocation count, 160,000,000 calls per iteration, which skips the pilot, the job otherwise the same (owner decision 39,
   open-questions OQ-77; its summary row shows `InvocationCount` 160000000, the others `Default`, and BenchmarkDotNet flags it as
-  indistinguishable from an empty method): 0.07 ns in this run, from the class's own run (0.04 ns in the run that proved it, 0.06 ns
-  in decision 37's). The direct call's publishes to 25, 50 and 100 handlers have the same shape; the pilot measured them in this run
-  (its first 16 calls read 10 to 284 ns per call), but the runner gives their NativeAOT jobs fixed counts too, as a safeguard, 115,000,000,
-  115,000,000 and 1,250,000 calls per iteration, about what that pilot chose (owner decision 52, open-questions OQ-81): 0.66 ns, 0.66 ns
-  and 159 ns in the run that proved it, which the table shows (0.66, 0.66 and 160 ns in this run, with the pilot).
-- The builds BenchmarkDotNet makes have the verification probe's body compiled out (owner decision 34, OQ-73: the runner sets
-  `KeryxBenchmarksProbe=false` before they build, and every comparison benchmark's setup fails a build that still has it, so CI's Dry
-  runs check it). Each handler and behavior still calls the empty `Probe.Hit()`, and under NativeAOT that call keeps ILC from inlining
-  the handler or behavior into its caller (open-questions OQ-89, open; the JIT inlines both). Decision 32's
-  run still had it under NativeAOT, where it was not compiled away as under the JIT: each handler and behavior call carried a field load
-  and a branch, so Keryx's typed `Send` grew from 1.59 to 2.67 ns between depth 0 and depth 8 and its `IMediator` `Send` from 3.26 to
-  5.19 ns. Without it they measure 1.40 to 1.42 ns and 3.08 to 3.67 ns (3.10 to 3.17 ns in decision 37's run), and the direct call's
-  floor moved from 1.49 to 1.52 ns down to 1.34 ns.
+  indistinguishable from an empty method): 0.08 ns in this run (0.04 ns in the run that proved it, 0.06 ns in decision 37's). The direct
+  call's publishes to 25, 50 and 100 handlers have the same shape; the third run's pilot measured them (its first 16 calls read 10 to 284 ns
+  per call), but the runner gives their NativeAOT jobs fixed counts too, as a safeguard, 115,000,000, 115,000,000 and 1,250,000 calls per
+  iteration, about what that pilot chose (owner decision 52, open-questions OQ-81): 0.68, 0.67 and 162 ns in this run (0.66, 0.66 and 159 ns
+  in the run that proved it).
+- The builds BenchmarkDotNet makes have no verification probe, calls included (owner decisions 34 and 62, OQ-73 and OQ-89: the runner
+  sets `KeryxBenchmarksProbe=false` before they build, under which the compiler drops every `Probe.Hit` call, and every comparison
+  benchmark's setup fails a build that still has the probe, so CI's Dry runs check it). Until decision 62 each handler and behavior
+  still called the empty `Probe.Hit()`, and under NativeAOT that call kept ILC from inlining the handler or behavior into its caller:
+  in that step's adjacent pairs the direct call's synchronous `Send` went from 1.38 to 0.49 ns at depths 0 and 8, Keryx's typed one
+  from 1.44 to 0.56 ns at depth 0 (1.43 and 1.45 ns at depth 8) and its `IMediator` one from 3.22 to 2.73 ns at depth 0 and from 3.22
+  to 2.86 ns at depth 8, Immediate.Handlers from 20.8 to 18.7 ns and from 24.8 to 23.2 ns, and Keryx's dispatch-scaling rows lost their
+  extra call ([above](#send-across-20-50-100-and-1000-request-types)); every other row of the six classes measured both ways
+  (`SendSyncDepth0` and `8`, `PublishTo1`, `RealWorldPing`, `RealWorldBehaviors`, `StreamDepth0`) stayed within its run-to-run spread,
+  for every library. Decision 32's run had the whole probe under NativeAOT: each handler and behavior
+  call carried a field load and a branch, so Keryx's typed `Send` grew from 1.59 to 2.67 ns between depth 0 and depth 8 and its
+  `IMediator` `Send` from 3.26 to 5.19 ns.
 - The behaviors and the direct call read the message type's name once per type, through `MessageName<T>` (owner decision 36, OQ-75).
   Under NativeAOT `typeof(T).Name` allocates a new string on every read (48 B for `TypicalPing`; nothing under the JIT), and in decision
   32's run the behaviors read it for both log messages while the direct call used `nameof`, which put 96 B more in every library's
@@ -1067,95 +1096,96 @@ four things in mind:
 - Under NativeAOT BenchmarkDotNet's allocation count also takes in 336 B for each `ArrayPool<T>.Shared` the benchmark process has
   used, 672 or 1,008 B per iteration: its last forced collection leaves the runtime's finalizer thread trimming the pools while it
   counts every thread's allocations (open-questions OQ-87; under the JIT the trims are done before the count starts). Divided by an
-  iteration's calls that is under 1 B, and it moves the rounded bytes per call only at about 1,400 calls per iteration: BenchmarkDotNet
-  showed Mediator's sequential publish to 100 handlers that await the query as 116,001 B and ZeroAlloc.Mediator's static class's
-  sequential and parallel ones as 123,201 B, which the table below shows as 116,000 B and 123,200 B, the GC lines less those bytes.
+  iteration's calls that is under 1 B, and it moves the rounded bytes per call only at about 1,400 calls per iteration: in this run it
+  made Mediator's four sequential publishes to 100 handlers that await the query 116,001 B and ZeroAlloc.Mediator's four publishes to
+  100 such handlers (static class and `IMediator`, sequential and parallel) 123,201 B, which the table below shows as 116,000 B and
+  123,200 B, the GC lines less those bytes.
 
 Send, synchronous handler:
 
 | Subject | 0 behaviors | 1 behavior | 3 behaviors | 8 behaviors |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written direct call | 0.03 ns → 1.34 ns · 0 B | 0.03 ns → 1.34 ns · 0 B | 0.02 ns → 1.34 ns · 0 B | 0.03 ns → 1.34 ns · 0 B |
-| **Keryx**, typed overload | 0.00 ns → 1.42 ns · 0 B | 0.00 ns → 1.41 ns · 0 B | 0.00 ns → 1.40 ns · 0 B | 0.44 ns → 1.41 ns · 0 B |
-| **Keryx**, `IMediator` | 2.44 ns → 3.08 ns · 0 B | 2.68 ns → 3.09 ns · 0 B | 2.68 ns → 3.18 ns · 0 B | 2.68 ns → 3.67 ns · 0 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 25.4 ns · 64 B → 51.5 ns · 48 B | 43.6 ns · 160 B → 78.1 ns · 128 B | 63.7 ns · 352 B → 97.9 ns · 288 B | 123 ns · 832 B → 152 ns · 688 B |
-| Mediator 3.0.2 scoped, `IMediator` | 27.4 ns · 64 B → 54.4 ns · 48 B | 44.3 ns · 160 B → 81.8 ns · 128 B | 66.3 ns · 352 B → 100 ns · 288 B | 119 ns · 832 B → 159 ns · 688 B |
-| Mediator 3.0.2 singleton, `Mediator` class | 0.37 ns → 1.97 ns · 0 B | 1.42 ns → 2.90 ns · 0 B | 5.39 ns → 5.57 ns · 0 B | 13.8 ns → 18.2 ns · 0 B |
-| Mediator 3.0.2 singleton, `IMediator` | 4.10 ns → 4.81 ns · 0 B | 4.80 ns → 5.89 ns · 0 B | 8.63 ns → 8.87 ns · 0 B | 17.2 ns → 20.5 ns · 0 B |
+| Hand-written direct call | 0.03 ns → 0.49 ns · 0 B | 0.03 ns → 0.50 ns · 0 B | 0.02 ns → 0.50 ns · 0 B | 0.03 ns → 0.49 ns · 0 B |
+| **Keryx**, typed overload | 0.00 ns → 0.56 ns · 0 B | 0.00 ns → 0.56 ns · 0 B | 0.00 ns → 0.56 ns · 0 B | 0.44 ns → 1.45 ns · 0 B |
+| **Keryx**, `IMediator` | 2.44 ns → 2.73 ns · 0 B | 2.68 ns → 2.77 ns · 0 B | 2.68 ns → 2.81 ns · 0 B | 2.68 ns → 2.86 ns · 0 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 25.4 ns · 64 B → 53.5 ns · 48 B | 43.6 ns · 160 B → 80.1 ns · 128 B | 63.7 ns · 352 B → 98.3 ns · 288 B | 123 ns · 832 B → 158 ns · 688 B |
+| Mediator 3.0.2 scoped, `IMediator` | 27.4 ns · 64 B → 55.8 ns · 48 B | 44.3 ns · 160 B → 82.6 ns · 128 B | 66.3 ns · 352 B → 102 ns · 288 B | 119 ns · 832 B → 160 ns · 688 B |
+| Mediator 3.0.2 singleton, `Mediator` class | 0.37 ns → 2.01 ns · 0 B | 1.42 ns → 2.93 ns · 0 B | 5.39 ns → 5.69 ns · 0 B | 13.8 ns → 17.9 ns · 0 B |
+| Mediator 3.0.2 singleton, `IMediator` | 4.10 ns → 4.84 ns · 0 B | 4.80 ns → 5.99 ns · 0 B | 8.63 ns → 8.94 ns · 0 B | 17.2 ns → 20.6 ns · 0 B |
 | MediatR 15.0.0, `IMediator` | 31.9 ns · 200 B → n/a | 68.8 ns · 440 B → n/a | 101 ns · 728 B → n/a | 186 ns · 1,448 B → n/a |
-| Immediate.Handlers 4.4.0, `Handler` class | 7.33 ns → 20.7 ns · 0 B | 8.07 ns → 19.9 ns · 0 B | 9.50 ns → 20.7 ns · 0 B | 13.8 ns → 24.8 ns · 0 B |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 10.7 ns → 17.9 ns · 0 B | 9.18 ns → 18.4 ns · 0 B | 8.37 ns → 19.7 ns · 0 B | 13.5 ns → 25.5 ns · 0 B |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 21.6 ns → 39.5 ns · 24 B | 22.0 ns → 40.7 ns · 24 B | 21.6 ns → 44.5 ns · 24 B | 24.0 ns → 47.7 ns · 24 B |
+| Immediate.Handlers 4.4.0, `Handler` class | 7.33 ns → 18.7 ns · 0 B | 8.07 ns → 18.8 ns · 0 B | 9.50 ns → 19.9 ns · 0 B | 13.8 ns → 23.2 ns · 0 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 10.7 ns → 18.3 ns · 0 B | 9.18 ns → 18.6 ns · 0 B | 8.37 ns → 20.3 ns · 0 B | 13.5 ns → 25.8 ns · 0 B |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 21.6 ns → 39.2 ns · 24 B | 22.0 ns → 41.4 ns · 24 B | 21.6 ns → 43.8 ns · 24 B | 24.0 ns → 48.8 ns · 24 B |
 
 Send, handler awaits `Task.Yield()` (the time is the thread-pool hop under both runtimes; compare the allocations):
 
 | Subject | 0 behaviors | 1 behavior | 3 behaviors | 8 behaviors |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written direct call | 931 ns → 895 ns · 113 B | 844 ns · 113 B → 836 ns · 114 B | 966 ns · 112 B → 759 ns · 113 B | 886 ns → 765 ns · 113 B |
-| **Keryx**, typed overload | 1,129 ns · 112 B → 811 ns · 113 B | 1,064 ns → 792 ns · 113 B | 1,069 ns → 779 ns · 113 B | 1,133 ns → 771 ns · 113 B |
-| **Keryx**, `IMediator` | 862 ns → 748 ns · 113 B | 925 ns → 1,050 ns · 113 B | 946 ns → 788 ns · 113 B | 878 ns → 810 ns · 113 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 866 ns · 176 B → 866 ns · 162 B | 838 ns · 272 B → 822 ns · 240 B | 856 ns · 464 B → 853 ns · 400 B | 917 ns · 944 B → 875 ns · 800 B |
-| Mediator 3.0.2 scoped, `IMediator` | 905 ns · 177 B → 794 ns · 161 B | 919 ns · 273 B → 829 ns · 240 B | 948 ns · 464 B → 843 ns · 400 B | 881 ns · 944 B → 868 ns · 800 B |
-| Mediator 3.0.2 singleton, `Mediator` class | 856 ns → 776 ns · 113 B | 850 ns → 770 ns · 113 B | 820 ns · 113 B → 849 ns · 114 B | 849 ns → 765 ns · 113 B |
-| Mediator 3.0.2 singleton, `IMediator` | 878 ns → 760 ns · 113 B | 852 ns → 821 ns · 113 B | 846 ns → 778 ns · 113 B | 890 ns → 752 ns · 113 B |
+| Hand-written direct call | 931 ns → 890 ns · 113 B | 844 ns · 113 B → 863 ns · 114 B | 966 ns · 112 B → 874 ns · 113 B | 886 ns · 113 B → 890 ns · 114 B |
+| **Keryx**, typed overload | 1,129 ns · 112 B → 862 ns · 113 B | 1,064 ns → 858 ns · 113 B | 1,069 ns → 925 ns · 113 B | 1,133 ns → 876 ns · 113 B |
+| **Keryx**, `IMediator` | 862 ns → 885 ns · 113 B | 925 ns → 866 ns · 113 B | 946 ns → 876 ns · 113 B | 878 ns → 845 ns · 113 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 866 ns · 176 B → 868 ns · 161 B | 838 ns · 272 B → 945 ns · 240 B | 856 ns · 464 B → 968 ns · 400 B | 917 ns · 944 B → 945 ns · 800 B |
+| Mediator 3.0.2 scoped, `IMediator` | 905 ns · 177 B → 910 ns · 162 B | 919 ns · 273 B → 946 ns · 240 B | 948 ns · 464 B → 945 ns · 400 B | 881 ns · 944 B → 1,015 ns · 800 B |
+| Mediator 3.0.2 singleton, `Mediator` class | 856 ns → 880 ns · 113 B | 850 ns → 887 ns · 113 B | 820 ns → 879 ns · 113 B | 849 ns → 849 ns · 113 B |
+| Mediator 3.0.2 singleton, `IMediator` | 878 ns → 896 ns · 113 B | 852 ns · 113 B → 943 ns · 114 B | 846 ns → 879 ns · 113 B | 890 ns → 835 ns · 113 B |
 | MediatR 15.0.0, `IMediator` | 804 ns · 232 B → n/a | 806 ns · 472 B → n/a | 842 ns · 760 B → n/a | 889 ns · 1,480 B → n/a |
-| Immediate.Handlers 4.4.0, `Handler` class | 992 ns · 371 B → 873 ns · 372 B | 893 ns → 871 ns · 372 B | 1,006 ns · 372 B → 836 ns · 374 B | 875 ns · 368 B → 838 ns · 373 B |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 887 ns · 245 B → 816 ns · 246 B | 907 ns · 244 B → 834 ns · 245 B | 922 ns · 243 B → 838 ns · 246 B | 919 ns · 244 B → 835 ns · 245 B |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 856 ns · 279 B → 834 ns · 278 B | 832 ns → 822 ns · 279 B | 968 ns · 278 B → 863 ns · 279 B | 916 ns · 278 B → 841 ns · 279 B |
+| Immediate.Handlers 4.4.0, `Handler` class | 992 ns → 1,015 ns · 371 B | 893 ns · 372 B → 998 ns · 369 B | 1,006 ns · 372 B → 966 ns · 370 B | 875 ns · 368 B → 936 ns · 374 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 887 ns · 245 B → 914 ns · 246 B | 907 ns · 244 B → 966 ns · 246 B | 922 ns · 243 B → 939 ns · 247 B | 919 ns · 244 B → 903 ns · 246 B |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 856 ns → 951 ns · 279 B | 832 ns → 916 ns · 279 B | 968 ns · 278 B → 963 ns · 279 B | 916 ns · 278 B → 914 ns · 279 B |
 
 Send of an `IRequest`, handler awaits `Task.Yield()` (Keryx only):
 
 | Subject | `async ValueTask` handler | `async Task` handler |
 | --- | ---: | ---: |
-| Hand-written direct call | 862 ns → 765 ns · 97 B | 796 ns → 676 ns · 96 B |
-| **Keryx**, typed overload | 1,180 ns → 819 ns · 96 B | 1,169 ns → 839 ns · 96 B |
-| **Keryx**, `IMediator` | 897 ns → 815 ns · 96 B | 926 ns → 835 ns · 96 B |
+| Hand-written direct call | 862 ns → 861 ns · 97 B | 796 ns → 810 ns · 96 B |
+| **Keryx**, typed overload | 1,180 ns → 941 ns · 96 B | 1,169 ns → 915 ns · 96 B |
+| **Keryx**, `IMediator` | 897 ns → 905 ns · 96 B | 926 ns → 914 ns · 96 B |
 
 Stream of 100 items:
 
 | Subject | 0 stream behaviors | 3 stream behaviors |
 | --- | ---: | ---: |
-| Hand-written direct call | 630 ns → 926 ns · 120 B | 624 ns → 911 ns · 120 B |
-| **Keryx**, typed overload | 630 ns → 936 ns · 120 B | 2,744 ns → 4,152 ns · 648 B |
-| **Keryx**, `IMediator` | 630 ns → 920 ns · 120 B | 2,730 ns → 4,226 ns · 648 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 658 ns · 184 B → 955 ns · 168 B | 2,772 ns · 1,048 B → 4,121 ns · 984 B |
-| Mediator 3.0.2 scoped, `IMediator` | 644 ns · 184 B → 984 ns · 168 B | 2,768 ns · 1,048 B → 4,331 ns · 984 B |
-| Mediator 3.0.2 singleton, `Mediator` class | 631 ns → 936 ns · 120 B | 2,695 ns → 4,186 ns · 696 B |
-| Mediator 3.0.2 singleton, `IMediator` | 632 ns → 908 ns · 120 B | 2,706 ns → 4,137 ns · 696 B |
+| Hand-written direct call | 630 ns → 913 ns · 120 B | 624 ns → 959 ns · 120 B |
+| **Keryx**, typed overload | 630 ns → 908 ns · 120 B | 2,744 ns → 4,155 ns · 648 B |
+| **Keryx**, `IMediator` | 630 ns → 913 ns · 120 B | 2,730 ns → 4,167 ns · 648 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 658 ns · 184 B → 970 ns · 168 B | 2,772 ns · 1,048 B → 4,418 ns · 984 B |
+| Mediator 3.0.2 scoped, `IMediator` | 644 ns · 184 B → 985 ns · 168 B | 2,768 ns · 1,048 B → 4,183 ns · 984 B |
+| Mediator 3.0.2 singleton, `Mediator` class | 631 ns → 919 ns · 120 B | 2,695 ns → 4,538 ns · 696 B |
+| Mediator 3.0.2 singleton, `IMediator` | 632 ns → 931 ns · 120 B | 2,706 ns → 4,271 ns · 696 B |
 | MediatR 15.0.0, `IMediator` | 1,299 ns · 512 B → n/a | 7,304 ns · 2,336 B → n/a |
-| Immediate.Handlers 4.4.0, `Handler` class | 617 ns → 943 ns · 120 B | 2,704 ns → 4,342 ns · 672 B |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 637 ns → 908 ns · 120 B | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 653 ns → 944 ns · 144 B | n/a |
+| Immediate.Handlers 4.4.0, `Handler` class | 617 ns → 922 ns · 120 B | 2,704 ns → 4,230 ns · 672 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 637 ns → 925 ns · 120 B | n/a |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 653 ns → 930 ns · 144 B | n/a |
 
 Publish, sequential, synchronous handlers:
 
 | Subject | 1 handler | 5 handlers |
 | --- | ---: | ---: |
-| Hand-written direct call | 0.01 ns → 0.07 ns · 0 B | 0.64 ns → 0.66 ns · 0 B |
-| **Keryx**, typed overload | 0.50 ns → 0.48 ns · 0 B | 0.33 ns → 0.68 ns · 0 B |
-| **Keryx**, `IMediator` | 3.26 ns → 6.20 ns · 0 B | 3.16 ns → 6.36 ns · 0 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 16.1 ns → 41.0 ns · 0 B | 32.9 ns → 55.0 ns · 0 B |
-| Mediator 3.0.2 scoped, `IMediator` | 17.1 ns → 43.1 ns · 0 B | 25.0 ns → 56.6 ns · 0 B |
-| Mediator 3.0.2 singleton, `Mediator` class | 2.52 ns → 11.3 ns · 0 B | 14.9 ns → 21.4 ns · 0 B |
-| Mediator 3.0.2 singleton, `IMediator` | 9.00 ns → 16.0 ns · 0 B | 19.3 ns → 23.5 ns · 0 B |
+| Hand-written direct call | 0.01 ns → 0.08 ns · 0 B | 0.64 ns → 0.67 ns · 0 B |
+| **Keryx**, typed overload | 0.50 ns → 0.49 ns · 0 B | 0.33 ns → 0.72 ns · 0 B |
+| **Keryx**, `IMediator` | 3.26 ns → 6.28 ns · 0 B | 3.16 ns → 6.53 ns · 0 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 16.1 ns → 43.5 ns · 0 B | 32.9 ns → 56.3 ns · 0 B |
+| Mediator 3.0.2 scoped, `IMediator` | 17.1 ns → 44.1 ns · 0 B | 25.0 ns → 59.6 ns · 0 B |
+| Mediator 3.0.2 singleton, `Mediator` class | 2.52 ns → 11.3 ns · 0 B | 14.9 ns → 21.7 ns · 0 B |
+| Mediator 3.0.2 singleton, `IMediator` | 9.00 ns → 14.8 ns · 0 B | 19.3 ns → 25.2 ns · 0 B |
 | MediatR 15.0.0, `IMediator` | 116 ns · 768 B → n/a | 290 ns · 1,728 B → n/a |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 11.5 ns → 16.5 ns · 0 B | 13.5 ns → 18.3 ns · 0 B |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 18.9 ns → 54.3 ns · 24 B | 55.5 ns → 165 ns · 120 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 11.5 ns → 16.8 ns · 0 B | 13.5 ns → 18.6 ns · 0 B |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 18.9 ns → 54.2 ns · 24 B | 55.5 ns → 165 ns · 120 B |
 
 Publish to 25, 50 and 100 synchronous handlers:
 
 | Subject | 25 handlers | 50 handlers | 100 handlers |
 | --- | ---: | ---: | ---: |
-| Hand-written direct call | 0.55 ns → 0.66 ns · 0 B | 0.55 ns → 0.66 ns · 0 B | 197 ns → 159 ns · 0 B |
-| **Keryx**, typed overload | 0.44 ns → 0.71 ns · 0 B | 56.6 ns → 0.71 ns · 0 B | 272 ns → 277 ns · 0 B |
-| **Keryx**, `IMediator` | 3.45 ns → 7.98 ns · 0 B | 58.0 ns → 7.90 ns · 0 B | 277 ns → 285 ns · 0 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 101 ns → 151 ns · 0 B | 190 ns → 421 ns · 0 B | 381 ns → 2,218 ns · 0 B |
-| Mediator 3.0.2 scoped, `IMediator` | 98.4 ns → 156 ns · 0 B | 183 ns → 425 ns · 0 B | 367 ns → 2,213 ns · 0 B |
-| Mediator 3.0.2 singleton, `Mediator` class | 76.6 ns → 118 ns · 0 B | 164 ns → 385 ns · 0 B | 340 ns → 2,174 ns · 0 B |
-| Mediator 3.0.2 singleton, `IMediator` | 83.3 ns → 120 ns · 0 B | 167 ns → 387 ns · 0 B | 340 ns → 2,184 ns · 0 B |
+| Hand-written direct call | 0.55 ns → 0.68 ns · 0 B | 0.55 ns → 0.67 ns · 0 B | 197 ns → 162 ns · 0 B |
+| **Keryx**, typed overload | 0.44 ns → 0.74 ns · 0 B | 56.6 ns → 0.73 ns · 0 B | 272 ns → 281 ns · 0 B |
+| **Keryx**, `IMediator` | 3.45 ns → 8.11 ns · 0 B | 58.0 ns → 8.00 ns · 0 B | 277 ns → 290 ns · 0 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 101 ns → 163 ns · 0 B | 190 ns → 444 ns · 0 B | 381 ns → 2,263 ns · 0 B |
+| Mediator 3.0.2 scoped, `IMediator` | 98.4 ns → 159 ns · 0 B | 183 ns → 441 ns · 0 B | 367 ns → 2,258 ns · 0 B |
+| Mediator 3.0.2 singleton, `Mediator` class | 76.6 ns → 120 ns · 0 B | 164 ns → 403 ns · 0 B | 340 ns → 2,219 ns · 0 B |
+| Mediator 3.0.2 singleton, `IMediator` | 83.3 ns → 122 ns · 0 B | 167 ns → 403 ns · 0 B | 340 ns → 2,212 ns · 0 B |
 | MediatR 15.0.0, `IMediator` | 1,449 ns · 6,944 B → n/a | 2,898 ns · 13,472 B → n/a | 5,990 ns · 26,512 B → n/a |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 19.1 ns → 34.7 ns · 0 B | 93.4 ns → 88.7 ns · 0 B | 291 ns → 338 ns · 0 B |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 283 ns → 740 ns · 600 B | 619 ns → 1,672 ns · 1,200 B | 1,205 ns → 3,794 ns · 2,400 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 19.1 ns → 35.7 ns · 0 B | 93.4 ns → 90.1 ns · 0 B | 291 ns → 341 ns · 0 B |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 283 ns → 750 ns · 600 B | 619 ns → 1,716 ns · 1,200 B | 1,205 ns → 3,645 ns · 2,400 B |
 
 The dispatch-scaling classes' NativeAOT rows are in their own tables, beside the JIT rows
 ([above](#send-across-20-50-100-and-1000-request-types)).
@@ -1164,101 +1194,101 @@ Real-world requests (`Ping`, from the long-lived scope and per request, the beha
 
 | Subject | `Ping` | `Ping`, scope per request | Behaviors | Behaviors, scope per request | SQLite query |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Hand-written direct call | 2.20 ns → 3.38 ns · 32 B | 49.9 ns → 82.7 ns · 368 B | 117 ns → 133 ns · 520 B | 212 ns · 920 B → 319 ns · 968 B | 1,275 ns · 1,144 B → 1,309 ns · 1,128 B |
-| **Keryx**, typed overload | 2.27 ns → 3.33 ns · 32 B | 29.9 ns → 54.2 ns · 192 B | 122 ns → 147 ns · 520 B | 268 ns → 385 ns · 1,048 B | 1,305 ns · 1,144 B → 1,305 ns · 1,128 B |
-| **Keryx**, `IMediator` | 5.77 ns → 4.95 ns · 32 B | 34.2 ns → 56.7 ns · 192 B | 126 ns → 150 ns · 520 B | 269 ns → 389 ns · 1,048 B | 1,271 ns · 1,144 B → 1,296 ns · 1,128 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 30.6 ns · 96 B → 53.8 ns · 80 B | 91.4 ns · 472 B → 186 ns · 488 B | 195 ns · 776 B → 243 ns · 728 B | 380 ns · 1,648 B → 676 ns · 1,728 B | 1,319 ns · 1,208 B → 1,382 ns · 1,176 B |
-| Mediator 3.0.2 scoped, `IMediator` | 30.2 ns · 96 B → 57.8 ns · 80 B | 95.9 ns · 472 B → 192 ns · 488 B | 193 ns · 776 B → 248 ns · 728 B | 382 ns · 1,648 B → 668 ns · 1,728 B | 1,321 ns · 1,208 B → 1,408 ns · 1,176 B |
-| Mediator 3.0.2 singleton, `Mediator` class | 2.94 ns → 3.66 ns · 32 B | 24.9 ns → 39.0 ns · 160 B | n/a | n/a | 1,265 ns · 1,144 B → 1,293 ns · 1,128 B |
-| Mediator 3.0.2 singleton, `IMediator` | 7.70 ns → 6.41 ns · 32 B | 31.9 ns → 44.0 ns · 160 B | n/a | n/a | 1,293 ns · 1,144 B → 1,329 ns · 1,128 B |
+| Hand-written direct call | 2.20 ns → 3.48 ns · 32 B | 49.9 ns → 83.3 ns · 368 B | 117 ns → 139 ns · 520 B | 212 ns · 920 B → 324 ns · 968 B | 1,275 ns · 1,144 B → 1,300 ns · 1,128 B |
+| **Keryx**, typed overload | 2.27 ns → 3.51 ns · 32 B | 29.9 ns → 54.8 ns · 192 B | 122 ns → 153 ns · 520 B | 268 ns → 399 ns · 1,048 B | 1,305 ns · 1,144 B → 1,310 ns · 1,128 B |
+| **Keryx**, `IMediator` | 5.77 ns → 4.92 ns · 32 B | 34.2 ns → 58.2 ns · 192 B | 126 ns → 156 ns · 520 B | 269 ns → 404 ns · 1,048 B | 1,271 ns · 1,144 B → 1,333 ns · 1,128 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 30.6 ns · 96 B → 56.3 ns · 80 B | 91.4 ns · 472 B → 186 ns · 488 B | 195 ns · 776 B → 246 ns · 728 B | 380 ns · 1,648 B → 673 ns · 1,728 B | 1,319 ns · 1,208 B → 1,395 ns · 1,176 B |
+| Mediator 3.0.2 scoped, `IMediator` | 30.2 ns · 96 B → 59.7 ns · 80 B | 95.9 ns · 472 B → 193 ns · 488 B | 193 ns · 776 B → 260 ns · 728 B | 382 ns · 1,648 B → 683 ns · 1,728 B | 1,321 ns · 1,208 B → 1,435 ns · 1,176 B |
+| Mediator 3.0.2 singleton, `Mediator` class | 2.94 ns → 3.69 ns · 32 B | 24.9 ns → 39.2 ns · 160 B | n/a | n/a | 1,265 ns · 1,144 B → 1,353 ns · 1,128 B |
+| Mediator 3.0.2 singleton, `IMediator` | 7.70 ns → 6.30 ns · 32 B | 31.9 ns → 44.4 ns · 160 B | n/a | n/a | 1,293 ns · 1,144 B → 1,312 ns · 1,128 B |
 | MediatR 15.0.0, `IMediator` | 35.6 ns · 232 B → n/a | 73.9 ns · 432 B → n/a | 255 ns · 1,176 B → n/a | 324 ns · 1,608 B → n/a | 1,324 ns · 1,344 B → n/a |
-| Immediate.Handlers 4.4.0, `Handler` class | 11.2 ns → 19.8 ns · 32 B | 79.3 ns · 400 B → 139 ns · 432 B | 136 ns → 166 ns · 520 B | 297 ns · 1,400 B → 470 ns · 1,544 B | 1,298 ns · 1,144 B → 1,329 ns · 1,128 B |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 19.6 ns → 20.4 ns · 32 B | n/a | n/a | n/a | 1,298 ns · 1,168 B → 1,383 ns · 1,184 B |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 22.0 ns → 41.7 ns · 56 B | 50.0 ns · 208 B → 123 ns · 240 B | 181 ns · 544 B → 273 ns · 576 B | 250 ns · 928 B → 424 ns · 992 B | 1,279 ns · 1,168 B → 1,378 ns · 1,184 B |
+| Immediate.Handlers 4.4.0, `Handler` class | 11.2 ns → 18.8 ns · 32 B | 79.3 ns · 400 B → 138 ns · 432 B | 136 ns → 170 ns · 520 B | 297 ns · 1,400 B → 478 ns · 1,544 B | 1,298 ns · 1,144 B → 1,351 ns · 1,128 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 19.6 ns → 20.2 ns · 32 B | n/a | n/a | n/a | 1,298 ns · 1,168 B → 1,388 ns · 1,184 B |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 22.0 ns → 42.4 ns · 56 B | 50.0 ns · 208 B → 123 ns · 240 B | 181 ns · 544 B → 284 ns · 576 B | 250 ns · 928 B → 435 ns · 992 B | 1,279 ns · 1,168 B → 1,409 ns · 1,184 B |
 
 Real-world publish per request scope:
 
 | Subject | 1 handler | 5 handlers | 1 handler + behavior | 5 handlers + behavior |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written direct call | 122 ns · 456 B → 223 ns · 528 B | 443 ns · 1,232 B → 772 ns · 1,496 B | 200 ns · 608 B → 319 ns · 688 B | 513 ns · 1,384 B → 869 ns · 1,656 B |
-| **Keryx**, typed overload | 144 ns → 225 ns · 560 B | 316 ns → 421 ns · 816 B | 220 ns → 309 ns · 704 B | 392 ns → 521 ns · 960 B |
-| **Keryx**, `IMediator` | 149 ns → 229 ns · 560 B | 312 ns → 428 ns · 816 B | 225 ns → 316 ns · 704 B | 392 ns → 518 ns · 960 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 239 ns · 888 B → 484 ns · 960 B | 675 ns · 2,104 B → 1,301 ns · 2,336 B | n/a | n/a |
-| Mediator 3.0.2 scoped, `IMediator` | 243 ns · 888 B → 495 ns · 960 B | 688 ns · 2,104 B → 1,319 ns · 2,336 B | n/a | n/a |
+| Hand-written direct call | 122 ns · 456 B → 226 ns · 528 B | 443 ns · 1,232 B → 792 ns · 1,496 B | 200 ns · 608 B → 327 ns · 688 B | 513 ns · 1,384 B → 893 ns · 1,656 B |
+| **Keryx**, typed overload | 144 ns → 224 ns · 560 B | 316 ns → 424 ns · 816 B | 220 ns → 313 ns · 704 B | 392 ns → 518 ns · 960 B |
+| **Keryx**, `IMediator` | 149 ns → 232 ns · 560 B | 312 ns → 430 ns · 816 B | 225 ns → 323 ns · 704 B | 392 ns → 521 ns · 960 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 239 ns · 888 B → 493 ns · 960 B | 675 ns · 2,104 B → 1,329 ns · 2,336 B | n/a | n/a |
+| Mediator 3.0.2 scoped, `IMediator` | 243 ns · 888 B → 500 ns · 960 B | 688 ns · 2,104 B → 1,347 ns · 2,336 B | n/a | n/a |
 | MediatR 15.0.0, `IMediator` | 238 ns · 1,248 B → n/a | 658 ns · 2,496 B → n/a | n/a | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 126 ns · 456 B → 261 ns · 528 B | 364 ns · 840 B → 761 ns · 1,072 B | n/a | n/a |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 126 ns · 456 B → 262 ns · 528 B | 364 ns · 840 B → 788 ns · 1,072 B | n/a | n/a |
 
 Real-world publish per request scope, 25, 50 and 100 handlers:
 
 | Subject | 25 handlers | 50 handlers | 100 handlers | 25 handlers + behavior | 50 handlers + behavior | 100 handlers + behavior |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hand-written direct call | 1,981 ns · 5,792 B → 3,477 ns · 7,016 B | 4,124 ns · 12,360 B → 7,083 ns · 14,784 B | 8,586 ns · 26,280 B → 14.50 µs · 31,104 B | 2,078 ns · 5,952 B → 3,615 ns · 7,184 B | 4,220 ns · 12,520 B → 7,086 ns · 14,952 B | 8,745 ns · 26,448 B → 14.67 µs · 31,280 B |
-| **Keryx**, typed overload | 1,136 ns → 1,403 ns · 2,112 B | 2,240 ns → 2,617 ns · 3,712 B | 4,615 ns → 5,231 ns · 6,912 B | 1,219 ns → 1,499 ns · 2,256 B | 2,329 ns → 2,708 ns · 3,856 B | 4,751 ns → 5,380 ns · 7,064 B |
-| **Keryx**, `IMediator` | 1,125 ns → 1,398 ns · 2,112 B | 2,222 ns → 2,610 ns · 3,712 B | 4,505 ns → 5,273 ns · 6,912 B | 1,209 ns → 1,500 ns · 2,256 B | 2,253 ns → 2,697 ns · 3,856 B | 4,655 ns → 5,393 ns · 7,064 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 3,138 ns · 9,832 B → 5,758 ns · 10,865 B | 6,799 ns · 21,152 B → 12.41 µs · 23,186 B | 16.78 µs · 45,368 B → 26.69 µs · 49,403 B | n/a | n/a | n/a |
-| Mediator 3.0.2 scoped, `IMediator` | 3,067 ns · 9,832 B → 5,792 ns · 10,865 B | 6,816 ns · 21,152 B → 12.43 µs · 23,186 B | 17.11 µs · 45,368 B → 27.04 µs · 49,405 B | n/a | n/a | n/a |
+| Hand-written direct call | 1,981 ns · 5,792 B → 3,498 ns · 7,016 B | 4,124 ns · 12,360 B → 7,063 ns · 14,784 B | 8,586 ns · 26,280 B → 14.77 µs · 31,104 B | 2,078 ns · 5,952 B → 3,508 ns · 7,184 B | 4,220 ns · 12,520 B → 7,154 ns · 14,952 B | 8,745 ns · 26,448 B → 14.63 µs · 31,280 B |
+| **Keryx**, typed overload | 1,136 ns → 1,400 ns · 2,112 B | 2,240 ns → 2,621 ns · 3,712 B | 4,615 ns → 5,304 ns · 6,912 B | 1,219 ns → 1,479 ns · 2,256 B | 2,329 ns → 2,767 ns · 3,856 B | 4,751 ns → 5,421 ns · 7,064 B |
+| **Keryx**, `IMediator` | 1,125 ns → 1,404 ns · 2,112 B | 2,222 ns → 2,621 ns · 3,712 B | 4,505 ns → 5,304 ns · 6,912 B | 1,209 ns → 1,570 ns · 2,256 B | 2,253 ns → 2,732 ns · 3,856 B | 4,655 ns → 5,343 ns · 7,064 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 3,138 ns · 9,832 B → 5,793 ns · 10,865 B | 6,799 ns · 21,152 B → 12.00 µs · 23,186 B | 16.78 µs · 45,368 B → 27.60 µs · 49,405 B | n/a | n/a | n/a |
+| Mediator 3.0.2 scoped, `IMediator` | 3,067 ns · 9,832 B → 5,832 ns · 10,865 B | 6,816 ns · 21,152 B → 11.88 µs · 23,186 B | 17.11 µs · 45,368 B → 27.53 µs · 49,403 B | n/a | n/a | n/a |
 | MediatR 15.0.0, `IMediator` | 2,972 ns · 9,152 B → n/a | 6,244 ns · 17,480 B → n/a | 13.06 µs · 34,120 B → n/a | n/a | n/a | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 1,687 ns · 2,760 B → 3,282 ns · 3,792 B | 3,322 ns · 5,160 B → 6,404 ns · 7,192 B | 6,956 ns · 9,960 B → 13.61 µs · 13,992 B | n/a | n/a | n/a |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 1,687 ns · 2,760 B → 3,318 ns · 3,792 B | 3,322 ns · 5,160 B → 6,427 ns · 7,192 B | 6,956 ns · 9,960 B → 13.76 µs · 13,992 B | n/a | n/a | n/a |
 
 Real-world publish to handlers that await the SQLite query:
 
 | Subject | Sequential, 1 handler | Sequential, 5 handlers | Parallel, 1 handler | Parallel, 5 handlers |
 | --- | ---: | ---: | ---: | ---: |
-| Hand-written direct call | 1,312 ns · 1,176 B → 1,364 ns · 1,160 B | 6,630 ns · 5,880 B → 6,921 ns · 5,800 B | 1,325 ns · 1,176 B → 1,377 ns · 1,160 B | 6,832 ns · 5,880 B → 6,886 ns · 5,800 B |
-| **Keryx**, typed overload | 1,365 ns · 1,176 B → 1,379 ns · 1,160 B | 6,801 ns · 5,880 B → 6,975 ns · 5,800 B | 1,358 ns · 1,176 B → 1,386 ns · 1,160 B | 6,742 ns · 5,880 B → 6,930 ns · 5,800 B |
-| **Keryx**, `IMediator` | 1,342 ns · 1,176 B → 1,384 ns · 1,160 B | 6,620 ns · 5,880 B → 6,778 ns · 5,800 B | 1,355 ns · 1,176 B → 1,392 ns · 1,160 B | 6,692 ns · 5,880 B → 6,912 ns · 5,800 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 1,355 ns · 1,176 B → 1,443 ns · 1,160 B | 6,770 ns · 5,880 B → 6,891 ns · 5,800 B | n/a | n/a |
-| Mediator 3.0.2 scoped, `IMediator` | 1,356 ns · 1,176 B → 1,459 ns · 1,160 B | 6,792 ns · 5,880 B → 7,091 ns · 5,800 B | n/a | n/a |
-| Mediator 3.0.2 singleton, `Mediator` class | 1,321 ns · 1,176 B → 1,400 ns · 1,160 B | 6,710 ns · 5,880 B → 7,015 ns · 5,800 B | 1,339 ns · 1,176 B → 1,407 ns · 1,160 B | 6,669 ns · 5,880 B → 7,015 ns · 5,800 B |
-| Mediator 3.0.2 singleton, `IMediator` | 1,349 ns · 1,176 B → 1,418 ns · 1,160 B | 6,680 ns · 5,880 B → 6,849 ns · 5,800 B | 1,334 ns · 1,176 B → 1,383 ns · 1,160 B | 6,778 ns · 5,880 B → 7,001 ns · 5,800 B |
+| Hand-written direct call | 1,312 ns · 1,176 B → 1,406 ns · 1,160 B | 6,630 ns · 5,880 B → 6,909 ns · 5,800 B | 1,325 ns · 1,176 B → 1,401 ns · 1,160 B | 6,832 ns · 5,880 B → 6,885 ns · 5,800 B |
+| **Keryx**, typed overload | 1,365 ns · 1,176 B → 1,407 ns · 1,160 B | 6,801 ns · 5,880 B → 7,015 ns · 5,800 B | 1,358 ns · 1,176 B → 1,393 ns · 1,160 B | 6,742 ns · 5,880 B → 6,970 ns · 5,800 B |
+| **Keryx**, `IMediator` | 1,342 ns · 1,176 B → 1,424 ns · 1,160 B | 6,620 ns · 5,880 B → 7,058 ns · 5,800 B | 1,355 ns · 1,176 B → 1,392 ns · 1,160 B | 6,692 ns · 5,880 B → 6,992 ns · 5,800 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 1,355 ns · 1,176 B → 1,464 ns · 1,160 B | 6,770 ns · 5,880 B → 7,074 ns · 5,800 B | n/a | n/a |
+| Mediator 3.0.2 scoped, `IMediator` | 1,356 ns · 1,176 B → 1,473 ns · 1,160 B | 6,792 ns · 5,880 B → 7,228 ns · 5,800 B | n/a | n/a |
+| Mediator 3.0.2 singleton, `Mediator` class | 1,321 ns · 1,176 B → 1,406 ns · 1,160 B | 6,710 ns · 5,880 B → 7,166 ns · 5,800 B | 1,339 ns · 1,176 B → 1,420 ns · 1,160 B | 6,669 ns · 5,880 B → 6,964 ns · 5,800 B |
+| Mediator 3.0.2 singleton, `IMediator` | 1,349 ns · 1,176 B → 1,399 ns · 1,160 B | 6,680 ns · 5,880 B → 7,186 ns · 5,800 B | 1,334 ns · 1,176 B → 1,430 ns · 1,160 B | 6,778 ns · 5,880 B → 6,938 ns · 5,800 B |
 | MediatR 15.0.0, `IMediator` | 1,507 ns · 1,952 B → n/a | 7,129 ns · 7,648 B → n/a | 1,526 ns · 2,232 B → n/a | 7,398 ns · 8,032 B → n/a |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 1,358 ns · 1,208 B → 1,472 ns · 1,232 B | 6,851 ns · 6,040 B → 7,418 ns · 6,160 B | 1,364 ns · 1,208 B → 1,494 ns · 1,232 B | 6,895 ns · 6,040 B → 7,378 ns · 6,160 B |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 1,369 ns · 1,208 B → 1,504 ns · 1,232 B | 7,030 ns · 6,040 B → 7,482 ns · 6,160 B | 1,389 ns · 1,208 B → 1,502 ns · 1,232 B | 6,798 ns · 6,040 B → 7,353 ns · 6,160 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 1,358 ns · 1,208 B → 1,475 ns · 1,232 B | 6,851 ns · 6,040 B → 7,563 ns · 6,160 B | 1,364 ns · 1,208 B → 1,485 ns · 1,232 B | 6,895 ns · 6,040 B → 7,499 ns · 6,160 B |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 1,369 ns · 1,208 B → 1,521 ns · 1,232 B | 7,030 ns · 6,040 B → 7,550 ns · 6,160 B | 1,389 ns · 1,208 B → 1,491 ns · 1,232 B | 6,798 ns · 6,040 B → 7,490 ns · 6,160 B |
 
 Real-world publish to 25, 50 and 100 handlers that await the SQLite query:
 
 | Subject | Sequential, 25 handlers | Sequential, 50 handlers | Sequential, 100 handlers | Parallel, 25 handlers | Parallel, 50 handlers | Parallel, 100 handlers |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hand-written direct call | 34.46 µs · 29,400 B → 34.68 µs · 29,000 B | 66.96 µs · 58,800 B → 70.44 µs · 58,000 B | 136.6 µs · 117,600 B → 141.7 µs · 116,000 B | 33.77 µs · 29,400 B → 34.66 µs · 29,000 B | 67.40 µs · 58,800 B → 70.19 µs · 58,000 B | 135.4 µs · 117,600 B → 137.2 µs · 116,000 B |
-| **Keryx**, typed overload | 33.93 µs · 29,400 B → 34.45 µs · 29,000 B | 68.83 µs · 58,800 B → 69.13 µs · 58,000 B | 139.8 µs · 117,600 B → 139.7 µs · 116,000 B | 34.22 µs · 29,400 B → 34.57 µs · 29,000 B | 68.71 µs · 58,800 B → 68.87 µs · 58,000 B | 140.8 µs · 117,600 B → 140.4 µs · 116,000 B |
-| **Keryx**, `IMediator` | 33.42 µs · 29,400 B → 34.75 µs · 29,000 B | 67.75 µs · 58,800 B → 68.54 µs · 58,000 B | 135.4 µs · 117,600 B → 141.9 µs · 116,000 B | 33.59 µs · 29,400 B → 35.56 µs · 29,000 B | 66.64 µs · 58,800 B → 68.70 µs · 58,000 B | 134.5 µs · 117,600 B → 140.4 µs · 116,000 B |
-| Mediator 3.0.2 scoped, `Mediator` class | 33.86 µs · 29,400 B → 35.33 µs · 29,000 B | 67.04 µs · 58,800 B → 70.28 µs · 58,000 B | 136.0 µs · 117,600 B → 143.5 µs · 116,000 B | n/a | n/a | n/a |
-| Mediator 3.0.2 scoped, `IMediator` | 34.05 µs · 29,400 B → 35.18 µs · 29,000 B | 68.17 µs · 58,800 B → 69.74 µs · 58,000 B | 136.7 µs · 117,600 B → 143.0 µs · 116,000 B | n/a | n/a | n/a |
-| Mediator 3.0.2 singleton, `Mediator` class | 34.75 µs · 29,400 B → 34.96 µs · 29,000 B | 73.33 µs · 58,800 B → 70.34 µs · 58,000 B | 134.6 µs · 117,600 B → 147.0 µs · 116,000 B | 33.47 µs · 29,400 B → 34.99 µs · 29,000 B | 67.24 µs · 58,800 B → 70.61 µs · 58,000 B | 134.5 µs · 117,600 B → 146.1 µs · 116,000 B |
-| Mediator 3.0.2 singleton, `IMediator` | 34.10 µs · 29,400 B → 35.85 µs · 29,000 B | 68.13 µs · 58,800 B → 70.38 µs · 58,000 B | 134.4 µs · 117,600 B → 142.3 µs · 116,000 B | 34.53 µs · 29,400 B → 35.26 µs · 29,000 B | 68.40 µs · 58,800 B → 70.11 µs · 58,000 B | 135.1 µs · 117,600 B → 145.7 µs · 116,000 B |
+| Hand-written direct call | 34.46 µs · 29,400 B → 35.50 µs · 29,000 B | 66.96 µs · 58,800 B → 70.66 µs · 58,000 B | 136.6 µs · 117,600 B → 141.3 µs · 116,000 B | 33.77 µs · 29,400 B → 34.98 µs · 29,000 B | 67.40 µs · 58,800 B → 69.18 µs · 58,000 B | 135.4 µs · 117,600 B → 139.4 µs · 116,000 B |
+| **Keryx**, typed overload | 33.93 µs · 29,400 B → 35.56 µs · 29,000 B | 68.83 µs · 58,800 B → 71.04 µs · 58,000 B | 139.8 µs · 117,600 B → 143.4 µs · 116,000 B | 34.22 µs · 29,400 B → 34.57 µs · 29,000 B | 68.71 µs · 58,800 B → 69.61 µs · 58,000 B | 140.8 µs · 117,600 B → 139.3 µs · 116,000 B |
+| **Keryx**, `IMediator` | 33.42 µs · 29,400 B → 35.49 µs · 29,000 B | 67.75 µs · 58,800 B → 71.98 µs · 58,000 B | 135.4 µs · 117,600 B → 143.5 µs · 116,000 B | 33.59 µs · 29,400 B → 35.13 µs · 29,000 B | 66.64 µs · 58,800 B → 70.41 µs · 58,000 B | 134.5 µs · 117,600 B → 141.6 µs · 116,000 B |
+| Mediator 3.0.2 scoped, `Mediator` class | 33.86 µs · 29,400 B → 35.91 µs · 29,000 B | 67.04 µs · 58,800 B → 73.72 µs · 58,000 B | 136.0 µs · 117,600 B → 148.5 µs · 116,000 B | n/a | n/a | n/a |
+| Mediator 3.0.2 scoped, `IMediator` | 34.05 µs · 29,400 B → 36.29 µs · 29,000 B | 68.17 µs · 58,800 B → 71.56 µs · 58,000 B | 136.7 µs · 117,600 B → 147.0 µs · 116,000 B | n/a | n/a | n/a |
+| Mediator 3.0.2 singleton, `Mediator` class | 34.75 µs · 29,400 B → 35.76 µs · 29,000 B | 73.33 µs · 58,800 B → 71.51 µs · 58,000 B | 134.6 µs · 117,600 B → 145.5 µs · 116,000 B | 33.47 µs · 29,400 B → 35.35 µs · 29,000 B | 67.24 µs · 58,800 B → 70.90 µs · 58,000 B | 134.5 µs · 117,600 B → 146.4 µs · 116,000 B |
+| Mediator 3.0.2 singleton, `IMediator` | 34.10 µs · 29,400 B → 35.36 µs · 29,000 B | 68.13 µs · 58,800 B → 72.63 µs · 58,000 B | 134.4 µs · 117,600 B → 144.2 µs · 116,000 B | 34.53 µs · 29,400 B → 35.11 µs · 29,000 B | 68.40 µs · 58,800 B → 71.33 µs · 58,000 B | 135.1 µs · 117,600 B → 144.9 µs · 116,000 B |
 | MediatR 15.0.0, `IMediator` | 35.94 µs · 36,544 B → n/a | 71.93 µs · 72,672 B → n/a | 143.7 µs · 144,912 B → n/a | 36.14 µs · 37,088 B → n/a | 72.99 µs · 73,416 B → n/a | 148.1 µs · 146,056 B → n/a |
-| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 34.29 µs · 30,200 B → 37.61 µs · 30,800 B | 69.74 µs · 60,400 B → 75.52 µs · 61,600 B | 140.3 µs · 120,800 B → 151.5 µs · 123,200 B | 34.49 µs · 30,200 B → 37.21 µs · 30,800 B | 69.66 µs · 60,400 B → 74.98 µs · 61,600 B | 139.9 µs · 120,800 B → 150.7 µs · 123,200 B |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` | 34.67 µs · 30,200 B → 36.90 µs · 30,800 B | 67.94 µs · 60,400 B → 75.01 µs · 61,600 B | 136.7 µs · 120,800 B → 148.6 µs · 123,200 B | 34.37 µs · 30,200 B → 37.43 µs · 30,800 B | 68.10 µs · 60,400 B → 73.70 µs · 61,600 B | 141.7 µs · 120,800 B → 147.2 µs · 123,200 B |
+| ZeroAlloc.Mediator 7.0.1, static `Mediator` | 34.29 µs · 30,200 B → 38.28 µs · 30,800 B | 69.74 µs · 60,400 B → 76.36 µs · 61,600 B | 140.3 µs · 120,800 B → 153.9 µs · 123,200 B | 34.49 µs · 30,200 B → 37.97 µs · 30,800 B | 69.66 µs · 60,400 B → 74.07 µs · 61,600 B | 139.9 µs · 120,800 B → 156.1 µs · 123,200 B |
+| ZeroAlloc.Mediator 7.0.1, `IMediator` | 34.67 µs · 30,200 B → 38.19 µs · 30,800 B | 67.94 µs · 60,400 B → 75.50 µs · 61,600 B | 136.7 µs · 120,800 B → 151.1 µs · 123,200 B | 34.37 µs · 30,200 B → 37.80 µs · 30,800 B | 68.10 µs · 60,400 B → 72.77 µs · 61,600 B | 141.7 µs · 120,800 B → 150.5 µs · 123,200 B |
 
-- Without behaviors, Keryx's typed overload stays at the direct call's floor: 1.42 ns against 1.34 ns at depth 0, 0.68 ns against
-  0.66 ns for a publish to 5 handlers, and 3.33 ns against 3.38 ns for the real-world `Ping`. Behaviors add nothing measurable (1.41 ns
-  at depth 8), still 0 B; Mediator singleton measures 1.97 to 20.5 ns over the same depths (class and `IMediator`), the other libraries
-  17.9 to 159 ns.
+- Without behaviors, Keryx's typed overload stays at the direct call's floor: 0.56 ns against 0.49 ns at depth 0, 0.72 ns against
+  0.67 ns for a publish to 5 handlers, and 3.51 ns against 3.48 ns for the real-world `Ping`. One and three behaviors add nothing
+  measurable (0.56 ns); at depth 8 ILC no longer inlines the whole pipeline into the benchmark, and it measures 1.45 ns, still 0 B.
+  Mediator singleton measures 2.01 to 20.6 ns over the same depths (class and `IMediator`), the other libraries 18.3 to 160 ns.
 - Outside the yielding scenarios, Keryx allocates exactly what it allocates under the JIT, the behavior and fan-out rows included,
   except in the SQLite and async-handler rows (16 B less per query), where the direct call's allocations change by the same amount.
-- Per request scope, Keryx's typed overload measures 54.2 ns for `Ping` (the direct call 82.7 ns, ZeroAlloc.Mediator 123 ns, Mediator
-  singleton 39.0 ns), 385 ns for the behaviors (the direct call 319 ns, ZeroAlloc.Mediator 424 ns, the other libraries 470 to 676 ns),
-  and 225 ns and 421 ns for a publish to 1 and 5 handlers (the direct call 223 ns and 772 ns, ZeroAlloc.Mediator 261 ns and 761 ns).
+- Per request scope, Keryx's typed overload measures 54.8 ns for `Ping` (the direct call 83.3 ns, ZeroAlloc.Mediator 123 ns, Mediator
+  singleton 39.2 ns), 399 ns for the behaviors (the direct call 324 ns, ZeroAlloc.Mediator 435 ns, the other libraries 478 to 683 ns),
+  and 224 ns and 424 ns for a publish to 1 and 5 handlers (the direct call 226 ns and 792 ns, ZeroAlloc.Mediator 262 ns and 788 ns).
   Decision 37's run, before the scope-cost rework, measured 84.3 ns, 445 ns, 252 ns and 876 ns. Its `IMediator` rows allocate what the
-  typed rows allocate and measure 56.7, 389, 229 and 428 ns (110, 471, 281 and 920 ns in decision 37's run).
-- With 25, 50 and 100 handlers per request scope Keryx measures 1,403, 2,617 and 5,231 ns typed, against ZeroAlloc.Mediator's
-  3,282 ns, 6,404 ns and 13.61 µs and the direct call's 3,477 ns, 7,083 ns and 14.50 µs; Mediator scoped measures 5,758 ns to 27.04 µs.
-  The synchronous publish to 100 handlers measures 277 ns for Keryx's typed overload, 159 ns for the direct call, 338 ns for
-  ZeroAlloc.Mediator's static path and 2,174 to 2,218 ns for Mediator (340 to 381 ns under the JIT).
-- With a yielding handler every subject measured 748 to 1,050 ns under NativeAOT. Keryx allocates 113 B, as the direct call does (113 to
-  114 B). Mediator scoped allocates less than under the JIT (161 to 162, 240, 400 and 800 B at depths 0, 1, 3 and 8, against 176 to
+  typed rows allocate and measure 58.2, 404, 232 and 430 ns (110, 471, 281 and 920 ns in decision 37's run).
+- With 25, 50 and 100 handlers per request scope Keryx measures 1,400, 2,621 and 5,304 ns typed, against ZeroAlloc.Mediator's
+  3,318 ns, 6,427 ns and 13.76 µs and the direct call's 3,498 ns, 7,063 ns and 14.77 µs; Mediator scoped measures 5,793 ns to 27.60 µs.
+  The synchronous publish to 100 handlers measures 281 ns for Keryx's typed overload, 162 ns for the direct call, 341 ns for
+  ZeroAlloc.Mediator's static path and 2,212 to 2,263 ns for Mediator (340 to 381 ns under the JIT).
+- In the `Send` yield table every subject measured 835 to 1,015 ns under NativeAOT. Keryx allocates 113 B, as the direct call does (113
+  to 114 B). Mediator scoped allocates less than under the JIT (161 to 162, 240, 400 and 800 B at depths 0, 1, 3 and 8, against 176 to
   177, 272 to 273, 464 and 944 B), as in its synchronous rows; Mediator singleton, Immediate.Handlers and ZeroAlloc.Mediator stay within
-  5 B of their JIT allocations. With an `IRequest` handler Keryx allocates 96 B, as the direct call does (96 to 97 B).
-- Streams cost 43 to 61% more for every subject (the direct call 630 ns under the JIT, 926 ns under NativeAOT); Keryx's allocations do
+  5 B of their JIT allocations. With an `IRequest` handler (810 to 941 ns) Keryx allocates 96 B, as the direct call does (96 to 97 B).
+- Streams cost 42 to 68% more for every subject (the direct call 630 ns under the JIT, 913 ns under NativeAOT); Keryx's allocations do
   not change.
-- The real-world behavior rows from the long-lived scope: Keryx's typed overload measures 147 ns (the direct call 133 ns); the other
-  libraries 166 to 273 ns.
+- The real-world behavior rows from the long-lived scope: Keryx's typed overload measures 153 ns (the direct call 139 ns); the other
+  libraries 170 to 284 ns.
 
-Run them yourself (this run, one class at a time, took 51 minutes of runs under the JIT, 352 benchmarks, and 70 minutes under
+Run them yourself (the third run, one class at a time, took 51 minutes of runs under the JIT, 352 benchmarks, and 70 minutes under
 NativeAOT, 317 benchmarks, building a NativeAOT executable per class; decision 32's whole-suite runs, before the fan-out classes, took
 25 and 22 minutes; `--verify` checks
-that every library really runs each scenario's handlers and behaviors, with a call counter that the benchmark runs compile out: the
-runner sets the MSBuild property `KeryxBenchmarksProbe=false` in its environment before BenchmarkDotNet builds):
+that every library really runs each scenario's handlers and behaviors, with a call counter that the benchmark runs compile out, calls
+included: the runner sets the MSBuild property `KeryxBenchmarksProbe=false` in its environment before BenchmarkDotNet builds):
 
 ```bash
 cd test/Keryx.Benchmarks

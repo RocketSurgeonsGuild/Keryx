@@ -16,4 +16,15 @@
         <EnableAotAnalyzer>true</EnableAotAnalyzer>
         <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     </PropertyGroup>
+    <!--
+        The verification probe (Keryx.Benchmarks.Common/Probe.cs, owner decisions 34 and 62): Probe.Hit() and Probe.Hit(int) are
+        [Conditional("KERYX_BENCHMARKS_PROBE")], and the compiler keeps or drops each call where it is compiled, so every project that calls
+        them defines the symbol, the subjects here and Common itself. KeryxBenchmarksProbe=false (set by the benchmark runner before
+        BenchmarkDotNet builds) leaves it undefined: the JIT and NativeAOT benchmark builds have no probe call in their IL, and in Common
+        Probe.Enabled is a const false. Every other build (the verify run, under the JIT and in the NativeAOT publish) keeps the calls and the
+        AppContext switch.
+    -->
+    <PropertyGroup Condition="'$(KeryxBenchmarksProbe)' != 'false'">
+        <DefineConstants>$(DefineConstants);KERYX_BENCHMARKS_PROBE</DefineConstants>
+    </PropertyGroup>
 </Project>

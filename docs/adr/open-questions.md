@@ -49,49 +49,10 @@ day, at 5d005c2) is in the README and in [whats-left.md](../whats-left.md), and 
 by the owner the same day (decisions 55 and 57), follow OQ-78, then OQ-85, decided by the owner the same day (decision 56), and OQ-86
 and OQ-87, decided by the owner the same day (decisions 59 and 60), come at the end. OQ-88, raised and decided by owner decision 58 the
 same day (where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks; the null check of generic `Send` and
-`Stream` changed), follows them. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29) and are open.
+`Stream` changed), follows them. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29); OQ-89, decided by the
+owner the same day (decision 62: the benchmark builds drop the verification probe's calls), comes at the end, and OQ-90 is open.
 
 ## Open
-
-### OQ-89: The verification probe's call still keeps ILC from inlining the benchmark handlers (2026-11-29)
-
-Raised by the review of owner decision 58's step (OQ-88). Owner decision 34 (OQ-73) compiles the verification probe's body out of the
-builds BenchmarkDotNet makes: under `KeryxBenchmarksProbe=false`, `Keryx.Benchmarks.Common` is built with `KERYX_BENCHMARKS_NO_PROBE`,
-`Probe.Enabled` is a `const` `false` and `Probe.Hit()` and `Probe.Hit(int)` are empty `AggressiveInlining` methods. The call stays: every
-benchmark subject's handlers and behaviors are compiled in their own projects, which do not define the symbol, and call `Probe.Hit`
-whatever its body. Under the JIT that costs nothing (Tier 1 inlines the empty method and then the handler into its caller). Under
-NativeAOT it keeps ILC from inlining the handler:
-
-- **The call blocks inlining.** In a scratch NativeAOT build of the 20-type dispatch-scaling host (the session scratchpad's
-  `dispatchperf/aotdisasm/ilc-inline-experiment.cs` and `.s`), a copy of `Ping0001Handler.Handle` without the probe call was inlined
-  into its non-inlined caller (`ViaLocalNoProbe`: the body is `ldr`, `lsl`, no call), and copies calling `Probe.Hit(1)`, `Probe.Hit()`
-  or an empty `AggressiveInlining` method of the same assembly were not (`ViaLocal`, `ViaLocalHitNoArg`, `ViaLocalLocalHit`: each a
-  `bl` to the handler). The generated `InvokeAsync` was inlined and the handler it calls was not (`ViaInvokeAsync`). In the benchmark
-  runner's own NativeAOT object (`aotdisasm/bdn-probe-d20-arm.s`) the handler's code has no call left, since the empty `Probe.Hit` was
-  inlined into it, and Keryx's arm still calls the handler: ILC decides on the handler's IL, which has the call.
-- **What it costs in the dispatch-scaling rows.** Keryx's generic `Send` calls a non-inlined arm per request type (ADR 0001, Generic
-  entry points), and under the JIT the arm inlines the handler, so the arm is the only call after `Send`, as the floor's handler call
-  is (the floor's handlers are not inlined, by design). Under NativeAOT the arm calls the handler too. A hand-written dispatch over the
-  floor's types with that extra hop (`NonGenericHop`, OQ-88's probes, the NativeAOT run nothing overlapped in `shapes2/aot`) measured
-  12.0 ns against the floor's 4.17 ns at 20 types and 35.8 against 25.8 ns at 1,000; with 65,536 requests over the 20 types
-  (`LongSequence20`) 21.0 against 9.72 ns, where Keryx measured 19.9 ns through `IMediator` and 17.2 ns through its class. That is the
-  main part of the constant 9 to 12 ns by which Keryx's generic `Send` is above the floor under NativeAOT in the README's dispatch-scaling
-  tables; the rest is the generic virtual call (OQ-88).
-- **Elsewhere.** Every subject's handlers and behaviors call the probe, so any NativeAOT row in which ILC would otherwise inline a
-  handler or behavior, for any library, also measures that call. Which rows that is was not measured.
-- **Interim:** the benchmarks keep the call. The README's dispatch-scaling note and its NativeAOT note and the ADR's Benchmarks section
-  say that the probe's body is compiled out of the benchmark builds and its call is not. Nothing in Keryx's generated code changes.
-- **Proposal:** remove the call from the IL of the benchmark builds, not only its body, in one of two ways: (a) put
-  `[Conditional("KERYX_BENCHMARKS_PROBE")]` on `Probe.Hit()` and `Probe.Hit(int)` (both return `void`) and define
-  `KERYX_BENCHMARKS_PROBE` in every benchmark subject's build unless `KeryxBenchmarksProbe=false` (in
-  `test/benchmark-subjects/Directory.Build.props`), so the compiler drops each call in the benchmark builds and no subject's source
-  changes (the generators' `--check` output stays the same); or (b) wrap each handler's and behavior's `Probe.Hit` call in
-  `#if !KERYX_BENCHMARKS_NO_PROBE`, emitted by `GenerateDispatchScale.cs` and `GenerateFanOut.cs` and added by hand to the other
-  subjects, with the symbol defined for every subject. Prefer (a), one attribute and one property. `Probe.IsCompiledOut()` and its
-  `[GlobalSetup]` guard stay; `--verify` keeps the calls. Then re-measure the NativeAOT half of the comparison suite (every class, since
-  every subject calls the probe) and the dispatch-scaling classes, and update the README's NativeAOT tables, its dispatch-scaling
-  NativeAOT columns and their notes. The JIT rows are not expected to move (the JIT already inlines the empty call); measure a few to
-  confirm.
 
 ### OQ-90: Inline dispatch sections measured faster under NativeAOT and slower under the JIT (2026-11-29)
 
@@ -110,6 +71,10 @@ JIT's numbers. Measured under NativeAOT too after the review, they help there:
 - **Why it helps under NativeAOT.** Keryx's arm calls the handler, which ILC does not inline (OQ-89), so a request takes two calls after
   `Send` there and one with inline sections, as the floor does. That measurement includes the probe call of OQ-89; with the call
   removed, ILC may inline the handler into the arm and the difference may shrink.
+- **Since OQ-89** (decided 2026-11-29, owner decision 62): the benchmark builds no longer call the probe, and ILC inlines every
+  dispatch-scaling handler into its arm, so a request takes one call after `Send` under NativeAOT too. In that step's adjacent pair
+  (2026-11-30) `DispatchScale20` measured Keryx 13.2 → 4.65 ns under NativeAOT (the floor 4.03 and 4.03 ns), with the arms; the inline
+  sections were not measured again there (that is this entry's next step, owner decision 63).
 - **Interim:** the arms, for both runtimes, as the ADR says. Nothing changes.
 - **Proposal:** after OQ-89 is decided and its NativeAOT rows re-measured, measure the inline sections again under NativeAOT
   (`DispatchScale20`, `SendSyncDepth0` and `SendSyncDepth8` generic, `RealWorldPing`, `RealWorldBehaviors`). If they still help, emit
@@ -2706,6 +2671,11 @@ statics, not from an observation.
 
 Folded into the ADR (status; Benchmarks), the brief (Phase 8), the README (Benchmarks) and whats-left.md.
 
+Owner decision 62 (OQ-89, 2026-11-29) removed the probe's calls too, not only its body: `Probe.Hit()` and `Probe.Hit(int)` are
+`[Conditional("KERYX_BENCHMARKS_PROBE")]`, a symbol `test/benchmark-subjects/Directory.Build.props` defines unless
+`KeryxBenchmarksProbe=false`, and that symbol replaced `KERYX_BENCHMARKS_NO_PROBE`; the property, the runner's setting of it,
+`IsCompiledOut()` and the guard are as above.
+
 ### OQ-75: Type names in the benchmark behaviors' log messages under NativeAOT (2026-11-27)
 
 Every subject's real-world logging behavior reads the message type's name with `typeof(TRequest).Name` (Keryx's notification behavior
@@ -4088,9 +4058,10 @@ the finding, or an Open question with the measurements and a proposal if the onl
   on every call at 20 types, so the exception moved to the helper.
 - **Not changed, outside the generated code:** the interface call is the caller's resolution of a generic virtual method, which the public
   API (`ISender.Send<TResponse>`) makes generic; every library's generic `IMediator.Send` measured here is one too. The extra call under
-  NativeAOT is ILC not inlining a handler that makes a call (in these benchmarks the probe call, which the benchmark builds keep although
-  its body is empty: OQ-89, open, raised by the review of this step); the JIT inlines these handlers, and a handler that neither inlines (an
-  `async` one, or one that does real work) pays the arm's call under both runtimes, against a floor whose handlers are never inlined.
+  NativeAOT is ILC not inlining a handler that makes a call (in these benchmarks the probe call, which the benchmark builds kept although
+  its body was empty: OQ-89, raised by the review of this step and decided since, below); the JIT inlines these handlers, and a handler that
+  neither inlines (an `async` one, or one that does real work) pays the arm's call under both runtimes, against a floor whose handlers are
+  never inlined.
 - **Tried and rejected under the JIT:** inline sections (`return Unsafe.BitCast<ValueTask<X>, ValueTask<TResponse>>(__Send0(r,
   cancellationToken));`, no arm, no address-taken local). A hand-written dispatch of that shape over non-inlined handlers measured 3.83
   ns at 20 types under the JIT (the floor 3.87) and 5.96 ns under NativeAOT (the floor 4.17), but 295 and 343 ns at 1,000 types.
@@ -4150,3 +4121,152 @@ the finding, or an Open question with the measurements and a proposal if the onl
 Folded into the ADR (status, thirtieth amendment; Generic entry points; Benchmarks, dispatch scaling; Alternatives considered), the
 README ("Send across 20, 50, 100 and 1,000 request types": the run, the four tables and the notes), handoff.md and whats-left.md. No
 term changes (CONTEXT.md has no dispatch term that changed).
+
+**Update** (2026-11-29 and 30, owner decision 62, OQ-89): the benchmark builds no longer call the verification probe, and ILC inlines
+every dispatch-scaling handler into Keryx's arm, so under NativeAOT a request takes one call after `Send`, as the floor's does. In that
+step's adjacent NativeAOT pairs Keryx's generic `Send` measured 13.2 → 4.65 ns at 20 types (the floor 4.03 ns after), 33.5 → 20.8, 33.4
+→ 20.6 and 35.9 → 24.1 ns at 50, 100 and 1,000 (the floor 20.9, 23.0 and 24.7 ns after). What is left at 20 types, 0.6 ns (1.15 times
+the floor; under the JIT 1.14 times in the README's run), is the caller's resolution of the generic virtual
+`IMediator.Send<TResponse>` (above) against the floor's static call; above the threshold Keryx measured at or below the floor (0.90 to
+0.99 times), which was not investigated.
+
+### OQ-89: The verification probe's call still keeps ILC from inlining the benchmark handlers (2026-11-29)
+
+Raised by the review of owner decision 58's step (OQ-88). Owner decision 34 (OQ-73) compiles the verification probe's body out of the
+builds BenchmarkDotNet makes: under `KeryxBenchmarksProbe=false`, `Keryx.Benchmarks.Common` is built with `KERYX_BENCHMARKS_NO_PROBE`,
+`Probe.Enabled` is a `const` `false` and `Probe.Hit()` and `Probe.Hit(int)` are empty `AggressiveInlining` methods. The call stays: every
+benchmark subject's handlers and behaviors are compiled in their own projects, which do not define the symbol, and call `Probe.Hit`
+whatever its body. Under the JIT that costs nothing (Tier 1 inlines the empty method and then the handler into its caller). Under
+NativeAOT it keeps ILC from inlining the handler:
+
+- **The call blocks inlining.** In a scratch NativeAOT build of the 20-type dispatch-scaling host (the session scratchpad's
+  `dispatchperf/aotdisasm/ilc-inline-experiment.cs` and `.s`), a copy of `Ping0001Handler.Handle` without the probe call was inlined
+  into its non-inlined caller (`ViaLocalNoProbe`: the body is `ldr`, `lsl`, no call), and copies calling `Probe.Hit(1)`, `Probe.Hit()`
+  or an empty `AggressiveInlining` method of the same assembly were not (`ViaLocal`, `ViaLocalHitNoArg`, `ViaLocalLocalHit`: each a
+  `bl` to the handler). The generated `InvokeAsync` was inlined and the handler it calls was not (`ViaInvokeAsync`). In the benchmark
+  runner's own NativeAOT object (`aotdisasm/bdn-probe-d20-arm.s`) the handler's code has no call left, since the empty `Probe.Hit` was
+  inlined into it, and Keryx's arm still calls the handler: ILC decides on the handler's IL, which has the call.
+- **What it costs in the dispatch-scaling rows.** Keryx's generic `Send` calls a non-inlined arm per request type (ADR 0001, Generic
+  entry points), and under the JIT the arm inlines the handler, so the arm is the only call after `Send`, as the floor's handler call
+  is (the floor's handlers are not inlined, by design). Under NativeAOT the arm calls the handler too. A hand-written dispatch over the
+  floor's types with that extra hop (`NonGenericHop`, OQ-88's probes, the NativeAOT run nothing overlapped in `shapes2/aot`) measured
+  12.0 ns against the floor's 4.17 ns at 20 types and 35.8 against 25.8 ns at 1,000; with 65,536 requests over the 20 types
+  (`LongSequence20`) 21.0 against 9.72 ns, where Keryx measured 19.9 ns through `IMediator` and 17.2 ns through its class. That is the
+  main part of the constant 9 to 12 ns by which Keryx's generic `Send` is above the floor under NativeAOT in the README's dispatch-scaling
+  tables; the rest is the generic virtual call (OQ-88).
+- **Elsewhere.** Every subject's handlers and behaviors call the probe, so any NativeAOT row in which ILC would otherwise inline a
+  handler or behavior, for any library, also measures that call. Which rows that is was not measured.
+- **Interim:** the benchmarks keep the call. The README's dispatch-scaling note and its NativeAOT note and the ADR's Benchmarks section
+  say that the probe's body is compiled out of the benchmark builds and its call is not. Nothing in Keryx's generated code changes.
+- **Proposal:** remove the call from the IL of the benchmark builds, not only its body, in one of two ways: (a) put
+  `[Conditional("KERYX_BENCHMARKS_PROBE")]` on `Probe.Hit()` and `Probe.Hit(int)` (both return `void`) and define
+  `KERYX_BENCHMARKS_PROBE` in every benchmark subject's build unless `KeryxBenchmarksProbe=false` (in
+  `test/benchmark-subjects/Directory.Build.props`), so the compiler drops each call in the benchmark builds and no subject's source
+  changes (the generators' `--check` output stays the same); or (b) wrap each handler's and behavior's `Probe.Hit` call in
+  `#if !KERYX_BENCHMARKS_NO_PROBE`, emitted by `GenerateDispatchScale.cs` and `GenerateFanOut.cs` and added by hand to the other
+  subjects, with the symbol defined for every subject. Prefer (a), one attribute and one property. `Probe.IsCompiledOut()` and its
+  `[GlobalSetup]` guard stay; `--verify` keeps the calls. Then re-measure the NativeAOT half of the comparison suite (every class, since
+  every subject calls the probe) and the dispatch-scaling classes, and update the README's NativeAOT tables, its dispatch-scaling
+  NativeAOT columns and their notes. The JIT rows are not expected to move (the JIT already inlines the empty call); measure a few to
+  confirm.
+- **Decision** (owner decision 62, 2026-11-29): proposal (a). `[Conditional("KERYX_BENCHMARKS_PROBE")]` on `Probe.Hit()` and
+  `Probe.Hit(int)`; `KERYX_BENCHMARKS_PROBE` defined in every project that calls the probe unless `KeryxBenchmarksProbe=false`; `--verify`
+  keeps the calls and checks every count. Prove with ILC's code that the dispatch-scaling handlers are now inlined into Keryx's arms and
+  with IL that BenchmarkDotNet's builds have no call, then re-measure the NativeAOT half of the comparison suite (every class), every
+  dispatch-scaling class under NativeAOT and a few JIT rows as before/after pairs, and update the README's NativeAOT tables and notes.
+- **Change.** `Probe.Hit()` and `Probe.Hit(int)` carry `[Conditional("KERYX_BENCHMARKS_PROBE")]` (both return `void`), so the compiler drops
+  each call, arguments included, wherever it is compiled without the symbol. `test/benchmark-subjects/Directory.Build.props` defines
+  `KERYX_BENCHMARKS_PROBE` for every project under it unless `KeryxBenchmarksProbe` is `false`: every benchmark subject and
+  `Keryx.Benchmarks.Common`, which are the projects that call the probe (a grep finds no call in `Keryx.Benchmarks`, which only reads the
+  counts). The same symbol replaces `KERYX_BENCHMARKS_NO_PROBE` (OQ-73) in `Probe.cs`: without it `Probe.Enabled` is a `const` `false`,
+  `Hit`'s body is empty and `IsCompiledOut()` is true, so `Keryx.Benchmarks.Common.csproj` no longer defines a symbol of its own. No subject
+  source changed, and both generators' `--check` pass with the files as they were. `--verify` (the runner's own build, which never sets the
+  property) keeps every call and checks every count; `Probe.IsCompiledOut()` and the `[GlobalSetup]` guard stay, and the CI Dry jobs still
+  run them. Since each calling project decides on its own calls, `IsCompiledOut()` only says how Common was built, so after the review of
+  this step (2026-11-30) the guard checks the subjects too: `test/benchmark-subjects/Directory.Build.targets` gives every project
+  compiled with `KERYX_BENCHMARKS_PROBE`, whatever defined it (the props file or a project's own `DefineConstants`), the assembly
+  metadata `KeryxBenchmarksProbe`, and `ComparisonBenchmark.Setup()`, after building the subjects, throws when a loaded
+  `Keryx.Benchmarks.*` assembly carries it (the loaded assemblies, since NativeAOT cannot list an assembly's references; under the JIT
+  every subject a benchmark call runs is loaded by then, and under NativeAOT every assembly of the executable is listed).
+- **IL** (`ilspycmd -il`, call sites of `Probe::Hit` per assembly; `oq89.noindex/il/`). The runner's own build: 7,132 in 35 assemblies
+  (1,000 in each 1,000-type subject, 175 or 176 in each fan-out subject, 22 to 46 in each comparison subject, 5 in Common, none in
+  `Keryx.Benchmarks`). BenchmarkDotNet's builds, kept with `--keepFiles` from Dry runs of `DispatchScale20` and `SendSyncDepth8`: none in
+  any assembly of the JIT build or of the NativeAOT build. At 68f4e36, BenchmarkDotNet's NativeAOT build of the same filter had all 7,132.
+- **ILC's code** (llvm-objdump of the object ILC wrote for BenchmarkDotNet's NativeAOT build, at 68f4e36 and with this change;
+  `oq89.noindex/aotdisasm/`, `arms.py` lists the arms each host's `Send<Int32>` branches to and the handler calls in them). In the 20, 50,
+  100 and 1,000-type hosts, every arm called its handler before (20, 50, 100 and 1,000 `bl ...Ping{n}Handler__Handle`), and none does
+  after: each arm is the handler's body (load the request's value, shift it, build the `ValueTask<int>`, return), as under the JIT. The
+  1,170 handler bodies of those hosts are gone from the object; the floor's handlers, `NoInlining` by design, keep theirs.
+- **Tests:** no test changed. Build, 1,692 tests, `--verify` (372 comparison benchmarks under the JIT, net10.0 and net11.0; 333 and 39 n/a
+  in the NativeAOT publish) and both generators' `--check` pass. No snapshot changed (no generator code changed). The subject guard was
+  checked both ways with Dry runs of `DispatchScale20` and `SendSyncDepth0` (`oq89.noindex/guard/`): as committed, every case runs under
+  the JIT and NativeAOT; with `KERYX_BENCHMARKS_PROBE` defined unconditionally in `Keryx.Benchmarks.Dispatch20.KeryxHost.csproj` (a
+  scratch copy), the JIT run fails `DispatchScale20`'s 5 cases and the NativeAOT run all 14, each naming that subject.
+- **Measured** (2026-11-29 and 30, the README's job; before = 68f4e36, after = 68f4e36 with this change, two `git worktree` copies under
+  the session scratchpad's `oq89.noindex/`, where Spotlight does not index; MSBuild node reuse, the MSBuild server and shared compilation
+  off). Each class ran on one copy and then on the other before the next class, the side that went first alternating. Each run started
+  after four samples 10 s apart in which no developer process outside the run's tree (dotnet, MSBuild, the compiler server, ILC, language
+  servers, MCP servers, Spotlight's `mds`, `mds_stores` and `mdworker`) was over 20% CPU or 40% in sum, no other process over 50% and the
+  5-minute load average under 6, and ps was sampled every 3 s while it ran. The machine was in use and busy with macOS background work
+  (Photos and media analysis, CoreSpotlight, `biomesyncd`, browsers, the Claude desktop app), so the rule for an overlapped run tightened
+  to what was measured as the night went on, and every number quoted comes from a measurement nothing overlapped:
+    - until 18:50 a run counted as overlapped when any sample of it, the build included, had such a process (most of the JIT pairs and
+      `DispatchScale20`; up to nine attempts a side);
+    - from 18:50 when a sample in which one of BenchmarkDotNet's benchmark processes ran, or the sample either side of it, had one
+      (`attempt_ok.py`; the runs before were judged again by this rule, and each side takes its first attempt that passes);
+    - from 21:35 per benchmark case: BenchmarkDotNet runs each case in a process of its own, a case's measurement comes from the first
+      attempt in which nothing overlapped its own process, and a re-run runs only the cases still missing (`cases.py`; `cases.txt` in a
+      run's folder says which attempt each case comes from). A run that spanned a suspension of the machine counted as overlapped.
+      Every attempt's report, log, watcher samples and overlaps are kept (`runs/<jit|aot>/<class>/<side>/`, `status.txt` per side);
+      `pairs.md` holds the before/after tables, `tables.py` makes them.
+    - **Adjacency** (the review of this step, 2026-11-30). Since each side took its own first passing attempt, or each case its own, a
+      pair's two measurements of a case were not always close in time: under NativeAOT `SendSyncDepth8`'s were 16 minutes to two hours
+      apart (the before side's direct call, Keryx `IMediator` and ZeroAlloc `IMediator` came from its sixth attempt, run about two hours
+      after the after side's), `DispatchScale20`'s 39, `DispatchScale1000`'s 18 and `SendSyncDepth0`'s up to 37, besides
+      `DispatchScale50`'s 48 (re-paired the morning before the review). `tables.py pairs` now gives each case's gap between the starts of
+      the two attempts it comes from and fails listing every case over 15 minutes, and those four classes ran again as adjacent pairs
+      (`pair-adjacent.sh` and `run1.sh`: one attempt of each side back to back under the same guard, the side that goes first alternating
+      by round, a round counted only when nothing overlapped either side's benchmark processes, and otherwise run again whole; 1 to 3
+      rounds each; `runs/aot/<class>-r2/`, the after copy with the subject guard above, which no measured code calls). Every pair now
+      compares measurements 3 to 12 minutes apart (the NativeAOT pairs at most 11), and the numbers below and the README's are those pairs'.
+    - **JIT pairs** (the JIT rows should not move: Tier 1 already inlined the empty call): `SendSyncDepth0` Keryx typed 0.00 → 0.00 ns,
+      `IMediator` 2.48 → 2.45 ns, the direct call 0.00 → 0.00 ns; `DispatchScale20` Keryx 4.36 → 4.29 ns (floor 3.88 → 3.85 ns);
+      `DispatchScale1000` 23.6 → 23.5 ns (floor 13.1 → 12.8 ns); `RealWorldPing` typed 2.25 → 2.20 ns, `IMediator` 6.35 → 5.81 ns, the
+      direct call 2.23 → 2.22 ns. The other libraries' rows moved by under 2 ns but three: MediatR at 20 types (89.0 → 69.4 ns; the
+      README's run measured 70.3 ns, so the before side was the outlier), ZeroAlloc.Mediator's static class at depth 0 (8.60 → 9.90
+      ns, a standard deviation of 2.7 ns on the after side) and Mediator scoped at 1,000 types (231 → 236 ns, +2.1%). Nothing moved that
+      the change could move, so the README keeps its JIT tables.
+    - **NativeAOT, dispatch scaling** (adjacent pairs, before → after, the floor in brackets): Keryx's `IMediator` 13.2 → 4.65 ns at 20
+      types (4.03 → 4.03), 33.5 → 20.8 ns at 50 (20.6 → 20.9), 33.4 → 20.6 ns at 100 (22.5 → 23.0) and 35.9 → 24.1 ns at 1,000 (23.3 →
+      24.7): 3.28 → 1.15, 1.63 → 0.99, 1.48 → 0.90 and 1.54 → 0.98 times the floor. The first pairs of 20, 50 and 1,000 types measured
+      the same (12.8 → 4.45, 33.6 → 19.8 and 35.6 → 24.9 ns). Mediator scoped and singleton moved by up to 6.6 and 1.0 ns: their
+      handlers lost the call too, but ILC calls them through an interface either way.
+    - **NativeAOT, comparison classes as pairs** (`SendSyncDepth0`, `SendSyncDepth8`, `PublishTo1`, `RealWorldPing`,
+      `RealWorldBehaviors`, `StreamDepth0`): the direct call's synchronous `Send` 1.38 → 0.49 ns at depths 0 and 8 (ILC now inlines its
+      handler into the benchmark), Keryx's typed `Send` 1.44 → 0.56 ns at depth 0 and 1.43 → 1.45 ns at depth 8, its `IMediator` `Send`
+      3.22 → 2.73 ns at depth 0 and 3.22 → 2.86 ns at depth 8 (the first, non-adjacent pairs: 3.15 → 2.69 and 3.22 → 3.20 ns), and
+      Immediate.Handlers 20.8 → 18.7 ns at depth 0 and 24.8 → 23.2 ns at depth 8 (20.4 → 18.7 and 24.3 → 23.0 ns in the first pairs).
+      Every other row of those six classes, every library's, stayed within its run-to-run spread (the largest moves: Mediator scoped's
+      `IMediator` with behaviors 249 → 260 ns, the stream rows by up to 24 ns of about 920), and no row's bytes changed. So outside the
+      dispatch-scaling classes the probe call cost something where a handler is otherwise small enough for ILC to inline: the direct
+      call's synchronous `Send`, Keryx's typed `Send` with no behaviors, and Keryx's generic and Immediate.Handlers' `Send` with and
+      without behaviors (0.4 to 0.5 and 1.6 to 2.1 ns), where what ILC now inlines was not looked at.
+    - **NativeAOT, the other classes** (the after copy only, 36 classes, for the README's tables): 13 classes needed one attempt and 23
+      needed 2 to 5, re-running only the cases that overlapped (the paired sides needed 1 to 14, the most before the per-case rule); no
+      attempt failed and every case of every class has a measurement nothing overlapped. They are not compared with the README's earlier
+      NativeAOT run (bdaf06f, another commit, before decision 58). The rows that the pairs say the probe call could affect measure as the
+      pairs do: the direct call's synchronous `Send` 0.50 ns at depths 1 and 3, Keryx's typed `Send` 0.56 ns at both, its `IMediator`
+      `Send` 2.77 and 2.81 ns; with 8 behaviors ILC no longer inlines Keryx's whole typed pipeline into the benchmark (1.45 ns, as before
+      the change). Outside the yielding scenarios Keryx's NativeAOT rows allocate what its JIT rows allocate, except in the SQLite and
+      async-handler rows (16 B less), as in the earlier run.
+- **What is left of Keryx's NativeAOT gap in the dispatch-scaling rows.** At 20 types Keryx's generic `Send` measures 0.6 ns above the
+  floor (1.15 times; under the JIT 1.12 times in this step's JIT pair, 1.14 in the README's run): what is left is the caller's resolution
+  of the generic virtual `IMediator.Send<TResponse>` (`GVMLookupForSlot`, OQ-88) against the floor's static call; both now make one call
+  after the dispatch. Above the threshold Keryx measured at or below the floor (0.90 to 0.99 times), where differences of a nanosecond or
+  two are code placement and run-to-run spread (OQ-88); why it measured below was not investigated. OQ-90's inline sections were
+  proposed to remove the arm's call to the handler, which ILC now inlines.
+
+Folded into the ADR (status, thirty-first amendment; Generic entry points; Benchmarks: the probe, dispatch scaling and the README's
+runs; Alternatives considered), the README (the NativeAOT tables and notes, the dispatch-scaling NativeAOT columns and notes, the
+benchmark run description), handoff.md, whats-left.md and OQ-73, OQ-88 and OQ-90 (a line each). No term changes (CONTEXT.md has no
+probe or benchmark-build term).

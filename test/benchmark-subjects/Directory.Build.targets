@@ -1,5 +1,14 @@
 <Project>
     <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
+    <!--
+        Marks every project compiled with KERYX_BENCHMARKS_PROBE (Directory.Build.props, owner decision 62), whatever defined it, with the
+        assembly metadata KeryxBenchmarksProbe: here, after the project file, so a symbol a project defines itself counts too. The benchmark
+        runner's [GlobalSetup] (Keryx.Benchmarks, ComparisonBenchmark.Setup) fails when a subject it references carries it, since that
+        subject's calls of the [Conditional] Probe.Hit are still in the benchmark build.
+    -->
+    <ItemGroup Condition="$([System.String]::Copy(';$(DefineConstants);').Replace(' ', '').Contains(';KERYX_BENCHMARKS_PROBE;'))">
+        <AssemblyMetadata Include="KeryxBenchmarksProbe" Value="true" />
+    </ItemGroup>
     <ItemGroup Condition="'$(MSBuildProjectName)' != 'Keryx.Benchmarks.Common'">
         <ProjectReference Include="$(MSBuildThisFileDirectory)Keryx.Benchmarks.Common/Keryx.Benchmarks.Common.csproj" />
     </ItemGroup>
