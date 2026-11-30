@@ -153,7 +153,7 @@ throws the `ArgumentNullException` from a non-inlined helper, in place of `Argum
 the JIT nor ILC inlined into a dispatching method with 1,000 request types; the exception is the same. The investigation of the
 dispatch-scaling findings also found two costs outside the generated code: the caller's resolution of the generic virtual
 `ISender.Send<TResponse>`, and under NativeAOT a call from the arm to a handler that ILC does not inline, which the arm methods keep
-(inline sections were measured and rejected under the JIT; under NativeAOT they measured faster, OQ-90, open); ILC did not inline
+(inline sections were measured and rejected on both runtimes, OQ-90, decided by the thirty-fourth amendment); ILC did not inline
 the benchmark handlers because they called the verification probe, whose call the benchmark builds kept (OQ-89, decided by the
 thirty-first amendment) (Generic entry points; Benchmarks; Alternatives considered; open-questions, OQ-88).
 Amended a thirty-first time 2026-11-29 (owner decision 62, OQ-89), with no design change: the builds BenchmarkDotNet makes no longer call
@@ -176,6 +176,14 @@ Amended a thirty-third time 2026-11-30 (decision 64, OQ-88), with no design chan
 check, which throws `new ArgumentNullException(nameof(notification))` in the method itself. Its Tier 1 code and ILC's code at 20 and 40
 notification types and in the benchmark host as built (10 types, below the threshold) have the same prolog and the same instructions
 with or without a non-inlined helper; only the throw block differs (Generic entry points; open-questions, OQ-88).
+Amended a thirty-fourth time 2026-11-30 (owner decision 66, OQ-90), with no design change: generic `Send` keeps its non-inlined arms
+under the JIT and NativeAOT alike, with no `PublishAot` variant. Re-measured since the benchmark builds dropped the probe call, inline
+`Unsafe.BitCast` sections measured slower than the arms under NativeAOT, where ILC builds each inlined core's result in a stack frame it
+zeroes on every call (4.84 against 4.46 and 4.49 ns at 20 types; 5.60 to 5.65 against 2.60 to 2.90 ns in the comparison host's generic
+`Send` in `SendSyncDepth0` and `SendSyncDepth8`), and under the JIT in those two (3.93 to 4.63 against 2.55 to 3.04 ns), and as the arms
+at 20 types under the JIT; decision 58's 10.1 ns against 4.4 ns was measured with the first version of the null check. A switch on
+`PublishAot` would also not reach a host compiled as a library whose application sets it (Generic entry points; Alternatives considered;
+open-questions, OQ-90).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1369,8 +1377,10 @@ internal sealed partial class KeryxMediator : IMediator
   benchmark builds kept it the generic `Send` made one call more than a hand-written dispatch under NativeAOT. Since the builds drop the
   call (owner decision 62, OQ-89) ILC inlines those handlers into their arms too. A handler that is not inlined (an `async` one, or one
   that does real work) pays the arm's call under both runtimes. Inline sections that reinterpret the core's result with `Unsafe.BitCast`
-  (no address-taken local) were measured and rejected on the JIT's numbers; under NativeAOT, while the probe call was there, they
-  measured faster (Alternatives considered; OQ-90, open).
+  (no address-taken local) were measured and rejected on both runtimes' numbers: under NativeAOT ILC builds each inlined core's result
+  in a stack frame of `Send` that it zeroes on every call, and they measured slower than the arms there and, in a host whose pipelines
+  have behaviors and asynchronous handlers, under the JIT too, so the arms are the one shape for both (Alternatives considered;
+  open-questions OQ-90).
 - The arm result `ValueTask<X>` is reinterpreted as `ValueTask<TResponse>` with
   `Unsafe.As<ValueTask<X>, ValueTask<TResponse>>(ref vt)`. This is safe because `IRequest<>` is invariant and a request implements
   exactly one closing (KRX011). Never `(ValueTask<TResponse>)(object)vt`, which boxes.
@@ -2108,13 +2118,20 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
   result, `return Unsafe.BitCast<ValueTask<X>, ValueTask<TResponse>>(__Send0(r, cancellationToken));`, which takes the value and holds
   no address-taken local, so that the handler is one call from `Send` under NativeAOT too. A hand-written dispatch of that shape calling
   non-inlined handlers measured as the floor at 20 types under the JIT and 1.8 ns above it under NativeAOT (the arms' shape: 8 ns above),
-  but 290 to 350 ns per call at 1,000 types under both. Generated for the sections up to the threshold, it measured 10.1 ns per `Send` at
-  20 types under the JIT against 4.4 ns with the arms (`DispatchScale20`, one run of each, interleaved): the JIT inlined the cores into
-  `Send` and kept each one's `ValueTask` result in the frame, 0x170 bytes zeroed on every call. Rejected on the JIT's numbers: under
-  NativeAOT the same generated change measured 6.97 ns against 13.2 and 13.4 ns with the arms (`DispatchScale20`, two interleaved
-  rounds; the floor 4.0 ns), so emitting it for NativeAOT builds only is open-questions OQ-90 (open); until it is decided the arms are
-  the one shape for both runtimes. Those NativeAOT runs still had the probe call that kept ILC from inlining the handler into the arm;
-  without it (owner decision 62, OQ-89) the arms measured 4.65 ns there (the floor 4.03 ns).
+  but 290 to 350 ns per call at 1,000 types under both. Generated for the class sections up to the threshold, it was rejected on both
+  runtimes' numbers (owner decision 66, open-questions OQ-90; two `git worktree` copies of one commit, two interleaved rounds per class,
+  the benchmark builds without the probe call). Under NativeAOT ILC inlines each core into `Send` and builds the reinterpreted result in
+  a stack frame it zeroes on every call, so the sections measured slower than the arms: `DispatchScale20` 4.84 ns against 4.46 and 4.49
+  ns (the floor 4.1 to 4.2 ns, a 32-byte frame with 16 bytes zeroed), and in the comparison host, whose 13 request types have pipelines
+  with behaviors and asynchronous handlers, generic `Send` 5.60 to 5.65 ns against 2.60 to 2.90 ns (`SendSyncDepth0` and
+  `SendSyncDepth8`; a 0x150-byte frame with 280 bytes zeroed, whichever request is sent). Under the JIT they measured as the arms at 20
+  types (4.39 and 4.41 against 4.50 and 4.92 ns) and slower in the comparison host (3.93 to 4.63 against 2.55 to 3.04 ns). Two earlier
+  measurements pointed the other ways and no longer hold: 10.1 against 4.4 ns at 20 types under the JIT, with a 0x170-byte frame zeroed
+  on every call, was made with the first version of generic `Send`'s null check (`throw new` in `Send` itself, OQ-88), and 6.97 against
+  13.2 and 13.4 ns under NativeAOT while the benchmark handlers' probe call kept ILC from inlining them into the arms (OQ-89). Emitting
+  the sections for NativeAOT builds only, from `build_property.PublishAot`, was rejected too: besides measuring slower there, it would
+  not reach a host compiled as a library whose application sets `PublishAot` in its project file (BenchmarkDotNet's NativeAOT toolchain
+  sets it only in its generated project). So the arms are the one shape for both runtimes.
 - **`Unsafe.BitCast` in the arm methods** in place of `Unsafe.As(ref ...)` (owner decision 58): ILC compiled the arm to the same code
   (the result still goes through the stack), so the arms keep `Unsafe.As`.
 - **Other link shapes** (owner decision 11 of the second rework, 2026-11-26): stage-generic links (one generic link type per position,

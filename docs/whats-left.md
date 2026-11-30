@@ -31,7 +31,8 @@ decision 58 (2026-11-28: where Keryx's generic `Send` spends its time in the dis
 (2026-11-29: hosts intercept their own `ISender`/`IPublisher`/`IMediator` calls and route them to the typed overloads; OQ-91 raised);
 updated for decision 64 (2026-11-30: generic `Publish`'s null check checked for decision 58's prolog cost and unaffected, no change;
 recorded in OQ-88); updated for decision 63 (2026-11-30: the inline dispatch sections re-measured under NativeAOT and the JIT, with a
-recommendation; OQ-90 stays open).
+recommendation; OQ-90 stays open); updated for owner decision 66 (2026-11-30: OQ-90 decided, the arms kept on both runtimes with no
+`PublishAot` variant; comments and docs only).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -619,13 +620,16 @@ JIT code on a request's path up to 100 types is unchanged), and in an interleave
 27.6 ns under the JIT at 1,000 types (the floor 13.1 ns), the other sizes and NativeAOT within noise. The rest is outside the generated
 code: the caller's resolution of the generic virtual `IMediator.Send<TResponse>` (1.6 to 2.7 ns where measurable), and under NativeAOT a
 second call, from Keryx's arm to the handler, because ILC does not inline a handler that makes a call (these handlers called the
-verification probe; OQ-89, since decided, below); the JIT inlines them. Inline sections in place of the arms were generated and measured, and rejected
-under the JIT, which zeroed a frame of results on every call (10.1 against 4.4 ns at 20 types); under NativeAOT they measured 6.97
-against 13.2 and 13.4 ns (OQ-90, open). One new test (a null request throws what `ThrowIfNull` throws,
-on both sides of the threshold, for `Send` and `Stream`); the 44 host mediator snapshots changed in the two null checks and the helper,
-each checked by script against its committed version. The README's four dispatch-scaling tables are the new run's (every row), with
-notes on each cost; the comparison rows whose generated `Send` or `Stream` changed measured the same before and after. Build, 1,692
-tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-88 (at the end).
+verification probe; OQ-89, since decided, below); the JIT inlines them. Inline sections in place of the arms were generated and measured,
+and rejected under the JIT, which zeroed a frame of results on every call (10.1 against 4.4 ns at 20 types); under NativeAOT they
+measured 6.97 against 13.2 and 13.4 ns (OQ-90, since decided by owner decision 66: the 10.1 ns was measured with the first version of the
+null check, and re-measured without the probe call and with the shipped null check the sections are slower than the arms under NativeAOT,
+and under the JIT the same as the arms at 20 types and slower in the comparison host's generic `Send`; the arms stay, below). One new
+test (a null request throws what `ThrowIfNull` throws, on both sides of the threshold, for `Send` and `Stream`); the 44 host mediator
+snapshots changed in the two null checks and the helper, each checked by script against its committed version. The README's four
+dispatch-scaling tables are the new run's (every row), with notes on each cost; the comparison rows whose generated `Send` or `Stream`
+changed measured the same before and after. Build, 1,692 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check`
+pass. Details: open-questions, OQ-88 (at the end).
 The review of the step (2026-11-29) compared the JIT code of `Send<int>` at 50 types too (the same on a request's path), ran the JIT
 `DispatchScale50` pair twice more (Keryx 10.4 → 11.6 and 10.7 → 9.92 ns, the same code at other addresses), quoted only the runs
 nothing overlapped for the hop-by-hop probes, measured the inline sections under NativeAOT (OQ-90) and raised OQ-89 (the probe call).
@@ -691,29 +695,32 @@ the JIT). At 20 and 40 types it is the trailing block and the path keeps its off
 first arm, so with the helper the later arms sit 0x44 bytes earlier. So nothing changed: no code, no snapshot, no README number, and no
 benchmark was run. Details and the saved listings: open-questions, OQ-88 (its last update).
 
+## Done: OQ-90 closed, the dispatch arms kept (owner decision 66, 2026-11-30)
+
+Generic `Send` keeps its non-inlined arms under the JIT and NativeAOT alike: no inline `Unsafe.BitCast` sections and no `PublishAot`
+variant. The decision rests on decision 63's re-measurement at dccae16 (nothing new was measured): under NativeAOT the sections
+measured 4.84 ns against the arms' 4.46 and 4.49 ns at 20 types and 5.60 to 5.65 against 2.60 to 2.90 ns for the comparison host's
+generic `Send` in `SendSyncDepth0` and `SendSyncDepth8` (ILC builds each inlined core's result in a stack frame it zeroes on every
+call), under the JIT 3.93 to 4.63 against 2.55 to 3.04 ns in those two and the same as the arms at 20 types; and BenchmarkDotNet's
+NativeAOT toolchain sets `PublishAot` only in its generated project, so a switch on it would not have reached the benchmark hosts. The
+reasons the re-measurement contradicted are rewritten (decision 58's 10.1 against 4.4 ns under the JIT, measured with the first null
+check, and "faster under NativeAOT", measured while the probe call was there): the ADR's status (the thirtieth amendment's sentence and
+a thirty-fourth amendment), Generic entry points and Alternatives considered, the `<remarks>` of `WriteDispatchArm` in `HostEmitter.cs`
+(a comment), the README's dispatch-scaling note, handoff.md and OQ-88's line. No generated code or snapshot changed. Build, 1,770
+tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT publish) and both generators' `--check`
+pass. Details: open-questions, OQ-90 (at the end).
+
 ## Decisions for the owner
 
-Two questions are open ([open-questions.md](adr/open-questions.md)):
+One question is open ([open-questions.md](adr/open-questions.md)):
 
 - **OQ-91** (raised while implementing decision 61, 2026-11-30): under NativeAOT an intercepted `Send` measures 1.91 ns against the typed
   overload's 0.52 to 0.59 ns, because ILC tail-calls the interceptor and the interceptor saves three register pairs for its interface-call
   fallback. Proposal: the fallback in a non-inlined helper and the interceptor `AggressiveInlining`, then measure again. Interim: the
   interceptors as decided.
 
-- **OQ-90** (raised by the review of decision 58's step, 2026-11-29; re-measured for decision 63, 2026-11-30): inline dispatch sections
-  in generic `Send`, which measured 6.97 against 13.2 ns under NativeAOT while the probe call kept ILC from inlining the handlers. Measured
-  again at dccae16 (the arms against the same with the sections, two `git worktree` copies, interleaved pairs, two rounds, under the
-  measurement rule), they no longer help under NativeAOT: `DispatchScale20` 4.46 and 4.49 ns with the arms against 4.84 ns (the floor 4.1
-  to 4.2 ns), `SendSyncDepth0` and `SendSyncDepth8` generic 2.60 to 2.90 against 5.60 to 5.65 ns, `RealWorldPing` generic 4.94 and 4.96
-  against 5.58 and 5.60 ns, `RealWorldBehaviors` within noise; ILC inlines the cores into `Send` and builds each result in a zeroed stack
-  frame (0x150 bytes in the comparison host). Under the JIT the sections no longer measure slower at 20 types (4.39 and 4.41 against 4.50
-  and 4.92 ns; decision 58's 10.1 ns had the first null check) but do in the comparison host (3.93 to 4.63 against 2.55 to 3.04 ns at
-  depths 0 and 8). BenchmarkDotNet's NativeAOT toolchain sets `PublishAot` only in its generated project, so the benchmark hosts compile
-  with it empty and a `PublishAot` switch would not have been measured. Recommendation: close it with the arms for both runtimes, no
-  `PublishAot` variant, no change to the generated code (a comment in `HostEmitter.cs` and the README note change, with the ADR's three
-  passages). Interim: the arms for both runtimes.
-
-Decision 63 (the inline dispatch sections re-measured, OQ-90) is done; OQ-90 stays open for the owner with the recommendation above.
+Decision 66 (OQ-90 decided: the dispatch arms kept on both runtimes) and decision 63 (the inline dispatch sections re-measured) are
+done (above).
 Decision 64 (generic `Publish`'s null check checked, unaffected, no change) is done (above).
 Decision 61 (hosts intercept their own calls) is done (above).
 Decision 62 (the benchmark builds drop the probe's calls) is done and OQ-89 decided (above). Decision 58 (where Keryx's generic `Send`

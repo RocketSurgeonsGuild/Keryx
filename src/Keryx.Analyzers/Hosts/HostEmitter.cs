@@ -461,10 +461,12 @@ internal static partial class HostEmitter
     ///     Each arm is its own method, not inlined, so the dispatching method holds no address-taken locals: with one <c>Unsafe.As(ref ...)</c>
     ///     local per arm (or an <c>out</c> lookup local) in one method, the JIT zeroes every arm's <c>ValueTask</c> in the prolog of each call
     ///     and cannot tail-call the arms, which measured about 45 ns per <c>Send</c> under Dynamic PGO whatever the arm taken (OQ-15). Inline
-    ///     sections that reinterpret the core's result with <c>Unsafe.BitCast</c> instead keep the inlined cores' results in the frame too: the
-    ///     JIT zeroed 0x170 bytes of it on every call at 20 request types (10.1 ns per <c>Send</c> against 4.4 ns with the arms), and a
-    ///     hand-written dispatch of that shape measured 290 to 350 ns per call at 1,000 (owner decision 58, OQ-88). Under NativeAOT they
-    ///     measured faster at 20 types (7.0 ns against 13.2 ns), so emitting them for NativeAOT builds only is open (OQ-90).
+    ///     sections that reinterpret the core's result with <c>Unsafe.BitCast</c> instead were measured and rejected on both runtimes, so the
+    ///     arms are the one shape, with no NativeAOT variant (owner decision 66, OQ-90). ILC inlines each core into the dispatching method and
+    ///     builds its result in a stack frame it zeroes on every call: generic <c>Send</c> in the comparison benchmark host's
+    ///     <c>SendSyncDepth0</c> and <c>SendSyncDepth8</c> measured 5.6 ns against 2.6 to 2.9 ns with the arms, and 4.84 against 4.46 and 4.49
+    ///     ns at 20 request types. Under the JIT they measured as the arms at 20 types and slower in those two cases (3.9 to 4.6 against 2.5 to
+    ///     3.0 ns). A hand-written dispatch of that shape measured 290 to 350 ns per call at 1,000 types (owner decision 58, OQ-88).
     /// </remarks>
     private static void WriteDispatchArm(CodeWriter writer, HostHandlerModel request, int index)
     {

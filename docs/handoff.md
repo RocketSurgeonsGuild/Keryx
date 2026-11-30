@@ -567,18 +567,20 @@ the generated code (the caller's resolution of the generic virtual `Send`, and u
 inline; OQ-88), the second because the benchmark handlers called the verification probe, whose body the benchmark builds compiled out but
 not its call. Owner decision 62 (OQ-89, decided) drops the call: ILC now inlines those handlers into Keryx's arms, and under NativeAOT Keryx
 measures 1.15 times the floor at 20 types (4.65 against 13.2 ns before, in an adjacent pair) and 0.90 to 0.99 times above the threshold
-(inline dispatch sections, rejected under the JIT, measured faster under NativeAOT while the probe call was there; re-measured for owner
-decision 63 on 2026-11-30 at dccae16, they are slower than the arms under NativeAOT now, 4.84 against 4.46 and 4.49 ns at 20 types and
-5.6 against 2.6 to 2.9 ns in the comparison host's generic `Send`, because ILC builds each inlined core's result in a zeroed stack frame,
-and under the JIT in the comparison host, while at 20 types under the JIT they measure as the arms; BenchmarkDotNet's NativeAOT toolchain
-sets `PublishAot` only in its generated project, not in the subjects it references; recommendation: close with the arms; OQ-90, open for
-the owner); from 20 types (type-pattern switch) to 50 (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to
-20.9 ns under NativeAOT (Keryx 4.41 to 12.0 and 4.65 to 20.8 ns), and since these sizes change the shape and the number of types together
-they do not show how much of that step is the shape; Keryx's is the fastest generic entry point at every size under the JIT and at 20, 100
-and 1,000 types under NativeAOT, and at 50 types under NativeAOT it measures what Mediator singleton's does (20.8 against 20.9 ns, in the
-adjacent re-pair), which was faster there before decision 62 (21.1 against 32.8 ns). Decisions 54, 58, 62 and 63 are done (63: OQ-90
-re-measured, open for the owner). The same bodies in every subject, 104 real-world benchmarks that `--verify` counts (373 comparison
-benchmarks in all with the fan-out and dispatch-scaling ones and `SendSyncDepth0.Keryx_Intercepted`, owner decision 61), the setup
+(inline dispatch sections, which measured faster under NativeAOT while the probe call was there, are rejected for both runtimes by owner
+decision 66, OQ-90, decided 2026-11-30: re-measured for owner decision 63 at dccae16, they are slower than the arms under NativeAOT, 4.84
+against 4.46 and 4.49 ns at 20 types and 5.6 against 2.6 to 2.9 ns in the comparison host's generic `Send` (`SendSyncDepth0` and
+`SendSyncDepth8`), because ILC builds each inlined core's result in a zeroed stack frame, and under the JIT in those two, while at 20
+types under the JIT they measure as the arms; no `PublishAot` variant, which BenchmarkDotNet's NativeAOT toolchain would not have measured
+since it sets `PublishAot` only in its generated project, not in the subjects it references; the generated code is unchanged); from 20
+types (type-pattern switch) to 50 (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to 20.9 ns under
+NativeAOT (Keryx 4.41 to 12.0 and 4.65 to 20.8 ns), and since these sizes change the shape and the number of types together they do not
+show how much of that step is the shape; Keryx's is the fastest generic entry point at every size under the JIT and at 20, 100 and 1,000
+types under NativeAOT, and at 50 types under NativeAOT it measures what Mediator singleton's does (20.8 against 20.9 ns, in the adjacent
+re-pair), which was faster there before decision 62 (21.1 against 32.8 ns). Decisions 54, 58, 62, 63 and 66 are done (63: OQ-90
+re-measured; 66: OQ-90 decided, the arms kept).
+The same bodies in every subject, 104 real-world benchmarks that `--verify` counts (373 comparison benchmarks in all with the fan-out and
+dispatch-scaling ones and `SendSyncDepth0.Keryx_Intercepted`, owner decision 61), the setup
 confirmed by the owner (decision 33, OQ-72) and written in the ADR's Benchmarks section ("Real-world setup rules"); every logging
 behavior and the baseline read the message type's name once per type through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36,
 OQ-75). The comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a

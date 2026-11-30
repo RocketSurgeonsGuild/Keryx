@@ -1029,10 +1029,11 @@ every scenario ([below](#nativeaot)).
       in adjacent before/after pairs Keryx went from 13.2 to 4.65 ns at 20 types and from 33.5, 33.4 and 35.9 ns to 20.8, 20.6 and
       24.1 ns at 50, 100 and 1,000 types (the floor 4.03, 20.9, 23.0 and 24.7 ns after). A handler ILC does not inline (an `async` one,
       or one that does real work) still pays the arm's call. Arms written inline in `Send` instead (with `Unsafe.BitCast`, no
-      address-taken local) were measured and not shipped: the JIT then kept every type's result in `Send`'s frame and zeroed it on every
-      call (10.1 ns against 4.4 ns at 20 types under the JIT). Under NativeAOT, while the probe call was there, the same change measured
-      6.97 ns against 13.2 and 13.4 ns at 20 types (two interleaved rounds, the floor 4.0 ns), so emitting it for NativeAOT builds only
-      is an open question (OQ-90).
+      address-taken local) were measured and not shipped, for either runtime (owner decision 66, OQ-90): with inline sections ILC inlines
+      each core into `Send` and builds every inlined result in a stack frame of `Send` that it zeroes on every call, and in interleaved
+      pairs the inline shape measured 4.84 ns against the arms' 4.46 and 4.49 ns at 20 types under NativeAOT, and 5.6 against 2.6 to 2.9
+      ns for the comparison host's generic `Send` in `SendSyncDepth0` and `SendSyncDepth8` there (3.9 to 4.6 against 2.5 to 3.0 ns under
+      the JIT); at 20 types under the JIT it measured as the arms.
     - **Code layout.** At 1,000 types an exact copy of the floor's code measured 3.0 ns slower than the floor itself under the JIT
       (17.2 against 14.2 ns), so differences of a few nanoseconds at that size are partly where the code lands.
   With the 65,536-request sequence, where the predictor cannot learn the order, Keryx measured 9.4 ns under the JIT against the floor's
