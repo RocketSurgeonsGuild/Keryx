@@ -164,6 +164,14 @@ the JIT and as the hand-written floor's does: at 20 types Keryx's generic `Send`
 ns), and at 50 to 1,000 types at or below the floor. The README's NativeAOT tables are a new run without the call. Every comparison
 benchmark's setup also fails when a loaded benchmark subject was compiled with the symbol, whatever defined it (Benchmarks;
 open-questions, OQ-89).
+Amended a thirty-second time 2026-11-29 (owner decision 61): a host intercepts its own calls of `ISender.Send<TResponse>`,
+`ISender.Stream<TItem>` and `IPublisher.Publish<TNotification>` through an `ISender`, `IPublisher` or `IMediator` receiver whose message
+argument's static type has a typed overload, with C# interceptors that call the typed overload when the receiver is the host's
+`KeryxMediator` and make the interface call otherwise, so code written against the interfaces skips type dispatch in the host that
+compiles it (generated extension methods, asked for first, would never bind: C# considers an extension method only when no instance
+method applies). `build/Keryx.targets` adds `Keryx.Generated` to `InterceptorsNamespaces` in a host unless the new `KeryxInterceptCalls`
+property is `false`, and the host generator emits no interceptors when the property is `false` or the parse options lack that namespace
+(Opting in; Mediator; Benchmarks; open-questions, "Hosts intercept their own calls" and OQ-91).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -213,12 +221,12 @@ One NuGet package, **`Keryx`**, contains:
 - Every project that references the `Keryx` package runs the generator, including contracts projects. A request's handler lives in the
   request's own assembly, so a project that declares requests handles them (KRX001; a handler elsewhere is KRX023). A contracts project
   declares notifications and shared types, which may be handled in any assembly.
-- Analyzers do not flow through a package that depends on Keryx (NuGet's default `PrivateAssets` includes `analyzers`, so the
-  dependency is packed with `exclude="Build,Analyzers"`); through a `ProjectReference` to a project that references the package they do
-  (measured 2026-11-26 with the .NET 11 SDK). The package's `buildTransitive/` files flow in both cases, so a transitive consumer gets
-  the same `LangVersion` and `KeryxHost` defaults (Opting in). Every project that declares requests or handlers, and every host, must
-  still reference `Keryx` directly. The host warns (KRX033) about a reference that uses Keryx types
-  but carries no manifest.
+- Analyzers do not flow through a package that depends on Keryx (NuGet's default `PrivateAssets` includes `analyzers`, so the dependency is
+  packed with `exclude="Build,Analyzers"`); through a `ProjectReference` to a project that references the package they do (measured
+  2026-11-26 with the .NET 11 SDK). The package's `buildTransitive/` files flow in both cases, so a transitive consumer gets the same
+  `LangVersion`, `KeryxHost` and `KeryxInterceptCalls` defaults and the same interceptors namespace (Opting in). Every project that declares
+  requests or handlers, and every host, must still reference `Keryx` directly. The host warns (KRX033) about a reference that uses Keryx
+  types but carries no manifest.
 - The analyzer project compiles against `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` 5.0.0, while
   the tests use the newer Roslyn they need. The analyzer assembly is packed to `analyzers/dotnet/cs`, with no Roslyn-versioned folder
   and no multi-Roslyn `*.supports` projects in v1. Consumers need the .NET 10 SDK (Roslyn 5.0) or newer, whatever TFM they target.
@@ -246,7 +254,7 @@ One NuGet package, **`Keryx`**, contains:
   `net10.0` or newer (Opting in), so a project below it is a host only when it sets the property to `true` itself; a `net8.0` or .NET
   Framework executable or test project that uses a Keryx library, and the older inner builds of a multi-targeting test project, are not
   hosts and build.
-- The package's `build/Keryx.props` exposes `<CompilerVisibleProperty Include="KeryxHost;RootNamespace;TargetFrameworkIdentifier;TargetFrameworkVersion" />`
+- The package's `build/Keryx.props` exposes `<CompilerVisibleProperty Include="KeryxHost;KeryxInterceptCalls;RootNamespace;TargetFrameworkIdentifier;TargetFrameworkVersion" />`
   to the generators and analyzers. KRX031 fires unless `TargetFrameworkIdentifier` is `.NETCoreApp` with version 10.0 or newer. When the properties
   are absent (for example in a test harness), the host generator falls back to the referenced `System.Runtime` assembly version
   (10.0 or newer passes).
@@ -1206,6 +1214,22 @@ without the package's build files, such as a hand-wired analyzer) or anything bu
 ships `buildTransitive/` files that import `build/`, so a project that gets Keryx only through another package or project, whose
 analyzers flow to it, gets the same default; `buildMultiTargeting/` imports `build/` for the outer build of a multi-targeting project.
 
+`build/Keryx.targets` also sets `KeryxInterceptCalls` to `true` when the project leaves it empty and, in a host whose
+`KeryxInterceptCalls` is not `false`, appends `Keryx.Generated` to `InterceptorsNamespaces` (after the namespaces the project lists, and
+not a second time), the namespace of the host's interceptors (Mediator; owner decision 61). Both are in the targets, not the props:
+`KeryxHost` is only known there, and a `KeryxInterceptCalls` or `InterceptorsNamespaces` the project body or its `Directory.Build.props`
+sets must come first; the Csc task reads `InterceptorsNamespaces` when `CoreCompile` runs, after evaluation. `build/Keryx.props` makes
+`KeryxInterceptCalls` compiler visible, and the host generator emits interceptors unless `build_property.KeryxInterceptCalls` is `false`
+(case-insensitive; unset counts as `true`). `BuildFiles/KeryxHostPropertyTests` cover the default, the project's value, the namespace in
+a host and not in a project that is not one, after the project's own namespaces, through `build/` and `buildTransitive/`:
+
+```xml
+<!-- A host whose ISender/IPublisher/IMediator calls stay generic. -->
+<PropertyGroup>
+    <KeryxInterceptCalls>false</KeryxInterceptCalls>
+</PropertyGroup>
+```
+
 A host must target `net10.0` or newer (KRX031). Generated host types are `internal`, in the host's root namespace (read from the
 `RootNamespace` MSBuild property through `CompilerVisibleProperty`, falling back to the assembly name). Both are sanitised into a valid
 namespace (a valid one is unchanged): characters that are not valid in an identifier become `_`, a segment that starts with a digit gets
@@ -1271,6 +1295,41 @@ internal sealed partial class KeryxMediator : IMediator
   typed overload or a dispatch section, so sending one throws `KeryxHandlerNotFoundException` and no generated path depends on a request
   type that is not sealed (owner decision 18, open-questions OQ-68).
 - A typed overload for an `IRequest` returns `ValueTask<Unit>`, exactly as the pipeline produces it. There is no second adapter.
+- **Interceptors** (owner decision 61, 2026-11-29). A typed overload binds only where the receiver's static type is `KeryxMediator`;
+  code written against `IMediator`, `ISender` or `IPublisher` binds the generic methods. So the host generator intercepts, in the host's
+  own source, every call of `ISender.Send<TResponse>`, `ISender.Stream<TItem>` and `IPublisher.Publish<TNotification>` whose receiver's
+  static type is `ISender`, `IPublisher` or `IMediator` and whose message argument's static type, before its conversion to the parameter
+  type, has a typed overload: a composed request or stream request type (all sealed) or a notification type the host knows. Not
+  intercepted: a receiver typed as `KeryxMediator` (it binds the typed overload already) or as anything else; an argument typed as
+  `IRequest<T>`, `IStreamRequest<T>`, a request base or `INotification`, or cast to one; an argument that reaches the parameter through a
+  user-defined conversion (`Publish<NoteB>(noteA)` with an implicit conversion from `NoteA`: the object passed is the conversion's
+  result, so the argument's type proves nothing about it; only identity, implicit reference and boxing conversions are looked through); a
+  request type the host does not compose; a call whose type argument the generated file cannot name (a type parameter, a file-local or
+  inaccessible type, such as a private nested interface); a call in an expression tree, a lambda converted to one or the lambdas a query
+  expression over `IQueryable` makes, whose shape would change (read from the operation tree, so both count). Libraries' call sites are
+  compiled in the library and stay generic. The call candidates check the syntax tree's parse options for the namespace before any
+  semantic work, so a project without it (a library, a host that opted out) pays nothing per call, and the interceptors depend on the
+  host's typed overloads only (a projection of the composed host), so an edit that only moves locations in the host model leaves them
+  cached. A file name in an interceptor's location comment has its line-ending characters (control characters, U+2028, U+2029) replaced
+  with `?`, so a file name cannot end the comment.
+  Each interceptor is non-generic, with the constructed signature of the method it replaces and the method's interface as its `this`
+  parameter (`ValueTask<Guid> Send0(this ISender sender, IRequest<Guid> request, CancellationToken cancellationToken)`, `IPublisher` for
+  `Publish`), one per (method, type argument, argument type), carrying the `[InterceptsLocation(version, data)]` of every call it replaces
+  (`SemanticModel.GetInterceptableLocation`, the versioned form). They are in a `file static class KeryxInterceptors` in the fixed
+  namespace `Keryx.Generated`, in `KeryxInterceptors.Keryx.g.cs`, with a generated `file` `InterceptsLocationAttribute` and nullable
+  warnings off (a call in an oblivious context has an oblivious type argument). When the receiver `is KeryxMediator`, the interceptor
+  calls the typed overload with the argument as its own type: `Unsafe.As<X>(request)` for a class (the argument's static type proves it,
+  and a request type is sealed, so it is the exact type), an unbox for a struct (boxed by the call's conversion to the interface). Any
+  other receiver (a test double, a decorator, another host's mediator) gets the original interface call, with the same type argument.
+  Nothing observable changes: the typed overloads check for `null` as generic dispatch does (the same `ArgumentNullException`, parameter
+  and message), a typed overload of a notification class that is not sealed dispatches on the runtime type, a `null` receiver is the
+  interface call's `NullReferenceException`, and analyzers see the call as written (KRX021 still reports a struct request's box, which
+  the call still makes). `KeryxInterceptCalls` set to `false` turns interception off (Opting in). The generator also emits none when the
+  parse options' `InterceptorsNamespaces` feature lists neither `Keryx.Generated` nor a parent of it (the older
+  `InterceptorsPreviewNamespaces` alone does not count: the compiler reports CS9137 with only that one), so a project that replaces the
+  property after the package's targets gets no interceptors instead of CS9137. Under the JIT an intercepted `Send` measured 0.32 to 0.38
+  ns against the typed overload's 0.00 and generic `Send`'s 2.46 to 2.49 ns; under NativeAOT 1.91 ns against 0.52 to 0.59 and 2.65 to
+  2.98 ns, because ILC calls the interceptor instead of inlining it (Benchmarks; open-questions OQ-91).
 
 ### Generic entry points
 
@@ -1582,7 +1641,7 @@ generator reads attributes through Roslyn, which ignores `Inherited`, so it has 
   `Customers.Create` apart; the hash keeps apart names the sanitising merges (a nested `Orders.Cancel` and a top-level `Orders_Cancel`)
   and names that differ only in case, which Roslyn compares case-insensitively. Escaping alone would still collide on case. The
   manifest goes to `KeryxManifest.g.cs`, and host files use fixed names (`KeryxMediator.Keryx.g.cs`,
-  `KeryxServiceCollectionExtensions.Keryx.g.cs`); neither can collide with a handler hint name.
+  `KeryxServiceCollectionExtensions.Keryx.g.cs`, `KeryxInterceptors.Keryx.g.cs`); none can collide with a handler hint name.
 - No runtime reflection anywhere: no `MakeGenericType`, no `Activator`, no reflection-based DI activation.
 
 ## Performance contract
@@ -1661,11 +1720,12 @@ A failed gate does **not** stop implementation (decided 2026-11-26). The measure
 - Immediate.Handlers 4.4.0;
 - ZeroAlloc.Mediator 7.0.1 (its generator, `ZeroAlloc.Mediator.Generator`, pinned to the same version).
 
-Scenarios: `Send` through the typed overload and the generic entry point; 0, 1, 3 and 8 behaviors; synchronous and `Task.Yield` handlers;
-`Stream` of 100 items with 0 and 3 stream behaviors; `Publish` to 1, 5, 25, 50 and 100 handlers (the last three: owner decision 41,
-below); the generic `Send` across 20, 50, 100 and 1,000 request types (owner decision 54, below). Keryx also runs `SendUnitYieldValueTask` and
-`SendUnitYieldTask` (an `IRequest` whose `ValueTask`/`Task` handler yields, against the same handler awaited directly), the benchmark the
-Performance contract names for `UnitAdapter.ToUnit`.
+Scenarios: `Send` through the typed overload and the generic entry point (and, at depth 0 only, Keryx's `IMediator.Send` from a call site
+compiled in the Keryx host, which the host intercepts: owner decision 61, below); 0, 1, 3 and 8 behaviors; synchronous and `Task.Yield`
+handlers; `Stream` of 100 items with 0 and 3 stream behaviors; `Publish` to 1, 5, 25, 50 and 100 handlers (the last three: owner decision
+41, below); the generic `Send` across 20, 50, 100 and 1,000 request types (owner decision 54, below). Keryx also runs
+`SendUnitYieldValueTask` and `SendUnitYieldTask` (an `IRequest` whose `ValueTask`/`Task` handler yields, against the same handler awaited
+directly), the benchmark the Performance contract names for `UnitAdapter.ToUnit`.
 
 Real-world `Ping` -> `Pong` scenarios (owner decision 30, 2026-11-27), for every subject where the library has an API for them:
 
@@ -1894,6 +1954,20 @@ The full runs of decisions 32 and 37 and the third run did not show it (generic 
 629.5 ns, direct call 632.5, 645.8 and 630.4 ns), but none was a before-and-after comparison, so the release candidate's run checks it
 again. The third run's typed `Send` with a yielding handler, slower than `IMediator` under the JIT, is the thread-pool hop: an interleaved
 bisect found the same generated and Tier-1 code at every commit of the rework (owner decision 53; open-questions, OQ-82, decided).
+
+The comparison call sites are compiled in `Keryx.Benchmarks`, which is not a host, so every existing Keryx `IMediator` row stays a
+generic call (owner decision 61). `SendSyncDepth0.Keryx_Intercepted` measures the interceptors: it calls
+`Keryx.Benchmarks.KeryxHost.Intercepted.Send(IMediator, Ping0)`, an `AggressiveInlining` method in the Keryx host whose body,
+`mediator.Send(request)`, the host intercepts, on the same `IMediator` as `Keryx_Generic`. The JIT folds the wrapper into the benchmark;
+ILC folds it too and then tail-calls the interceptor (OQ-91). It is in `--verify` and the scenario list with the class, and `--verify`
+under the JIT also fails unless that call site is intercepted: it calls it once, before any benchmark, with a receiver that is not the
+host's mediator and looks for the interceptor on that receiver's call stack, since the hit counts are the same on the generic path and a
+build that lost the interceptors namespace would otherwise measure generic dispatch unnoticed. Measured as
+before/after pairs (2026-11-30, 1c6b9f4 and 1c6b9f4 with the change, two `git worktree` copies, the README's job, three JIT rounds and two
+NativeAOT rounds, each case's measurement from a BenchmarkDotNet process nothing overlapped): under the JIT 0.32, 0.38 and 0.38 ns against
+the typed overload's 0.00 ns and `Keryx_Generic`'s 2.46 to 2.49 ns (2.43 to 3.03 ns on the copy without the change, the same generated
+mediator); under NativeAOT 1.92 and 1.91 ns against 0.52 and 0.59 ns and 2.65 and 2.98 ns (2.65 and 2.67 ns without the change); 0 B
+everywhere (open-questions, "Hosts intercept their own calls").
 
 ## AOT verification
 

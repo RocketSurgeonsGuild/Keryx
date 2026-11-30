@@ -46,7 +46,11 @@ question, the interim behavior you are using and a proposal, continue with the s
   decision 47 asked for, and decision 49's bounded layouts above 32 pipelines with a context (a read of slot 0 only, or 16-field pages
   allocated on first use), measured slower on the long-lived path, so none was adopted (OQ-78, decided). Mediator identity is per resolve, contexts are per scope. A singleton that
   injects a mediator passes `ValidateOnBuild` and fails at its first pipeline context under `ValidateScopes`: a trade-off accepted and
-  documented, as MediatR's is, with no generator warning (owner decision 38, OQ-76, changed in shape by decision 46).
+  documented, as MediatR's is, with no generator warning (owner decision 38, OQ-76, changed in shape by decision 46). The host also
+  intercepts its own calls of `ISender.Send`, `ISender.Stream` and `IPublisher.Publish` through `ISender`, `IPublisher` or `IMediator`
+  whose argument's static type has a typed overload, routing them to it when the receiver is its `KeryxMediator` and making the
+  interface call otherwise (C# interceptors in `Keryx.Generated`, which `build/Keryx.targets` adds to `InterceptorsNamespaces` unless
+  `KeryxInterceptCalls` is `false`; owner decision 61).
 - Behaviors are `static` classes marked with kind attributes (`[RequestBehavior]`, `[StreamBehavior]`, `[NotificationBehavior]`); for each
   kind the class declares one `static` `Handle`/`HandleAsync` behavior method, fully open (its message type parameter constrained to the
   kind's message interface) or fully closed, called directly by the generated pipeline. Attached per target, per assembly or globally;
@@ -83,11 +87,12 @@ build/Build.cs                  ModularPipelines file-based build, `mise run bui
 .github/workflows/              hand-written (build, lint, release-drafting, aot, benchmarks), modelled on Specular's
 Keryx.slnx
 src/Keryx/                      Keryx.dll + packaging; packs Keryx.Analyzers (its GetKeryxPackageFiles target) into analyzers/dotnet/cs
-src/Keryx/build/Keryx.props      LangVersion default (latest), CompilerVisibleProperty KeryxHost;RootNamespace;
+src/Keryx/build/Keryx.props      LangVersion default (latest), CompilerVisibleProperty KeryxHost;KeryxInterceptCalls;RootNamespace;
                                 TargetFrameworkIdentifier;TargetFrameworkVersion, packed to build/
 src/Keryx/build/Keryx.targets    KeryxHost default (Exe/WinExe, IsTestProject or AndroidApplication, and .NETCoreApp 10.0 or later:
-                                true, else false; the project's value wins), the Specular.Scanning scan cache wiring;
-                                buildTransitive/ and buildMultiTargeting/ import build/
+                                true, else false; the project's value wins), the KeryxInterceptCalls default (true), Keryx.Generated
+                                appended to InterceptorsNamespaces in a host whose KeryxInterceptCalls is not false (owner decision
+                                61), the Specular.Scanning scan cache wiring; buildTransitive/ and buildMultiTargeting/ import build/
 src/Keryx.Analyzers/            generators + DiagnosticAnalyzers + CodeFixProviders (CodeFixes/; Workspaces, RS1038 suppressed),
                                 AnalyzerReleases.*.md
 test/Keryx.Tests/               TUnit, TUnit.Assertions.Should, Verify.TUnit, Rocket.Surgery.Extensions.Testing.SourceGenerators
@@ -266,7 +271,20 @@ resolve each handler's injected parameters (including value-type and keyed optio
 decision 42), host namespace from `RootNamespace` with the sanitised assembly-name fallback. The host's own request types are KRX001's (the
 analyzer runs in hosts too), so the host generator does not collect them; KRX030 is Phase 7's, for referenced request types. Same-assembly
 handlers only. Like the handler generator, `HostGenerator` emits nothing when the parse options are below C# 14, so KRX022 stays the only
-error a host with an old `LangVersion` sees.
+error a host with an old `LangVersion` sees. Interceptors (owner decision 61; ADR, Mediator): `InterceptedCalls` finds the host's own
+calls of `ISender.Send`, `ISender.Stream` and `IPublisher.Publish` through an `ISender`, `IPublisher` or `IMediator` receiver whose
+argument's static type (before its conversion) is composed with a typed overload, and `HostEmitter.Interceptors` writes
+`KeryxInterceptors.Keryx.g.cs`: a `file static class` in `Keryx.Generated` with one non-generic interceptor per (method, type argument,
+argument type), each with every call's `[InterceptsLocation(version, data)]`, calling the typed overload when the receiver
+`is KeryxMediator` (`Unsafe.As` for a class, an unbox for a struct) and the interface call otherwise, and a `file`
+`InterceptsLocationAttribute`. `build/Keryx.targets` defaults `KeryxInterceptCalls` to `true` and adds `Keryx.Generated` to
+`InterceptorsNamespaces` in a host unless it is `false`; `build/Keryx.props` makes it compiler visible; the generator emits nothing when it
+is `false` or the parse options' `InterceptorsNamespaces` lacks the namespace, so CS9137 never appears. Its call candidates check the
+tree's parse options for the namespace first, so a library or a host that opted out does no semantic work per call, and the interceptors
+depend on a projection of the host model to its typed overloads (`TypedOverloadsModel`), so an edit that only moves locations in the host
+model leaves them cached. An argument after a user-defined conversion (allowed for `Publish<TNotification>`), a call in an expression
+tree (a lambda or a query over `IQueryable`, read from the operation tree) and a type argument the file cannot name are not intercepted;
+a file name in a location comment has its line-ending characters replaced with `?`.
 
 **Done when:** runtime tests send through typed and generic paths (value-type and reference-type responses, `IRequest`, struct requests);
 allocation tests show 0 B after warm-up for synchronous handlers (class requests on both paths; struct requests on the typed path); a
@@ -284,7 +302,11 @@ arm's tail call and tests each sealed type with one method-table compare; a host
 package's files imported from `obj/*.nuget.g.props` and `.nuget.g.targets` as restore does) cover the `KeryxHost` defaults through
 `build/` and `buildTransitive/` (executables and test projects on `net8.0`, `net48`, `net10.0` and `net11.0`, Android apps on
 `net10.0-android` and `net8.0-android` with `AndroidApplication` set as the Android SDK leaves it, each inner build and the outer build of
-a `net8.0;net10.0` test project), the project's own value, and the compiler-visible property; `dotnet pack`
+a `net8.0;net10.0` test project), the project's own value, and the compiler-visible property, and the `KeryxInterceptCalls` default
+and the interceptors namespace; `Hosts/InterceptorTests` snapshot the interceptors, check which calls are intercepted and which not, and
+run an intercepting host (the same results and exceptions as generic dispatch, the typed overload on the stack, a recorder receiving the
+interface call, KRX021 still reported), and the sample host checks, under the JIT, that its intercepted `Ping` reached the typed overload
+and its cast one generic dispatch; `dotnet pack`
 ships `build/`, `buildMultiTargeting/` and `buildTransitive/` (the `_KeryxCheckPackedBuildFiles` target in `Keryx.csproj` fails the pack
 otherwise).
 
@@ -549,7 +571,8 @@ NativeAOT (Keryx 4.41 to 12.0 and 4.65 to 20.8 ns), and since these sizes change
 show how much of that step is the shape; Keryx's is the fastest generic entry point at every size under the JIT and at 20, 100 and 1,000
 types under NativeAOT, and at 50 types under NativeAOT it measures what Mediator singleton's does (20.8 against 20.9 ns, in the adjacent
 re-pair), which was faster there before decision 62 (21.1 against 32.8 ns). Decisions 54, 58 and 62 are done. The same bodies in every
-subject, 104 real-world benchmarks that `--verify` counts (372 comparison benchmarks in all with the fan-out and dispatch-scaling ones), the
+subject, 104 real-world benchmarks that `--verify` counts (373 comparison benchmarks in all with the fan-out and dispatch-scaling ones
+and `SendSyncDepth0.Keryx_Intercepted`, owner decision 61), the
 setup confirmed by the owner (decision 33, OQ-72) and written in the ADR's Benchmarks section ("Real-world setup rules"); every logging
 behavior and the baseline read the message type's name once per type through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36,
 OQ-75). The comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a

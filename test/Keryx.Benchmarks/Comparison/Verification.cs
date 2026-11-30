@@ -13,7 +13,8 @@ namespace Keryx.Benchmarks.Comparison;
 ///     in the results. The same check runs in the NativeAOT build (this project published with NativeAOT and run with <c>--verify</c>), where a
 ///     subject that is n/a under NativeAOT (<see cref="NativeAot" />) is reported and skipped instead of called. Each dispatch-scaling benchmark
 ///     (<see cref="DispatchScaleBenchmark" />) also runs its whole request sequence once, and every handler's hits must match its request
-///     type's count in the sequence (<see cref="CheckSequenceAsync" />).
+///     type's count in the sequence (<see cref="CheckSequenceAsync" />). Under the JIT it also checks that the call site of
+///     <c>SendSyncDepth0.Keryx_Intercepted</c> is intercepted (<see cref="CheckInterceptionAsync" />), which the hit counts cannot show.
 /// </summary>
 internal static class Verification
 {
@@ -79,6 +80,11 @@ internal static class Verification
         var failures = new List<string>();
         var notApplicable = new List<(string Benchmark, string Scenario, string Reason)>();
         var checkedCount = 0;
+        if (await CheckInterceptionAsync() is { } interception)
+        {
+            failures.Add(interception);
+        }
+
         foreach (var scenario in Scenarios.OrderBy(static scenario => scenario.Type.Name, StringComparer.Ordinal))
         {
             var expect = scenario.Type.GetCustomAttribute<ExpectAttribute>()
@@ -147,6 +153,49 @@ internal static class Verification
         var outcome = failures.Count == 0 ? "all passed" : $"{failures.Count} failed";
         Console.WriteLine($"Verified {checkedCount} comparison benchmarks ({runtime}{skipped}): {outcome}.");
         return failures.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    ///     <c>SendSyncDepth0.Keryx_Intercepted</c> measures a call that the Keryx host's generated interceptor routes to the typed overload
+    ///     (owner decision 61), and its hits are those of generic dispatch, so a build whose <c>InterceptorsNamespaces</c> lost
+    ///     <c>Keryx.Generated</c> (or whose <c>KeryxInterceptCalls</c> is false) would measure generic dispatch unnoticed. This calls the same
+    ///     call site with a receiver that is not the host's mediator, which the interceptor gives the interface call, and checks that the
+    ///     interceptor is on the receiver's call stack. It runs before any benchmark, so the call site is still unoptimized and keeps its
+    ///     frames, and under the JIT only: ILC may inline the interceptor's frame away, and whether the call is intercepted is decided when the
+    ///     host compiles, the same for both runtimes.
+    /// </summary>
+    private static async Task<string?> CheckInterceptionAsync()
+    {
+        if (NativeAot.IsActive)
+        {
+            return null;
+        }
+
+        var receiver = new StackRecorder();
+        _ = await KeryxHost.Intercepted.Send(receiver, new KeryxHost.Ping0(1));
+        return receiver.Stack?.Contains("KeryxInterceptors", StringComparison.Ordinal) == true
+            ? null
+            : "SendSyncDepth0.Keryx_Intercepted: the call in Keryx.Benchmarks.KeryxHost's Intercepted.Send is not intercepted (no generated "
+            + "interceptor on the call stack), so the row would measure generic dispatch; call stack:" + Environment.NewLine + receiver.Stack;
+    }
+
+    /// <summary>An <c>IMediator</c> that keeps the call stack of the last <c>Send</c> it receives, for <see cref="CheckInterceptionAsync" />.</summary>
+    private sealed class StackRecorder : Keryx.IMediator
+    {
+        public string? Stack { get; private set; }
+
+        public ValueTask<TResponse> Send<TResponse>(Keryx.IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            Stack = Environment.StackTrace;
+            return new(default(TResponse)!);
+        }
+
+        public IAsyncEnumerable<TItem> Stream<TItem>(Keryx.IStreamRequest<TItem> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
+            where TNotification : Keryx.INotification =>
+            throw new NotSupportedException();
     }
 
     /// <summary>

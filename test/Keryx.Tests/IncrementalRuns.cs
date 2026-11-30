@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 using Rocket.Surgery.Extensions.Testing.SourceGenerators;
 
 namespace Keryx.Tests;
@@ -24,6 +25,17 @@ internal static class IncrementalRuns
     public static Task<GeneratorTestResults> RerunWithSourceAsync(this GeneratorTestResults results, string path, string source, CancellationToken cancellationToken) =>
         results.RerunAsync(
             compilation => compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(source, results.ParseOptions, path, cancellationToken: cancellationToken)),
+            cancellationToken: cancellationToken
+        );
+
+    /// <summary>Runs the generators again with the source file at <paramref name="path" /> replaced by <paramref name="source" />.</summary>
+    public static Task<GeneratorTestResults> RerunWithChangedSourceAsync(this GeneratorTestResults results, string path, string source, CancellationToken cancellationToken) =>
+        results.RerunAsync(
+            compilation =>
+            {
+                var tree = compilation.SyntaxTrees.Single(tree => tree.FilePath == path);
+                return compilation.ReplaceSyntaxTree(tree, tree.WithChangedText(SourceText.From(source)));
+            },
             cancellationToken: cancellationToken
         );
 

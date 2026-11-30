@@ -11,6 +11,9 @@ internal static class BuildProperties
     /// <summary>The option <c>build/Keryx.targets</c> sets from the <c>KeryxHost</c> MSBuild property (ADR 0001, Opting in).</summary>
     public const string KeryxHost = "build_property.KeryxHost";
 
+    /// <summary>The option <c>build/Keryx.targets</c> sets from the <c>KeryxInterceptCalls</c> MSBuild property (owner decision 61).</summary>
+    public const string KeryxInterceptCalls = "build_property.KeryxInterceptCalls";
+
     /// <summary>The project's <c>RootNamespace</c>, which names the namespace of the generated host types.</summary>
     public const string RootNamespace = "build_property.RootNamespace";
 

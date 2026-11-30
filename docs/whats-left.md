@@ -27,7 +27,8 @@ owner decision 56 (2026-11-28: the scope probes report every window in their fai
 decision 59 (2026-11-28: ZeroAlloc.Mediator n/a in the dispatch-scaling benchmarks; OQ-86 decided); updated for owner decision 60
 (2026-11-28: the NativeAOT benchmark process's allocation floor found outside the measured code; OQ-87 decided); updated for owner
 decision 58 (2026-11-28: where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks, the null check of generic
-`Send` and `Stream` changed, the README's dispatch-scaling tables re-measured; OQ-88 raised and decided).
+`Send` and `Stream` changed, the README's dispatch-scaling tables re-measured; OQ-88 raised and decided); updated for owner decision 61
+(2026-11-29: hosts intercept their own `ISender`/`IPublisher`/`IMediator` calls and route them to the typed overloads; OQ-91 raised).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -648,9 +649,41 @@ NativeAOT columns and their notes are that run (the JIT tables stay). No test or
 under the JIT, net10.0 and net11.0; 333 and 39 n/a in the NativeAOT publish) and both generators' `--check` pass. Details:
 open-questions, OQ-89 (at the end).
 
+## Done: hosts intercept their own calls (owner decision 61, 2026-11-29)
+
+In a host, the host generator intercepts its own calls of `ISender.Send<TResponse>`, `ISender.Stream<TItem>` and
+`IPublisher.Publish<TNotification>` through an `ISender`, `IPublisher` or `IMediator` receiver whose argument's static type (before its
+conversion) has a typed overload on `KeryxMediator`, with C# interceptors: one non-generic interceptor per (method, type argument,
+argument type), carrying every call's versioned `[InterceptsLocation]`, in a `file static class KeryxInterceptors` in `Keryx.Generated`
+with a `file` `InterceptsLocationAttribute` (`src/Keryx.Analyzers/Hosts/InterceptedCalls.cs`, `HostEmitter.Interceptors.cs`). When the
+receiver `is KeryxMediator` it calls the typed overload (`Unsafe.As` for a class, an unbox for a struct); otherwise the original interface
+call. Not intercepted: a `KeryxMediator` receiver or one of another type (an interface derived from `ISender`, a type parameter), an
+argument typed as an interface or a base, an argument after a user-defined conversion, a type the host does not compose, a type argument
+the file cannot name, a call in an expression tree (a lambda or a query over `IQueryable`); libraries' calls stay generic. The call
+candidates check the parse options for the namespace first, so a library or an opted-out host does no semantic work per call, and the
+interceptors depend on a projection of the host model to its typed overloads, so a location-only edit leaves them cached.
+`build/Keryx.targets` defaults the new `KeryxInterceptCalls` to `true` and adds `Keryx.Generated` to `InterceptorsNamespaces` in a host
+unless it is `false`; `build/Keryx.props` makes it compiler visible; the generator emits nothing when it is `false` or the parse options'
+`InterceptorsNamespaces` lacks the namespace (only that feature: `InterceptorsPreviewNamespaces` alone is CS9137). 39 new tests per target
+framework (`Hosts/InterceptorTests` with one new snapshot, three incremental tests, 13 build-files cases); no existing snapshot changed;
+the sample host has five intercepted calls, keeps one generic call per method and checks under the JIT that its intercepted `Ping` took
+the typed overload. `SendSyncDepth0.Keryx_Intercepted` calls an `AggressiveInlining` wrapper in the Keryx host subject whose
+`mediator.Send` the host intercepts; `--verify` fails under the JIT unless that call site is intercepted. Measured as before/after pairs
+(1c6b9f4 and 1c6b9f4 with the change, two `git worktree` copies, per-case overlap rule): under the JIT 0.32 to 0.38 ns (the README shows
+the median, 0.38) against the typed overload's 0.00 and `IMediator`'s 2.46 to 2.49 ns; under NativeAOT 1.91 and 1.92 ns against 0.52 to
+0.59 and 2.65 to 2.98 ns, since ILC tail-calls the interceptor, whose fallback keeps a frame (OQ-91, open). The README's synchronous
+`Send` tables have the intercepted row (depth 0). The review fixes leave the benchmark host's generated interceptors byte for byte the
+same, so the measurements stand. Build, 1,770 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
+publish) and both generators' `--check` pass. Details: open-questions, "Hosts intercept their own calls" (at the end).
+
 ## Decisions for the owner
 
-One question is open ([open-questions.md](adr/open-questions.md)):
+Two questions are open ([open-questions.md](adr/open-questions.md)):
+
+- **OQ-91** (raised while implementing decision 61, 2026-11-30): under NativeAOT an intercepted `Send` measures 1.91 ns against the typed
+  overload's 0.52 to 0.59 ns, because ILC tail-calls the interceptor and the interceptor saves three register pairs for its interface-call
+  fallback. Proposal: the fallback in a non-inlined helper and the interceptor `AggressiveInlining`, then measure again. Interim: the
+  interceptors as decided.
 
 - **OQ-90** (raised by the review of decision 58's step, 2026-11-29): inline dispatch sections, rejected under the JIT (10.1 against
   4.4 ns at 20 types), measured 6.97 against 13.2 and 13.4 ns under NativeAOT (two interleaved rounds, the floor 4.0 ns), while the
@@ -658,6 +691,7 @@ One question is open ([open-questions.md](adr/open-questions.md)):
   OQ-89, measure them again under NativeAOT and, if they still help, emit them only for hosts compiled for NativeAOT
   (`build_property.PublishAot`). Interim: the arms for both runtimes.
 
+Decision 61 (hosts intercept their own calls) is done (above).
 Decision 62 (the benchmark builds drop the probe's calls) is done and OQ-89 decided (above). Decision 58 (where Keryx's generic `Send`
 spends its time in the dispatch-scaling benchmarks) is done and OQ-88 decided (above).
 Decision 54 (the dispatch-scaling benchmarks) is done, code and measured run (above), and OQ-86 (decision 59: ZeroAlloc.Mediator n/a

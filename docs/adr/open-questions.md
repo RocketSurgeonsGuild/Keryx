@@ -51,6 +51,7 @@ and OQ-87, decided by the owner the same day (decisions 59 and 60), come at the 
 same day (where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks; the null check of generic `Send` and
 `Stream` changed), follows them. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29); OQ-89, decided by the
 owner the same day (decision 62: the benchmark builds drop the verification probe's calls), comes at the end, and OQ-90 is open.
+"Hosts intercept their own calls" (owner decision 61, 2026-11-29) comes after OQ-89; OQ-91 was raised while implementing it (open).
 
 ## Open
 
@@ -84,6 +85,24 @@ JIT's numbers. Measured under NativeAOT too after the review, they help there:
   slower per generic `Send` at 20 types; and whether BenchmarkDotNet's NativeAOT toolchain sets `PublishAot` for the compilation of the
   benchmark subjects has to be checked, or the benchmarks would not measure the shipped NativeAOT shape. If they no longer help, close
   this with the arms.
+
+### OQ-91: ILC calls the interceptor instead of inlining it (2026-11-30)
+
+Raised while implementing owner decision 61 ("Hosts intercept their own calls", Decided). The intercepted benchmark row,
+`SendSyncDepth0.Keryx_Intercepted`, measured under NativeAOT 1.92 and 1.91 ns, against the typed overload's 0.52 and 0.59 ns and
+generic `Send`'s 2.65 and 2.98 ns in the same runs (under the JIT 0.32 to 0.38 ns, against 0.00 and 2.46 to 2.49 ns).
+
+- **Why** (llvm-objdump of the object ILC wrote for a NativeAOT publish of the changed copy with `KeryxBenchmarksProbe=false`; the session
+  scratchpad's `intercept.noindex/aotdisasm/intercepted-excerpt.s`). ILC inlines the `AggressiveInlining` wrapper into the benchmark and
+  then tail-calls the interceptor (`b ...KeryxInterceptors__Send0`). The interceptor inlines the typed path to the handler's body (`ldr`,
+  `lsl`, build the `ValueTask<int>`), but its interface-call fallback, a generic virtual call, makes it keep a 64-byte frame that saves
+  three register pairs on every call, the fast path included. So an intercepted `Send` under NativeAOT is a call, a frame and a
+  method-table compare more than the typed overload, and still one call and the generic dispatch less than `IMediator.Send`.
+- **Interim:** the interceptors as decided: no inlining attribute, the fallback in the interceptor's body. Nothing else changes.
+- **Proposal:** move the fallback into a non-inlined `file` helper (`return __Send0Fallback(sender, request, cancellationToken);`, the
+  same interface call) so the interceptor's fast path needs no saved registers, and mark the interceptor `AggressiveInlining`, then
+  measure `Keryx_Intercepted` again under both runtimes as before/after pairs. No behavior, diagnostic or public API changes (the
+  fallback still makes the original interface call with the same arguments); the interceptor snapshot changes.
 
 ## Decided
 
@@ -4270,3 +4289,127 @@ Folded into the ADR (status, thirty-first amendment; Generic entry points; Bench
 runs; Alternatives considered), the README (the NativeAOT tables and notes, the dispatch-scaling NativeAOT columns and notes, the
 benchmark run description), handoff.md, whats-left.md and OQ-73, OQ-88 and OQ-90 (a line each). No term changes (CONTEXT.md has no
 probe or benchmark-build term).
+
+### Hosts intercept their own calls (2026-11-29)
+
+Owner decision 61 (2026-11-29): hosts route their own `ISender`/`IPublisher`/`IMediator` calls to the typed overloads through C#
+interceptors. The owner first asked for generated extension methods on `ISender`/`IPublisher`, one per request type; those would never
+bind, because C# considers extension methods only when no instance method applies, and the generic `Send<TResponse>`, `Stream<TItem>`
+and `Publish<TNotification>` apply to every request (C# 14 extension blocks follow the same rule). The owner chose interceptors, on by
+default with an opt-out.
+
+- **Decision.** In a host's own source, the host generator intercepts every invocation of `ISender.Send<TResponse>`,
+  `ISender.Stream<TItem>` and `IPublisher.Publish<TNotification>` through `ISender`, `IPublisher` or `IMediator` receivers when the
+  argument's static type (before its conversion to the parameter type) is a composed type with a typed overload on `KeryxMediator`: a
+  sealed request or stream request, or a notification. A `KeryxMediator` receiver already binds the typed overload and is not
+  intercepted; libraries' call sites stay generic. Each interceptor is non-generic with the constructed signature, calls the typed
+  overload when the receiver `is KeryxMediator` (`Unsafe.As` for a sealed reference request, an unbox for a struct) and makes the
+  original interface call otherwise; observable behavior, exceptions (null arguments included) and diagnostics are the generic path's,
+  and KRX021 still reports a boxed struct request. One interceptor per (method, argument type) with every `[InterceptsLocation]` for it
+  (`SemanticModel.GetInterceptableLocation`, the versioned form), in a `file static class` in the fixed namespace `Keryx.Generated`, with
+  a generated `file` `InterceptsLocationAttribute`. The build props add `Keryx.Generated` to `InterceptorsNamespaces` in a host; a new
+  `KeryxInterceptCalls` property (a `CompilerVisibleProperty`, default `true`) set to `false` turns interception off.
+- **Change.** `InterceptedCalls` (`src/Keryx.Analyzers/Hosts/InterceptedCalls.cs`) finds the calls: a syntax provider over invocations
+  of a member named `Send`, `Stream` or `Publish` (member access or `?.` binding) projects each, from its `IInvocationOperation`, to an
+  equatable model when the target method's definition is `ISender.Send`, `ISender.Stream` or `IPublisher.Publish`, the receiver's own
+  static type (any implicit conversion stripped) is `ISender`, `IPublisher` or `IMediator`, the argument's type before its implicit
+  conversion is a non-generic class or struct, the type argument can be written in the generated file (no type parameter, file-local,
+  anonymous or inaccessible type), the call is not in an expression tree (the compiler intercepts there too, which would change the
+  tree; found by a test), and `GetInterceptableLocation` gives a location. Only a conversion that keeps the object (identity, implicit
+  reference or boxing) is looked through: after a user-defined conversion, which `Publish<TNotification>` allows, the object passed is
+  the conversion's result, so the call is not intercepted (the review found that `Publish<NoteB>(noteA)` with an implicit conversion
+  handed `NoteA`'s handler the `NoteB` through `Unsafe.As`, and that a struct-to-class conversion did not compile). The expression-tree
+  test reads the operation tree, an anonymous function whose parent converts it to a `LambdaExpression` type, so the lambdas a query
+  expression over `IQueryable` makes count too (the review found them intercepted when the test read lambda syntax). The syntax
+  predicate also requires the tree's parse options to allow the namespace (read once per `ParseOptions` instance), so a project that is
+  not a host or that opted out does no semantic work per call (a review finding). A projection of the composed host to its typed
+  overloads (`TypedOverloadsModel`: the mediator namespace and its requests, streams and every notification type it knows from
+  `HostComposition.Create`, as sorted (method, type, struct) entries, none where no mediator is emitted) feeds the step that keeps the
+  calls whose argument type has one, so an edit that only moves a location in the host model stops at the projection (a review finding),
+  and groups them by (method, argument type, type argument), so one interceptor serves every call with the same constructed signature;
+  type arguments that differ only in nullability (a call in an oblivious context) get their own interceptors, and the file turns
+  nullable warnings off (`#nullable disable warnings`), since an oblivious type argument does not convert to the typed overload's
+  annotated return type without one. `HostEmitter.Interceptors` writes `KeryxInterceptors.Keryx.g.cs`: the `file sealed class
+  InterceptsLocationAttribute` in `System.Runtime.CompilerServices` (with a constructor, so its parameters are not unread
+  primary-constructor parameters) and the `file static class KeryxInterceptors` in `Keryx.Generated`, one
+  `Send{n}`/`Stream{n}`/`Publish{n}` per group with its `this` parameter typed as the method's interface (`ISender` for `Send` and
+  `Stream`, `IPublisher` for `Publish`), a location comment (`// Program.cs(20,29)`, a file name's control characters, U+2028 and U+2029
+  shown as `?`: the review found that a file name with a line break ended the comment and broke the build) above each attribute, `if
+  (sender is global::App.KeryxMediator mediator) { return mediator.Send(...); }` and then the original call. A `Publish` whose type
+  argument is the argument's own type passes it as it is; with another type argument (`Publish<INotification>(placed)`) the interceptor
+  converts it back with `Unsafe.As` (or unboxes a struct), and the typed overload of a notification class that is not sealed still
+  dispatches on the runtime type. Interception is on when `build_property.KeryxInterceptCalls` is not `false` (case-insensitive) and the
+  parse options' `InterceptorsNamespaces` feature lists `Keryx.Generated` or a parent of it, and only where the mediator is emitted.
+  Only that feature counts: a test found that with only the older `InterceptorsPreviewNamespaces` the compiler reports CS9137, so a host
+  whose namespaces lost `Keryx.Generated` gets no interceptors instead. `build/Keryx.targets` sets `KeryxInterceptCalls` to `true` when
+  empty and appends `Keryx.Generated` to `InterceptorsNamespaces` in a host whose `KeryxInterceptCalls` is not `false` (unless it is
+  listed already); `build/Keryx.props` adds `KeryxInterceptCalls` to the compiler-visible properties. They are in the targets because
+  `KeryxHost` is only known there and the project's own values must come first; the Csc task reads `InterceptorsNamespaces` when
+  `CoreCompile` runs. `buildTransitive/` imports `build/`, so both apply. Twelve new tracking names (`Keryx.Host.InterceptorsNamespace`
+  to `Keryx.Host.Interceptors`, `Keryx.Host.TypedOverloads` among them).
+- **Tests** (`Hosts/InterceptorTests`, 23 per target framework). One snapshot, `Should_Generate_Interceptors`: a request, a struct
+  request, a stream request, a sealed and a non-sealed notification, each through `ISender` or `IPublisher` and through `IMediator`,
+  `Publish<INotification>` of a sealed notification, and a struct notification as itself and as `INotification` (passed as it is, and
+  unboxed). Which calls are intercepted, by line: through `ISender`, `IMediator`, `IPublisher`, with named arguments, through `?.`, in a
+  lambda converted to a delegate and in a query over an array, and not through a `KeryxMediator` receiver (its typed overload, its
+  generic method, its `Publish`), an argument typed or cast as `IRequest<T>`, an abstract request base, `INotification`, a request type
+  that is not sealed or has no handler, a receiver of another class, of an interface derived from `ISender` or of a type parameter, a
+  call in a generic method, in an expression tree or in a query over `IQueryable`, an argument after a user-defined conversion (class to
+  class, struct to class, class to struct), and a private nested interface as the type argument. No interceptors without a host, with
+  `KeryxInterceptCalls` `false` (or `False`), without the namespace, with another namespace or a child of it, or with only
+  `InterceptorsPreviewNamespaces`; interceptors with the namespace alone, after another, through its parent `Keryx`, and with the
+  property `true`. A host compiled with interceptors and run: the mediator returns what generic dispatch returns for each call, the
+  handler's stack has the interceptor and the typed `Send` (not `Send[TResponse]`), annotated and oblivious nullable responses, the
+  struct request, the stream, and every publish (the non-sealed notification's derived instance reaches both handlers, in the same order
+  as generic `Publish`; the struct notification as itself and boxed; `Publish<NoteB>(noteA)`, not intercepted, reaches `NoteB`'s handler
+  with the converted object), each against generic `Publish` with the call's own type argument; a null argument throws the generic
+  path's `ArgumentNullException` (parameter and message) for `Send`, `Stream` and each `Publish`, each `Publish` against generic
+  `Publish` with the type argument the call has without interception (called through reflection), and a null receiver a
+  `NullReferenceException`; a recorder `IMediator` receives every intercepted call as the interface call with the same type argument
+  (`Publish Placed INotification`, `Publish Beeped Beeped`, `Publish Beeped INotification`); KRX021 is still reported once, on the
+  struct request's argument. No call-candidate outputs in a project that is not a host or a host with `KeryxInterceptCalls` `false`
+  (neither gets the namespace), and some in a host; no host sources, interceptors included, with the namespace and calls to intercept,
+  below C# 14 (KRX022 the only error) or below `net10.0` (KRX031 the only diagnostic); a host file named with `\n` and U+2028 compiles,
+  its comment showing `?`. `HostGeneratorIncrementalTests` include the new steps (cached on an unrelated edit), and new tests show that
+  a new call modifies only the interceptors, that moving a notification type in its own file (which changes the host model's locations)
+  leaves the projection, the joins after it and the interceptors cached, and that an edit in a file whose only call is not intercepted
+  leaves them cached. `BuildFiles/KeryxHostPropertyTests`: 13 new cases (the default, the project's `false`/`False`/`true`, a
+  `Directory.Build.props` value, the namespace after the project's own and not twice, none in a library or a project with `KeryxHost`
+  `false`, through `build/` and `buildTransitive/`), and `KeryxInterceptCalls` is compiler visible. The sample host
+  (`samples/hosts/Keryx.Samples.Host`) has five intercepted `IMediator` calls (four interceptors) and keeps one call per method on the
+  generic path (its argument cast to the interface); under the JIT it checks from its `Ping` handler's call stack that the intercepted
+  `Ping` went through the interceptor to the typed overload and the cast one through generic `Send<TResponse>` (the review found that no
+  sample call took generic dispatch any more and nothing checked the interception); it passes under the JIT and in the Native AOT
+  publish. No existing snapshot changed. Build, 1,770 tests (885 per target framework), `--verify` (373 under the JIT, net10.0 and
+  net11.0, with the interception check below; 334 and 39 n/a in the NativeAOT publish) and both generators' `--check` pass.
+- **Benchmarks.** The comparison call sites are in `Keryx.Benchmarks`, which is not a host, so its rows stay generic.
+  `SendSyncDepth0.Keryx_Intercepted` calls `Keryx.Benchmarks.KeryxHost.Intercepted.Send(KeryxGeneric, _keryx)`, an `AggressiveInlining`
+  method in the Keryx host subject whose `mediator.Send(request)` the host intercepts, so the wrapper folds into the benchmark and the
+  measured path is the interceptor's type check and the typed overload. It is in `--verify` and the scenario list with its class, and
+  `--verify` under the JIT fails unless that call site is intercepted: before any benchmark it calls it once with a receiver that is not
+  the host's mediator and looks for the interceptor on that receiver's call stack (the hit counts are the same on the generic path, so a
+  build that lost the namespace would otherwise measure generic dispatch unnoticed; a review finding). With `KeryxInterceptCalls=false` it
+  fails.
+  Measured (2026-11-30, the README's job; before = 1c6b9f4, after = 1c6b9f4 with this change, two `git worktree` copies under the
+  session scratchpad's `intercept.noindex/`; MSBuild node reuse, the MSBuild server and shared compilation off; `pair2.sh`, `cases.py`,
+  `tables.py`, `pairs.md`). Each attempt started after four samples 10 s apart with no developer process outside the run's tree
+  (dotnet, MSBuild, compilers, ILC, language servers, MCP servers, Rider, Spotlight's `mds` processes) over 20% CPU or 40% in sum, no
+  other process over 50% and the 5-minute load average under 6, and ps was sampled every 3 s while it ran. A round is one attempt of each
+  side back to back, the side that goes first alternating; a case counts only from an attempt in which nothing overlapped its own
+  BenchmarkDotNet process, the paired cases from one attempt pair, and a round ran both sides again until every case had such a
+  measurement (the machine was in use: up to four attempt pairs per round under the JIT, one under NativeAOT). A first runner that
+  counted any overlap during an attempt, the build included, and a NativeAOT start whose watcher cut the command lines before the case
+  name are kept (`runs/`, `runs2/aot-cut/`); no number comes from them. Before → after:
+    - **JIT** (three rounds): Keryx typed 0.00 → 0.00 ns in each; `IMediator` (`Keryx_Generic`) 3.00 → 2.49, 2.43 → 2.49 and 3.03 →
+      2.46 ns (the same generated mediator on both sides; the before side moved between 2.4 and 3.0 ns from round to round); the direct
+      call 0.00 to 0.02 ns on both. **Intercepted 0.32, 0.38 and 0.38 ns**.
+    - **NativeAOT** (two rounds): typed 0.51 → 0.59 and 0.51 → 0.52 ns; `IMediator` 2.65 → 2.65 and 2.67 → 2.98 ns; the direct call
+      0.59 → 0.59 and 0.59 → 0.60 ns. **Intercepted 1.92 and 1.91 ns**: ILC tail-calls the interceptor, whose fallback keeps a frame
+      (OQ-91, open).
+    - 0 B in every case.
+      The review fixes leave the benchmark host's generated interceptors byte for byte the same (its `KeryxInterceptors.Keryx.g.cs` compared
+      before and after them), and the benchmark's own code is unchanged, so these measurements stand. The README's JIT cell is the median of
+      the three rounds, 0.38 ns.
+- **Folded** into the ADR (status, thirty-second amendment; Opting in; Which projects may target what; Package and assemblies; Mediator;
+  Incremental generation rules, the hint names; Benchmarks), the README (Installation, Quick start, Hosts, the synchronous `Send` tables
+  under the JIT and NativeAOT), CONTEXT.md (**interceptor**), handoff.md, whats-left.md and samples/hosts/README.md.

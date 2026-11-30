@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Keryx;
+using Keryx.Samples.Contracts;
 using Keryx.Samples.Host;
 using Keryx.Samples.Orders;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,7 +14,9 @@ services.AddKeryx();
 await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 await using var scope = provider.CreateAsyncScope();
 var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-// The host's own mediator type has typed overloads, which skip type dispatch.
+// The host's own mediator type has typed overloads, which skip type dispatch. The host's calls through IMediator whose argument is a
+// composed type are intercepted and routed to them too (KeryxInterceptCalls, on by default); a call whose argument is cast to the
+// interface takes generic dispatch.
 var typed = scope.ServiceProvider.GetRequiredService<KeryxMediator>();
 
 var failures = new List<string>();
@@ -21,7 +25,8 @@ var apples = await mediator.Send(new PlaceOrder("apple", 3));
 var pears = await typed.Send(new PlaceOrder("pear", 1));
 Check(pears == apples + 1, $"order numbers {apples} and {pears}");
 
-var found = await mediator.Send(new GetOrder(apples));
+// Generic dispatch: the argument's static type is the interface, so this call is not intercepted.
+var found = await mediator.Send((IRequest<OrderSummary?>)new GetOrder(apples));
 Check(found is { Sku: "apple", Quantity: 3 }, $"GetOrder returned {found}");
 Check(await typed.Send(new GetOrder(-1)) is null, "GetOrder of an unknown number");
 
@@ -33,9 +38,33 @@ await foreach (var order in mediator.Stream(new ListOrders()))
 }
 
 Check(open.Count == 1 && open[0].Number == apples, $"open orders: {string.Join(", ", open.Select(static order => order.ToString()))}");
+var streamed = 0;
+await foreach (var order in mediator.Stream((IStreamRequest<OrderSummary>)new ListOrders()))
+{
+    streamed += order.Number == apples ? 1 : 100;
+}
+
+Check(streamed == 1, "the generic stream of open orders");
 
 await mediator.Publish(new OrderShipped(apples));
+await mediator.Publish((IOrderEvent)new OrderShipped(pears));
 Check(await typed.Send(new Ping("hello")) == "pong: hello", "Ping");
+
+// An intercepted call reaches the typed overload, not generic dispatch, which the handler's call stack shows. Checked under the JIT only:
+// Native AOT may inline the interceptor's frame away, and the interception is decided at compile time, the same for both.
+Check(await mediator.Send(new Ping("intercepted")) == "pong: intercepted", "intercepted Ping");
+if (RuntimeFeature.IsDynamicCodeSupported)
+{
+    var stack = PingHandler.LastStack ?? "";
+    Check(stack.Contains("KeryxInterceptors", StringComparison.Ordinal) && !stack.Contains("Send[TResponse]", StringComparison.Ordinal), "intercepted Ping stack:" + Environment.NewLine + stack);
+}
+
+Check(await mediator.Send((IRequest<string>)new Ping("generic")) == "pong: generic", "generic Ping");
+if (RuntimeFeature.IsDynamicCodeSupported)
+{
+    var stack = PingHandler.LastStack ?? "";
+    Check(!stack.Contains("KeryxInterceptors", StringComparison.Ordinal) && stack.Contains("Send[TResponse]", StringComparison.Ordinal), "generic Ping stack:" + Environment.NewLine + stack);
+}
 
 try
 {
@@ -67,6 +96,11 @@ string[] expected =
     $"audit OrderCancelled #{pears}",
     "<- CancelOrder",
     $"audit OrderShipped #{apples}",
+    $"audit OrderShipped #{pears}",
+    "-> Ping",
+    "<- Ping",
+    "-> Ping",
+    "<- Ping",
     "-> Ping",
     "<- Ping",
     "-> PlaceOrder",

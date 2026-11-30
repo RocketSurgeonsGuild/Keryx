@@ -21,6 +21,22 @@
         <KeryxHost Condition="'$(KeryxHost)' == ''">false</KeryxHost>
     </PropertyGroup>
     <!--
+        Interceptors (ADR 0001, Typed overloads; owner decision 61): in a host, the host generator routes the host's own calls of
+        ISender.Send, ISender.Stream and IPublisher.Publish through ISender, IPublisher or IMediator to KeryxMediator's typed overloads, with
+        interceptors declared in the namespace Keryx.Generated, which the compiler accepts only when InterceptorsNamespaces lists it.
+        KeryxInterceptCalls defaults to true; false turns interception off (the generator reads build_property.KeryxInterceptCalls and
+        emits no interceptors, and the namespace is not added). Here rather than in the props, because KeryxHost is only known here and a
+        KeryxInterceptCalls or InterceptorsNamespaces the project body sets must be kept: the Csc task reads InterceptorsNamespaces when
+        CoreCompile runs, after evaluation. A project that replaces InterceptorsNamespaces later (in its Directory.Build.targets, say)
+        without Keryx.Generated gets no interceptors: the generator reads the namespaces from the parse options, so that is never CS9137.
+    -->
+    <PropertyGroup Condition="'$(KeryxInterceptCalls)' == ''">
+        <KeryxInterceptCalls>true</KeryxInterceptCalls>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(KeryxHost)' == 'true' and '$(KeryxInterceptCalls)' != 'false' and !$([System.String]::Copy(';$(InterceptorsNamespaces);').Contains(';Keryx.Generated;'))">
+        <InterceptorsNamespaces>$(InterceptorsNamespaces);Keryx.Generated</InterceptorsNamespaces>
+    </PropertyGroup>
+    <!--
         The generator keeps its Specular.Scanning scan cache in $(IntermediateOutputPath)ctp/Keryx.ctpjson. The shared wiring feeds it
         back as an AdditionalFile just before CoreCompile and deletes it on Clean. The guard keeps it to one import when another
         Specular.Scanning-based generator brings it too.

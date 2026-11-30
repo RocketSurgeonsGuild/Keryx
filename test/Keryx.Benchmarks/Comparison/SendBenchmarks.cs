@@ -34,6 +34,13 @@ public class SendSyncDepth0 : ComparisonBenchmark
     [Benchmark]
     public ValueTask<int> Keryx_Generic() => KeryxGeneric.Send(_keryx);
 
+    /// <summary>
+    ///     <c>IMediator.Send</c> on the same <c>IMediator</c> as <see cref="Keryx_Generic" />, from a call site compiled in the Keryx host,
+    ///     which the host's interceptor routes to the typed overload (owner decision 61; <see cref="K.Intercepted" />).
+    /// </summary>
+    [Benchmark]
+    public ValueTask<int> Keryx_Intercepted() => K.Intercepted.Send(KeryxGeneric, _keryx);
+
     [Benchmark]
     public ValueTask<int> MediatorScoped_Typed() => MediatorScopedTyped.Send(_mediatorScoped);
 

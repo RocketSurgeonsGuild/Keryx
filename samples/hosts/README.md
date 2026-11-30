@@ -6,8 +6,14 @@ to `true`) that compose the sample libraries (ADR 0001, Cross-assembly discovery
 - `Keryx.Samples.Host`: a console host over `Keryx.Samples.Orders` and `Keryx.Samples.Contracts`. Its generated `KeryxMediator` and
   `AddKeryx()` compose the library's handlers, its global `Logging` behavior and its notification handlers with the host's own `Ping`
   request and handler, its `OrderShipped` notification and its own handler of the contracts' `OrderPlaced` (`PrintPlacedOrder`; a host
-  may handle a notification declared anywhere, while a request is handled in its own assembly). It runs a short scenario (send through
-  the generic and the typed entry points, stream, publish, a validation failure) and exits with a non-zero code when anything is off.
+  may handle a notification declared anywhere, while a request is handled in its own assembly). It runs a short scenario (send, stream
+  and publish through `IMediator` and the typed entry points, a validation failure) and exits with a non-zero code when anything is off.
+  Its calls through `IMediator` whose argument is a composed type (`PlaceOrder`, `ListOrders`, `OrderShipped`, one `Ping`) are
+  intercepted and routed to the typed overloads (`KeryxInterceptCalls`, on by default); the calls whose argument is cast to the
+  interface (`GetOrder`, the second `ListOrders` stream, the `IOrderEvent` publish and one `Ping`) take generic dispatch. Under the JIT
+  it checks, from the `Ping` handler's call stack, that the intercepted `Ping` went through the generated interceptor to the typed
+  overload and the cast one through generic dispatch (Native AOT may inline the interceptor's frame, so the native binary skips that
+  check).
 
 Run it with `dotnet run --project samples/hosts/Keryx.Samples.Host -f net10.0`. The Native AOT check (`.github/workflows/aot.yml`)
 publishes every host here for `net10.0` and `net11.0`, fails on any IL2xxx/IL3xxx warning, and runs the native binary. A host sets
