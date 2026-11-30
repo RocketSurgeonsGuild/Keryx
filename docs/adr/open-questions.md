@@ -49,7 +49,8 @@ day, at 5d005c2) is in the README and in [whats-left.md](../whats-left.md), and 
 by the owner the same day (decisions 55 and 57), follow OQ-78, then OQ-85, decided by the owner the same day (decision 56), and OQ-86
 and OQ-87, decided by the owner the same day (decisions 59 and 60), come at the end. OQ-88, raised and decided by owner decision 58 the
 same day (where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks; the null check of generic `Send` and
-`Stream` changed), follows them. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29); OQ-89, decided by the
+`Stream` changed), follows them; decision 64's check of generic `Publish`'s null check (2026-11-30, no change) is an update at its
+end. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29); OQ-89, decided by the
 owner the same day (decision 62: the benchmark builds drop the verification probe's calls), comes at the end, and OQ-90 is open.
 "Hosts intercept their own calls" (owner decision 61, 2026-11-29) comes after OQ-89; OQ-91 was raised while implementing it (open).
 
@@ -4148,6 +4149,32 @@ step's adjacent NativeAOT pairs Keryx's generic `Send` measured 13.2 → 4.65 ns
 the floor; under the JIT 1.14 times in the README's run), is the caller's resolution of the generic virtual
 `IMediator.Send<TResponse>` (above) against the floor's static call; above the threshold Keryx measured at or below the floor (0.90 to
 0.99 times), which was not investigated.
+
+**Update** (2026-11-30, decision 64, the orchestrator's default within decision 58's scope): generic `Publish<TNotification>` was
+checked for the cost found in `Send` above and is unaffected, so nothing changed. It still checks with `if (notification is null) {
+throw new ArgumentNullException(nameof(notification)); }` in the method itself (not `ThrowIfNull(object)`, which would box a struct
+notification), the shape whose cold block made the JIT save and restore a register in `Send` at 20 types.
+
+- **How.** A scratch harness, built twice from two `git worktree` copies: once with the generated code as it is, once with the helper
+  pattern (`throw __NotificationIsNull();`, with a non-inlined `__NotificationIsNull()` that returns
+  `new ArgumentNullException("notification")`). It holds hosts with 20 and 40 notification types in the `JumpTableDispatchTests`
+  notification shape (unsealed records, one static handler each), below and above the 32-type threshold, and the benchmark host
+  `Keryx.Benchmarks.KeryxHost`, which has 55 notification types, `PublishTo1`'s `Pinged1` among them. Each host's generic `Publish` is
+  called through `IPublisher` or `IMediator` until Tier 1.
+- **The JIT.** The Tier 1 code of `Publish<__Canon>` (`DOTNET_JitDisasm`, arm64, Dynamic PGO) has the same prolog in both builds at
+  every size. It saves x19 and x20 (at 55 types x21 too) because the notification and the token have to survive the helper call that
+  `notification.GetType()` makes when the method table has no cached type object yet, and every arm restores them before it tail-calls
+  its core. The notification's path has the same instructions
+  at the same offsets. Only the cold throw block differs: `CORINFO_HELP_NEWSFAST`, the resource string and the constructor against the
+  helper call. With the helper the method is 68 bytes smaller (1,308 → 1,240, 1,684 → 1,616 and 1,240 → 1,172 bytes at 20, 40 and 55
+  types).
+- **NativeAOT.** ILC's code of the same builds, published for NativeAOT and read from the object files, is the same: the same prolog
+  (x19 to x22 saved either way) and the same path. Only the cold block differs, by 7, 7 and 6 instructions.
+- **Not run.** No benchmark was run, since no code changed. A value-type `TNotification` was not listed.
+- **Evidence.** The session scratchpad's `publishnull.noindex/`: `jitdisasm/{before,after}-{PubNull20,PubNull40,KeryxHost55}-tier1.asm`,
+  with each run's full output in `jitdisasm/{before,after}-publish-all.asm`;
+  `aotdisasm/{before,after}-{PubNull20,PubNull40,KeryxHost55}-publish.s`; `helper-variant.patch` (the helper pattern); the harness in `harness/`, `tools/make_hosts.py` (the scratch hosts) and
+  `tools/split_tier1.py`.
 
 ### OQ-89: The verification probe's call still keeps ILC from inlining the benchmark handlers (2026-11-29)
 

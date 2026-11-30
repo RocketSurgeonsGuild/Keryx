@@ -28,7 +28,9 @@ decision 59 (2026-11-28: ZeroAlloc.Mediator n/a in the dispatch-scaling benchmar
 (2026-11-28: the NativeAOT benchmark process's allocation floor found outside the measured code; OQ-87 decided); updated for owner
 decision 58 (2026-11-28: where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks, the null check of generic
 `Send` and `Stream` changed, the README's dispatch-scaling tables re-measured; OQ-88 raised and decided); updated for owner decision 61
-(2026-11-29: hosts intercept their own `ISender`/`IPublisher`/`IMediator` calls and route them to the typed overloads; OQ-91 raised).
+(2026-11-29: hosts intercept their own `ISender`/`IPublisher`/`IMediator` calls and route them to the typed overloads; OQ-91 raised);
+updated for decision 64 (2026-11-30: generic `Publish`'s null check checked for decision 58's prolog cost and unaffected, no change;
+recorded in OQ-88).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -676,6 +678,16 @@ the median, 0.38) against the typed overload's 0.00 and `IMediator`'s 2.46 to 2.
 same, so the measurements stand. Build, 1,770 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
 publish) and both generators' `--check` pass. Details: open-questions, "Hosts intercept their own calls" (at the end).
 
+## Done: generic `Publish`'s null check checked (decision 64, 2026-11-30)
+
+Generic `Publish<TNotification>` still throws `new ArgumentNullException(nameof(notification))` in the method itself, the shape whose
+cold block made the JIT save and restore a register in `Send` (decision 58). A scratch harness with hosts of 20 and 40 notification types
+(the `JumpTableDispatchTests` shape, both sides of the threshold) and the benchmark host (55 types, `PublishTo1`'s `Pinged1` among them)
+was built as it is and with a non-inlined `__NotificationIsNull()` helper, from two `git worktree` copies. The Tier 1 code
+(`DOTNET_JitDisasm`) and ILC's code of `Publish<__Canon>` have the same prolog and the same path in both at every size; only the cold
+throw block differs (68 bytes under the JIT). So nothing changed: no code, no snapshot, no README number, and no benchmark was run.
+Details and the saved listings: open-questions, OQ-88 (its last update).
+
 ## Decisions for the owner
 
 Two questions are open ([open-questions.md](adr/open-questions.md)):
@@ -691,6 +703,7 @@ Two questions are open ([open-questions.md](adr/open-questions.md)):
   OQ-89, measure them again under NativeAOT and, if they still help, emit them only for hosts compiled for NativeAOT
   (`build_property.PublishAot`). Interim: the arms for both runtimes.
 
+Decision 64 (generic `Publish`'s null check checked, unaffected, no change) is done (above).
 Decision 61 (hosts intercept their own calls) is done (above).
 Decision 62 (the benchmark builds drop the probe's calls) is done and OQ-89 decided (above). Decision 58 (where Keryx's generic `Send`
 spends its time in the dispatch-scaling benchmarks) is done and OQ-88 decided (above).

@@ -448,8 +448,9 @@ behaviors and no fused segments.
 Publish dispatch (typed and generic; generic `Publish` keeps exact-type `when` guards, `case var _ when notificationType ==
 typeof(X):`, ending `default: return default;`, because notification types need not be sealed and a type pattern would send an unknown
 derived notification to its base type's pipeline), handler lists with polymorphic expansion and `[HandlerOrder]`, sequential and parallel strategies,
-run-all-then-`AggregateException` (also for one failure and on cancellation), boxing-free generic `Publish` for struct notifications,
-KRX037. Parallel publish exactly as the ADR's Publish strategy section defines it. `open-questions.md` OQ-3, OQ-4, OQ-5, OQ-17 and OQ-18
+run-all-then-`AggregateException` (also for one failure and on cancellation), boxing-free generic `Publish` for struct notifications
+(its null check is `if (notification is null) { throw new ArgumentNullException(nameof(notification)); }`, not `ThrowIfNull(object)`,
+which would box; decision 64 found that, unlike `Send`'s, it needs no helper, OQ-88), KRX037. Parallel publish exactly as the ADR's Publish strategy section defines it. `open-questions.md` OQ-3, OQ-4, OQ-5, OQ-17 and OQ-18
 record the decisions this phase follows.
 
 `[NotificationBehavior]` wraps the whole publish once, also with zero handlers, uses `INext` and returns `ValueTask`; it is attached with

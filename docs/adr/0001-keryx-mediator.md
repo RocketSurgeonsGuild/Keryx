@@ -172,6 +172,10 @@ compiles it (generated extension methods, asked for first, would never bind: C# 
 method applies). `build/Keryx.targets` adds `Keryx.Generated` to `InterceptorsNamespaces` in a host unless the new `KeryxInterceptCalls`
 property is `false`, and the host generator emits no interceptors when the property is `false` or the parse options lack that namespace
 (Opting in; Mediator; Benchmarks; open-questions, "Hosts intercept their own calls" and OQ-91).
+Amended a thirty-third time 2026-11-30 (decision 64, OQ-88), with no design change: generic `Publish<TNotification>` keeps its null
+check, which throws `new ArgumentNullException(nameof(notification))` in the method itself. Its Tier 1 code and ILC's code at 20, 40 and
+55 notification types have the same prolog and the same path with or without a non-inlined helper; only the cold throw block differs
+(Generic entry points; open-questions, OQ-88).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1386,7 +1390,11 @@ internal sealed partial class KeryxMediator : IMediator
   a base type receives the derived types the host knows, and a derived type the host does not know runs nothing), so a type pattern,
   which a derived type also matches, would send an unknown derived notification to its base type's pipeline. `Publish` therefore keeps
   exact-type guards, `switch (notificationType) { case var _ when notificationType == typeof(X): return ...; default: return default; }`
-  (a method-table compare each), and above the threshold the same index switch as `Send`, ending `default: return default;`.
+  (a method-table compare each), and above the threshold the same index switch as `Send`, ending `default: return default;`. It starts
+  with `if (notification is null) { throw new ArgumentNullException(nameof(notification)); }`, not `ThrowIfNull(object)`, which would
+  box a struct notification. Unlike `Send`'s, this throw needs no helper: the method saves the same registers either way, because the
+  notification and the token survive `GetType()`'s helper call, and with a helper only the cold block changed, under the JIT and ILC
+  alike (decision 64, open-questions OQ-88).
 - Above the threshold (for `Publish`, with a reference-type `TNotification`) the lookup is by exact type as well: a type derived from a
   dispatched type, with no handler of its own, is not in the table, so it takes the default arm (nothing to run for a notification;
   for a request or a stream request, only an unknown type or one the host does not compose, because a composed one is sealed) and never
