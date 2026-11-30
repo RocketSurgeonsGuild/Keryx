@@ -4159,22 +4159,31 @@ notification), the shape whose cold block made the JIT save and restore a regist
   pattern (`throw __NotificationIsNull();`, with a non-inlined `__NotificationIsNull()` that returns
   `new ArgumentNullException("notification")`). It holds hosts with 20 and 40 notification types in the `JumpTableDispatchTests`
   notification shape (unsealed records, one static handler each), below and above the 32-type threshold, and the benchmark host
-  `Keryx.Benchmarks.KeryxHost`, which has 55 notification types, `PublishTo1`'s `Pinged1` among them. Each host's generic `Publish` is
-  called through `IPublisher` or `IMediator` until Tier 1.
-- **The JIT.** The Tier 1 code of `Publish<__Canon>` (`DOTNET_JitDisasm`, arm64, Dynamic PGO) has the same prolog in both builds at
-  every size. It saves x19 and x20 (at 55 types x21 too) because the notification and the token have to survive the helper call that
+  `Keryx.Benchmarks.KeryxHost` as built, with no dispatch or context padding: its generic `Publish` dispatches 10 notification types
+  (`Pinged`, `TypicalPinged`, `LoggedPinged`, `QueryPinged` and `ParallelQueryPinged`, each 1 and 5, `PublishTo1`'s `Pinged1` among
+  them) through the below-threshold exact-type `when` chain. Each host's generic `Publish` is called through `IPublisher` or `IMediator`
+  until Tier 1.
+- **The JIT.** The Tier 1 code of `Publish<__Canon>` (`DOTNET_JitDisasm`, arm64; Dynamic PGO at 20 types and in the benchmark host,
+  Synthesized PGO at 40 types, as the listings report) has the same prolog and saves the same registers in both builds in every host. It
+  saves x19 and x20 (in the benchmark host x21 too) because the notification and the token have to survive the helper call that
   `notification.GetType()` makes when the method table has no cached type object yet, and every arm restores them before it tail-calls
-  its core. The notification's path has the same instructions
-  at the same offsets. Only the cold throw block differs: `CORINFO_HELP_NEWSFAST`, the resource string and the constructor against the
-  helper call. With the helper the method is 68 bytes smaller (1,308 → 1,240, 1,684 → 1,616 and 1,240 → 1,172 bytes at 20, 40 and 55
-  types).
+  its core. At 20 and 40 types the notification's path has the same instructions at the same offsets and only the trailing throw block
+  differs (at 20 types the helper build also has an extra block label at 0x1C). In the benchmark host the JIT places the throw block
+  after the first arm, at offset 0xC4, so with the helper the later arms keep the same instructions but sit 0x44 bytes earlier. The throw
+  block is `CORINFO_HELP_NEWSFAST`, the resource string and the constructor, against the helper call. With the helper the method is 68
+  bytes smaller (1,308 → 1,240 and 1,684 → 1,616 bytes at 20 and 40 types, 1,240 → 1,172 in the benchmark host).
 - **NativeAOT.** ILC's code of the same builds, published for NativeAOT and read from the object files, is the same: the same prolog
-  (x19 to x22 saved either way) and the same path. Only the cold block differs, by 7, 7 and 6 instructions.
-- **Not run.** No benchmark was run, since no code changed. A value-type `TNotification` was not listed.
-- **Evidence.** The session scratchpad's `publishnull.noindex/`: `jitdisasm/{before,after}-{PubNull20,PubNull40,KeryxHost55}-tier1.asm`,
+  (x19 to x22 saved either way) and the same path. Only the cold block differs, by 7 instructions at 20 and at 40 types and by 6 in the
+  benchmark host.
+- **Not run.** No benchmark was run, since no code changed. A value-type `TNotification` was not listed, and neither was the benchmark
+  host built with `KeryxDispatchPadding=true` (42 types, above the threshold); the 40-type host covers that path.
+- **Evidence.** The session scratchpad's `publishnull.noindex/`: `jitdisasm/{before,after}-{PubNull20,PubNull40,KeryxHost10}-tier1.asm`,
   with each run's full output in `jitdisasm/{before,after}-publish-all.asm`;
-  `aotdisasm/{before,after}-{PubNull20,PubNull40,KeryxHost55}-publish.s`; `helper-variant.patch` (the helper pattern); the harness in `harness/`, `tools/make_hosts.py` (the scratch hosts) and
-  `tools/split_tier1.py`.
+  `aotdisasm/{before,after}-{PubNull20,PubNull40,KeryxHost10}-publish.s`; `helper-variant.patch` (the helper pattern); the harness in
+  `harness/`, `tools/make_hosts.py` (the scratch hosts) and `tools/split_tier1.py`. The benchmark host's listings were first saved as
+  `KeryxHost55`, a count of its notification types that included `Padding.cs` (32, behind `KERYX_DISPATCH_PADDING`) and
+  `ContextPadding.cs` (13, behind `KERYX_CONTEXT_PADDING`), neither of which the harness built; the first version of this update and
+  commit `dbb35b1` repeated that count as "20, 40 and 55 types".
 
 ### OQ-89: The verification probe's call still keeps ILC from inlining the benchmark handlers (2026-11-29)
 

@@ -173,9 +173,9 @@ method applies). `build/Keryx.targets` adds `Keryx.Generated` to `InterceptorsNa
 property is `false`, and the host generator emits no interceptors when the property is `false` or the parse options lack that namespace
 (Opting in; Mediator; Benchmarks; open-questions, "Hosts intercept their own calls" and OQ-91).
 Amended a thirty-third time 2026-11-30 (decision 64, OQ-88), with no design change: generic `Publish<TNotification>` keeps its null
-check, which throws `new ArgumentNullException(nameof(notification))` in the method itself. Its Tier 1 code and ILC's code at 20, 40 and
-55 notification types have the same prolog and the same path with or without a non-inlined helper; only the cold throw block differs
-(Generic entry points; open-questions, OQ-88).
+check, which throws `new ArgumentNullException(nameof(notification))` in the method itself. Its Tier 1 code and ILC's code at 20 and 40
+notification types and in the benchmark host as built (10 types, below the threshold) have the same prolog and the same instructions
+with or without a non-inlined helper; only the throw block differs (Generic entry points; open-questions, OQ-88).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1393,7 +1393,7 @@ internal sealed partial class KeryxMediator : IMediator
   (a method-table compare each), and above the threshold the same index switch as `Send`, ending `default: return default;`. It starts
   with `if (notification is null) { throw new ArgumentNullException(nameof(notification)); }`, not `ThrowIfNull(object)`, which would
   box a struct notification. Unlike `Send`'s, this throw needs no helper: the method saves the same registers either way, because the
-  notification and the token survive `GetType()`'s helper call, and with a helper only the cold block changed, under the JIT and ILC
+  notification and the token survive `GetType()`'s helper call, and with a helper only the throw block changed, under the JIT and ILC
   alike (decision 64, open-questions OQ-88).
 - Above the threshold (for `Publish`, with a reference-type `TNotification`) the lookup is by exact type as well: a type derived from a
   dispatched type, with no handler of its own, is not in the table, so it takes the default arm (nothing to run for a notification;

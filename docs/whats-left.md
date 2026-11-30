@@ -682,11 +682,13 @@ publish) and both generators' `--check` pass. Details: open-questions, "Hosts in
 
 Generic `Publish<TNotification>` still throws `new ArgumentNullException(nameof(notification))` in the method itself, the shape whose
 cold block made the JIT save and restore a register in `Send` (decision 58). A scratch harness with hosts of 20 and 40 notification types
-(the `JumpTableDispatchTests` shape, both sides of the threshold) and the benchmark host (55 types, `PublishTo1`'s `Pinged1` among them)
-was built as it is and with a non-inlined `__NotificationIsNull()` helper, from two `git worktree` copies. The Tier 1 code
-(`DOTNET_JitDisasm`) and ILC's code of `Publish<__Canon>` have the same prolog and the same path in both at every size; only the cold
-throw block differs (68 bytes under the JIT). So nothing changed: no code, no snapshot, no README number, and no benchmark was run.
-Details and the saved listings: open-questions, OQ-88 (its last update).
+(the `JumpTableDispatchTests` shape, both sides of the threshold) and the benchmark host as built (10 notification types in generic
+`Publish`, below the threshold, no dispatch or context padding; `PublishTo1`'s `Pinged1` among them) was built as it is and with a
+non-inlined `__NotificationIsNull()` helper, from two `git worktree` copies. The Tier 1 code (`DOTNET_JitDisasm`) and ILC's code of
+`Publish<__Canon>` have the same prolog and the same instructions in both in every host; only the throw block differs (68 bytes under
+the JIT). At 20 and 40 types it is the trailing block and the path keeps its offsets; in the benchmark host the JIT places it after the
+first arm, so with the helper the later arms sit 0x44 bytes earlier. So nothing changed: no code, no snapshot, no README number, and no
+benchmark was run. Details and the saved listings: open-questions, OQ-88 (its last update).
 
 ## Decisions for the owner
 
