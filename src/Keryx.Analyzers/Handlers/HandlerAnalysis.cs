@@ -149,7 +149,44 @@ internal static class HandlerAnalysis
             hasMessageParameter = true;
         }
 
-        return hasMessageParameter || ( method.IsStatic && containingType.GetTypeMembers().Any(t => IsNestedRequest(t, symbols)) );
+        return hasMessageParameter
+            || ( method.IsStatic && containingType.GetTypeMembers().Any(t => IsNestedRequest(t, symbols)) )
+            || ( !method.IsStatic && IsBesideRequest(containingType, symbols) );
+    }
+
+    /// <summary>
+    ///     Whether a class is nested directly in a type that directly nests a request or stream request type, beside it, and is not itself a
+    ///     request, stream request or notification type (owner decision 75): an instance <c>Handle</c> there is a handler candidate whether or
+    ///     not it takes the request, so a mistyped or missing request is a targeted KRX003 instead of KRX001 on the request (OQ-101).
+    /// </summary>
+    public static bool IsBesideRequest(INamedTypeSymbol type, KeryxSymbols symbols) =>
+        type is { TypeKind: TypeKind.Class, ContainingType: { } container }
+     && !MessageType.Classify(type, symbols).IsMessage
+     && container.GetTypeMembers().Any(t => IsNestedRequest(t, symbols));
+
+    /// <summary>
+    ///     The requests a malformed instance handler beside them covers for KRX001 (owner decision 75, OQ-101): every request and stream
+    ///     request type the containing type of its class directly nests, when the candidate is an instance method in a class beside them and
+    ///     takes no single concrete request (it omits or mistypes it, so it gets KRX003, and KRX001 is not added). Empty otherwise, and for a
+    ///     candidate whose one message parameter is a notification, which is a notification handler and covers no request.
+    /// </summary>
+    public static IEnumerable<ITypeSymbol> RequestsCoveredBeside(IMethodSymbol handler, KeryxSymbols symbols)
+    {
+        if (handler.IsStatic
+         || handler.ContainingType is not { ContainingType: { } container } type
+         || !IsBesideRequest(type, symbols)
+         || HandledRequestType(handler, symbols) is not null)
+        {
+            return [];
+        }
+
+        var messages = handler.Parameters.Select(p => MessageType.Classify(p.Type, symbols)).Where(static m => m.IsMessage).ToArray();
+        if (messages is [{ IsNotificationOnly: true }])
+        {
+            return [];
+        }
+
+        return container.GetTypeMembers().Where(t => IsNestedRequest(t, symbols));
     }
 
     /// <summary>
@@ -204,7 +241,8 @@ internal static class HandlerAnalysis
         !GetCandidates(type, symbols).IsEmpty || type.GetTypeMembers().Any(nested => IsOrContainsHandlerClass(nested, symbols));
 
     /// <summary>
-    ///     The method-level rules: KRX002, KRX003, KRX013, KRX016 (injected and polymorphic notification parameters), KRX017, KRX018, KRX023.
+    ///     The method-level rules: KRX002, KRX003, KRX013, KRX016 (injected and polymorphic notification parameters), KRX017, KRX018, KRX023,
+    ///     KRX026 (an instance handler that injects services, owner decision 72).
     /// </summary>
     public static HandlerSignature AnalyzeMethod(IMethodSymbol method, KeryxSymbols symbols, IssueCollector issues)
     {
@@ -212,7 +250,9 @@ internal static class HandlerAnalysis
         var methodName = method.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
         var methodLocation = method.Locations.FirstOrDefault();
 
-        if (method.DeclaredAccessibility != Accessibility.Private || !method.IsStatic)
+        // A handler is private, static or instance (ADR 0001, Handler rules): an instance handler takes its services through its class's
+        // constructor (owner decision 72).
+        if (method.DeclaredAccessibility != Accessibility.Private)
         {
             issues.Add(
                 new(
@@ -221,7 +261,7 @@ internal static class HandlerAnalysis
                     false,
                     ImmutableDictionary<string, string?>.Empty.Add(Descriptors.ReasonProperty, Descriptors.ModifiersReason),
                     methodName,
-                    "must be declared 'private static'"
+                    "must be declared 'private'"
                 )
             );
         }
@@ -268,7 +308,7 @@ internal static class HandlerAnalysis
                 invalid = true;
             }
 
-            if (role == ParameterRole.Injected && UnstorableKind(parameter.Type) is { } unstorable)
+            if (role == ParameterRole.Injected && method.IsStatic && UnstorableKind(parameter.Type) is { } unstorable)
             {
                 // OQ-30: an injected service is stored in a field of the handler class, which a ref struct or a pointer cannot be.
                 issues.Add(
@@ -282,6 +322,24 @@ internal static class HandlerAnalysis
 
             if (invalid && role != ParameterRole.Message)
             {
+                role = ParameterRole.Invalid;
+            }
+
+            // KRX026 (owner decision 72): an instance handler takes only its message and a token. Its services come through its class's
+            // constructor, which the pipeline context calls once per scope; a service here would have no slot in InvokeAsync. A parameter
+            // KRX013 already rejects is not reported again.
+            if (role == ParameterRole.Injected && !method.IsStatic)
+            {
+                issues.Add(
+                    new(
+                        Descriptors.InstanceHandlerInjects,
+                        location,
+                        false,
+                        ImmutableDictionary<string, string?>.Empty.Add(Descriptors.ParameterNameProperty, parameter.Name),
+                        methodName,
+                        parameter.Name
+                    )
+                );
                 role = ParameterRole.Invalid;
             }
 
@@ -385,9 +443,11 @@ internal static class HandlerAnalysis
 
     /// <summary>
     ///     The class-level rules for a type with handler candidates: KRX004 (not a class), KRX006, KRX007, KRX012 (handler class), KRX015,
-    ///     KRX025. A static class may hold a handler with injected parameters (a static container, owner decision 69; KRX014 is retired).
+    ///     KRX025, and for an instance handler class (owner decisions 72 to 80) the constructor Keryx calls with KRX007, KRX013, KRX016 and
+    ///     KRX018 on its parameters, and KRX015 on inherited members. A static class may hold a handler with injected parameters (a static
+    ///     container, owner decision 69; KRX014 is retired).
     /// </summary>
-    public static void AnalyzeClass(INamedTypeSymbol type, IReadOnlyList<HandlerSignature> handlers, IssueCollector issues)
+    public static void AnalyzeClass(INamedTypeSymbol type, IReadOnlyList<HandlerSignature> handlers, KeryxSymbols symbols, IssueCollector issues)
     {
         var typeName = type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
         var typeLocation = type.Locations.FirstOrDefault();
@@ -417,71 +477,21 @@ internal static class HandlerAnalysis
             issues.Add(Descriptors.UnsupportedTypeShape, typeLocation, typeName, "is a handler class, so it cannot have type parameters or be nested in a generic type");
         }
 
-        var injected = handlers.SelectMany(static h => h.InjectedParameters).ToArray();
-
-        foreach (var constructor in type.InstanceConstructors)
+        // An instance handler class (owner decisions 69 and 72 to 80): every handler method of the class is an instance method. A class that
+        // mixes the two is KRX006 already, and is checked as a static handler's class.
+        var instance = type.TypeKind == TypeKind.Class && handlers.Count > 0 && handlers.All(static h => !h.Method.IsStatic);
+        if (instance)
         {
-            if (constructor.IsImplicitlyDeclared || KeryxSymbols.IsKeryxGenerated(constructor))
-            {
-                continue;
-            }
-
-            issues.Add(
-                Descriptors.InvalidHandlerConstructor,
-                constructor.Locations.FirstOrDefault() ?? typeLocation,
-                typeName,
-                IsPrimaryConstructor(constructor)
-                    ? "declares a primary constructor; Keryx generates the constructor of a handler class from the handler's injected parameters"
-                    : "declares an instance constructor; Keryx generates the constructor of a handler class from the handler's injected parameters"
-            );
+            AnalyzeInstanceClass(type, typeName, typeLocation, symbols, issues);
+        }
+        else
+        {
+            AnalyzeStaticHandlerClass(type, handlers, typeName, typeLocation, issues);
         }
 
-        // OQ-84 (owner decision 57): a handler class derives from object directly, so no inherited member can collide with a generated one
-        // (CS0108), no handler class derives from another, and the generated constructor needs no base constructor. Interfaces are allowed.
-        if (type.TypeKind == TypeKind.Class && type.BaseType is { SpecialType: not SpecialType.System_Object } baseType)
-        {
-            if (baseType.TypeKind == TypeKind.Error)
-            {
-                // The compiler reports the unresolved base type; the generator skips the class.
-                issues.Invalidate();
-            }
-            else
-            {
-                issues.Add(
-                    Descriptors.InvalidHandlerConstructor,
-                    typeLocation,
-                    typeName,
-                    $"derives from '{baseType.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}', but a handler class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor"
-                );
-            }
-        }
-
-        if (!type.IsStatic && type.TypeKind == TypeKind.Class && injected.Length > 0)
-        {
-            // OQ-34: a host's pipeline context constructs a referenced handler class with injected parameters with `new` (owner decision
-            // 42), and unit tests construct any handler class; the host calls its own through the static entry instead (owner decision 44).
-            if (type.IsAbstract)
-            {
-                issues.Add(
-                    Descriptors.InvalidHandlerConstructor,
-                    typeLocation,
-                    typeName,
-                    "has injected parameters, so a host constructs it, but it is abstract"
-                );
-            }
-
-            if (RequiredMembers(type) is { Count: > 0 } required)
-            {
-                issues.Add(
-                    Descriptors.InvalidHandlerConstructor,
-                    typeLocation,
-                    typeName,
-                    $"has injected parameters, so a host constructs it, but it has required members ({string.Join(", ", required.Select(static m => $"'{m}'"))}) that the generated constructor does not set"
-                );
-            }
-        }
-
-        // KRX025: handlers are stateless and Keryx never disposes a handler object (owner decision 45).
+        // KRX025: handlers are stateless and Keryx never disposes a handler object (owner decision 45). Owner decision 79 lifts it for
+        // instance handler classes together with the disposable scope state that disposes them; until that is implemented, an instance
+        // handler class that is disposable is still KRX025 (open-questions OQ-106), so nothing is built that nothing disposes.
         if (DisposableInterface(type) is { } disposable)
         {
             issues.Add(Descriptors.DisposableHandlerClass, typeLocation, typeName, disposable.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat));
@@ -503,6 +513,24 @@ internal static class HandlerAnalysis
 
             issues.Add(Descriptors.ReservedHandlerMember, member.Locations.FirstOrDefault() ?? typeLocation, typeName, $"declares '{member.Name}', a name Keryx generates in handler classes");
         }
+
+        if (instance)
+        {
+            // Owner decision 80: an instance handler class may derive from a base class, whose accessible members the generated
+            // InvokeAsync would hide (CS0108). A base that is itself a handler class gets a generated InvokeAsync the generator of this
+            // compilation does not see yet, so it counts as declaring one.
+            foreach (var (name, declaringType) in InheritedReservedNames(type, symbols))
+            {
+                issues.Add(
+                    Descriptors.ReservedHandlerMember,
+                    typeLocation,
+                    typeName,
+                    $"inherits '{name}' from '{declaringType.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}', a name Keryx generates in handler classes"
+                );
+            }
+        }
+
+        var injected = handlers.SelectMany(static h => h.InjectedParameters).ToArray();
 
         // OQ-96: a static container whose handler injects services gets a generated nested Invoker class (owner decision 70), so a member
         // named Invoker would collide with it (CS0102), and a container named Invoker could not hold it (CS0542). Elsewhere the name is free.
@@ -533,6 +561,330 @@ internal static class HandlerAnalysis
     }
 
     /// <summary>
+    ///     KRX007 for a static handler's class: no instance constructor (Keryx generates it), <c>object</c> as its base class (owner decision
+    ///     57), and, when it is non-static and its handler injects services so it is constructed, not <c>abstract</c> and without
+    ///     <c>required</c> members.
+    /// </summary>
+    private static void AnalyzeStaticHandlerClass(INamedTypeSymbol type, IReadOnlyList<HandlerSignature> handlers, string typeName, Location? typeLocation, IssueCollector issues)
+    {
+        var injected = handlers.SelectMany(static h => h.InjectedParameters).ToArray();
+
+        foreach (var constructor in type.InstanceConstructors)
+        {
+            if (constructor.IsImplicitlyDeclared || KeryxSymbols.IsKeryxGenerated(constructor))
+            {
+                continue;
+            }
+
+            issues.Add(
+                Descriptors.InvalidHandlerConstructor,
+                constructor.Locations.FirstOrDefault() ?? typeLocation,
+                typeName,
+                IsPrimaryConstructor(constructor)
+                    ? "declares a primary constructor; Keryx generates the constructor of a static handler's class from the handler's injected parameters (make 'Handle' an instance method to take services through a constructor)"
+                    : "declares an instance constructor; Keryx generates the constructor of a static handler's class from the handler's injected parameters (make 'Handle' an instance method to take services through a constructor)"
+            );
+        }
+
+        // OQ-84 (owner decision 57): a static handler's class derives from object directly, so no inherited member can collide with a
+        // generated one (CS0108), no handler class derives from another, and the generated constructor needs no base constructor. Interfaces
+        // are allowed. An instance handler class may derive from a base class (owner decision 80).
+        if (type.TypeKind == TypeKind.Class && type.BaseType is { SpecialType: not SpecialType.System_Object } baseType)
+        {
+            if (baseType.TypeKind == TypeKind.Error)
+            {
+                // The compiler reports the unresolved base type; the generator skips the class.
+                issues.Invalidate();
+            }
+            else
+            {
+                issues.Add(
+                    Descriptors.InvalidHandlerConstructor,
+                    typeLocation,
+                    typeName,
+                    $"derives from '{baseType.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}', but a static handler's class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor; an instance handler class may derive from a base class"
+                );
+            }
+        }
+
+        if (!type.IsStatic && type.TypeKind == TypeKind.Class && injected.Length > 0)
+        {
+            // OQ-34: a host's pipeline context constructs a referenced handler class with injected parameters with `new` (owner decision
+            // 42), and unit tests construct any handler class; the host calls its own through the static entry instead (owner decision 44).
+            if (type.IsAbstract)
+            {
+                issues.Add(
+                    Descriptors.InvalidHandlerConstructor,
+                    typeLocation,
+                    typeName,
+                    "has injected parameters, so a host constructs it, but it is abstract"
+                );
+            }
+
+            if (RequiredMembers(type, inherited: false) is { Count: > 0 } required)
+            {
+                issues.Add(
+                    Descriptors.InvalidHandlerConstructor,
+                    typeLocation,
+                    typeName,
+                    $"has injected parameters, so a host constructs it, but it has required members ({string.Join(", ", required.Select(static m => $"'{m}'"))}) that the generated constructor does not set"
+                );
+            }
+        }
+    }
+
+    /// <summary>
+    ///     The rules of an instance handler class (ADR 0001, Instance handler classes; owner decisions 74 and 80): the one constructor Keryx
+    ///     calls (KRX007: exactly one non-private constructor, public outside a host, not protected), a class that a host can construct with
+    ///     <c>new</c> (KRX007: not abstract, no <c>required</c> members declared or inherited, OQ-102, not a positional record), and its
+    ///     constructor's parameters (KRX013, KRX016, KRX018), which the pipeline context resolves like injected parameters. A base class is
+    ///     allowed; one that does not resolve stops generation (the compiler reports it).
+    /// </summary>
+    private static void AnalyzeInstanceClass(INamedTypeSymbol type, string typeName, Location? typeLocation, KeryxSymbols symbols, IssueCollector issues)
+    {
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (current.TypeKind == TypeKind.Error)
+            {
+                issues.Invalidate();
+                break;
+            }
+        }
+
+        if (type.IsAbstract)
+        {
+            // Its constructors are moot: a host cannot construct it at all.
+            issues.Add(Descriptors.InvalidHandlerConstructor, typeLocation, typeName, "is an instance handler class, so a host constructs it, but it is abstract");
+            return;
+        }
+
+        if (RequiredMembers(type, inherited: true) is { Count: > 0 } required)
+        {
+            // OQ-102: the host's new H(...) does not set them, and a [SetsRequiredMembers] constructor does not exempt the class.
+            issues.Add(
+                Descriptors.InvalidHandlerConstructor,
+                typeLocation,
+                typeName,
+                $"is an instance handler class, so a host constructs it, but it has required members ({string.Join(", ", required.Select(static m => $"'{m}'"))}) that the host's 'new' does not set"
+            );
+        }
+
+        var constructors = CallableConstructors(type);
+        if (type.IsRecord && constructors.FirstOrDefault(IsPrimaryConstructor) is { } positional)
+        {
+            issues.Add(
+                Descriptors.InvalidHandlerConstructor,
+                positional.Locations.FirstOrDefault() ?? typeLocation,
+                typeName,
+                "is a positional record class; its parameters would become public properties and take part in equality, so take the services through an ordinary constructor, or make it a class with a primary constructor"
+            );
+            return;
+        }
+
+        switch (constructors.Count)
+        {
+            case 0:
+                issues.Add(
+                    Descriptors.InvalidHandlerConstructor,
+                    typeLocation,
+                    typeName,
+                    "is an instance handler class, but it has no non-private constructor for a host to call; declare one (or none, for the implicit parameterless one)"
+                );
+                return;
+            case > 1:
+                var list = string.Join(", ", constructors.Select(static c => $"'{c.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}'"));
+                foreach (var extra in constructors)
+                {
+                    issues.Add(
+                        Descriptors.InvalidHandlerConstructor,
+                        extra.Locations.FirstOrDefault() ?? typeLocation,
+                        typeName,
+                        $"is an instance handler class with {constructors.Count} non-private constructors ({list}); a host calls exactly one, so keep one and make the others private"
+                    );
+                }
+
+                return;
+        }
+
+        var constructor = constructors[0];
+        var constructorLocation = constructor.IsImplicitlyDeclared ? typeLocation : constructor.Locations.FirstOrDefault() ?? typeLocation;
+        switch (constructor.DeclaredAccessibility)
+        {
+            case Accessibility.Protected or Accessibility.ProtectedAndInternal:
+                issues.Add(
+                    Descriptors.InvalidHandlerConstructor,
+                    constructorLocation,
+                    typeName,
+                    "is an instance handler class whose constructor is protected; a host calls it, so make it public (or internal, in a host)"
+                );
+                break;
+            case not Accessibility.Public:
+                issues.Add(
+                    new(
+                        Descriptors.InvalidHandlerConstructor,
+                        constructorLocation,
+                        true,
+                        null,
+                        typeName,
+                        "is an instance handler class whose constructor is not public; a host that references this assembly calls it, and this assembly is not a host"
+                    )
+                );
+                break;
+        }
+
+        var seenCancellationToken = false;
+        foreach (var parameter in constructor.Parameters)
+        {
+            var location = parameter.Locations.FirstOrDefault() ?? constructorLocation;
+            var invalid = false;
+            if (parameter.RefKind != RefKind.None)
+            {
+                issues.Add(Descriptors.InvalidHandlerParameterKind, location, parameter.Name, $"is '{RefKindText(parameter.RefKind)}'; the host passes constructor parameters by value");
+                invalid = true;
+            }
+
+            if (parameter.IsParams)
+            {
+                issues.Add(Descriptors.InvalidHandlerParameterKind, location, parameter.Name, "is 'params'; the host passes constructor parameters one by one");
+                invalid = true;
+            }
+
+            if (symbols.IsCancellationToken(parameter.Type))
+            {
+                issues.Add(
+                    Descriptors.InvalidHandlerParameterKind,
+                    location,
+                    parameter.Name,
+                    seenCancellationToken
+                        ? "is a second CancellationToken; the token is per call, so take it in Handle"
+                        : "is a CancellationToken; the token is per call, so take it in Handle"
+                );
+                seenCancellationToken = true;
+                continue;
+            }
+
+            if (UnstorableKind(parameter.Type) is { } unstorable)
+            {
+                issues.Add(
+                    Descriptors.InvalidHandlerParameterKind,
+                    location,
+                    parameter.Name,
+                    $"is {unstorable}; a constructor parameter is a service the pipeline context resolves and holds"
+                );
+                invalid = true;
+            }
+
+            if (!invalid)
+            {
+                AnalyzeConstructorParameter(parameter, location, issues);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     KRX016 and KRX018 on one parameter of the constructor Keryx calls: outside a host its type must be effectively public (a host that
+    ///     references the assembly passes it); in a host at least <c>internal</c>, because the generated pipeline context outside the class
+    ///     names it (OQ-24); a <c>[FromKeyedServices]</c> key is a compile-time constant.
+    /// </summary>
+    private static void AnalyzeConstructorParameter(IParameterSymbol parameter, Location? location, IssueCollector issues)
+    {
+        var access = TypeAccessibility.Of(parameter.Type);
+        var typeText = parameter.Type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+        if (access != AccessLevel.Public)
+        {
+            issues.Add(
+                new(
+                    Descriptors.NotEffectivelyPublic,
+                    location,
+                    true,
+                    null,
+                    typeText,
+                    Descriptors.Public,
+                    $"the instance handler class's constructor takes it through parameter '{parameter.Name}', a host that references this assembly calls that constructor, and this assembly is not a host"
+                )
+            );
+        }
+
+        if (access == AccessLevel.Restricted)
+        {
+            issues.Add(
+                new(
+                    Descriptors.NotEffectivelyPublic,
+                    location,
+                    false,
+                    null,
+                    typeText,
+                    Descriptors.AtLeastInternal,
+                    $"the instance handler class's constructor takes it through parameter '{parameter.Name}' and the host's generated pipeline context, outside the class, passes it"
+                )
+                { HostOnly = true }
+            );
+        }
+
+        AnalyzeServiceKey(parameter, location, issues);
+    }
+
+    /// <summary>
+    ///     The constructors of an instance handler class a host could call (owner decision 74): every non-private instance constructor the
+    ///     class declares, ordinary or primary; when it declares none, the implicit parameterless one. Compiler-synthesized constructors (a
+    ///     record's copy constructor, the implicit parameterless one once another exists) are not among them. Exactly one is the constructor
+    ///     Keryx calls (KRX007 otherwise).
+    /// </summary>
+    public static IReadOnlyList<IMethodSymbol> CallableConstructors(INamedTypeSymbol type)
+    {
+        var declared = type.InstanceConstructors.Where(static c => !c.IsImplicitlyDeclared).ToArray();
+        if (declared.Length == 0)
+        {
+            return [.. type.InstanceConstructors.Where(static c => c.Parameters.IsEmpty && c.DeclaredAccessibility != Accessibility.Private)];
+        }
+
+        return [.. declared.Where(static c => c.DeclaredAccessibility != Accessibility.Private).OrderBy(static c => c, Comparer<IMethodSymbol>.Create(static (l, r) => CompareLocations(l, r)))];
+    }
+
+    /// <summary>The constructor Keryx calls for an instance handler class, or <see langword="null" /> when there is not exactly one (KRX007).</summary>
+    public static IMethodSymbol? InstanceConstructor(INamedTypeSymbol type) => CallableConstructors(type) is [var constructor] ? constructor : null;
+
+    /// <summary>
+    ///     The names KRX015 reserves that an instance handler class inherits (owner decision 80): accessible members of its base classes named
+    ///     <see cref="InvokerName" /> or starting with <see cref="ReservedMemberPrefix" />, and <see cref="InvokerName" /> for a base class
+    ///     that is itself a handler class, whose generated <c>InvokeAsync</c> the generator of this compilation does not see. Each name once,
+    ///     with the nearest base that declares it.
+    /// </summary>
+    private static List<(string Name, INamedTypeSymbol DeclaringType)> InheritedReservedNames(INamedTypeSymbol type, KeryxSymbols symbols)
+    {
+        var names = new List<(string, INamedTypeSymbol)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var current = type.BaseType; current is { SpecialType: not SpecialType.System_Object, TypeKind: not TypeKind.Error }; current = current.BaseType)
+        {
+            foreach (var member in current.GetMembers())
+            {
+                if (!member.IsImplicitlyDeclared && IsReservedName(member.Name) && IsAccessibleFromDerived(member, type) && seen.Add(member.Name))
+                {
+                    names.Add((member.Name, current));
+                }
+            }
+
+            if (!GetCandidates(current, symbols).IsEmpty && seen.Add(InvokerName))
+            {
+                names.Add((InvokerName, current));
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>Whether a member of a base class is accessible in a class that derives from it (not private; internal only within reach).</summary>
+    private static bool IsAccessibleFromDerived(ISymbol member, INamedTypeSymbol derived) =>
+        member.DeclaredAccessibility switch
+        {
+            Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal => true,
+            Accessibility.Internal or Accessibility.ProtectedAndInternal => member.ContainingAssembly is { } assembly
+                                                                            && ( SymbolEqualityComparer.Default.Equals(assembly, derived.ContainingAssembly)
+                                                                              || assembly.GivesAccessTo(derived.ContainingAssembly) ),
+            _ => false,
+        };
+
+    /// <summary>
     ///     Whether a type is the <c>Invoker</c> the handler generator adds to a static container (owner decision 70): a nested class named
     ///     <see cref="InvokerClassName" /> with Keryx's type-level <c>[GeneratedCode]</c>, inside a static class. A host names such a handler
     ///     by its container (OQ-100).
@@ -542,7 +894,8 @@ internal static class HandlerAnalysis
 
     /// <summary>
     ///     Whether a name is one KRX015 reserves in a handler class: <see cref="InvokerName" /> or one that starts with
-    ///     <see cref="ReservedMemberPrefix" />. Only the handler class's own members are checked, since it derives from object (KRX007).
+    ///     <see cref="ReservedMemberPrefix" />. A static handler's class derives from object (KRX007), so only its own members are checked; an
+    ///     instance handler class's inherited members are checked too (owner decision 80).
     /// </summary>
     private static bool IsReservedName(string name) => name == InvokerName || name.StartsWith(ReservedMemberPrefix, StringComparison.Ordinal);
 
@@ -628,7 +981,7 @@ internal static class HandlerAnalysis
         }
 
         var signature = AnalyzeMethod(method, symbols, issues);
-        AnalyzeClass(type, [signature], issues);
+        AnalyzeClass(type, [signature], symbols, issues);
         return signature;
     }
 
@@ -643,11 +996,26 @@ internal static class HandlerAnalysis
         );
 
     /// <summary>
-    ///     The required fields and properties a handler class declares, by name, in declaration order. A handler class derives from object
-    ///     (KRX007), so it inherits none.
+    ///     The required fields and properties of a handler class, by name, in declaration order: the ones it declares, and with
+    ///     <paramref name="inherited" /> those of its base classes too (an instance handler class may have a base, owner decision 80; a static
+    ///     handler's class derives from object, KRX007, so it inherits none). A member a derived class overrides is listed once.
     /// </summary>
-    private static List<string> RequiredMembers(INamedTypeSymbol type) =>
-        [.. type.GetMembers().Where(static m => m is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true }).Select(static m => m.Name)];
+    private static List<string> RequiredMembers(INamedTypeSymbol type, bool inherited)
+    {
+        var names = new List<string>();
+        for (var current = type; current is not null; current = inherited ? current.BaseType : null)
+        {
+            foreach (var member in current.GetMembers())
+            {
+                if (member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true } && !names.Contains(member.Name))
+                {
+                    names.Add(member.Name);
+                }
+            }
+        }
+
+        return names;
+    }
 
     public static bool IsPartial(INamedTypeSymbol type)
     {
@@ -911,6 +1279,12 @@ internal static class HandlerAnalysis
             );
         }
 
+        AnalyzeServiceKey(parameter, location, issues);
+    }
+
+    /// <summary>KRX018: a <c>[FromKeyedServices]</c> key on a handler's injected parameter or constructor parameter is a compile-time constant.</summary>
+    private static void AnalyzeServiceKey(IParameterSymbol parameter, Location? location, IssueCollector issues)
+    {
         foreach (var attribute in parameter.GetAttributes())
         {
             if (!IsFromKeyedServices(attribute))

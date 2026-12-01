@@ -75,7 +75,8 @@ public sealed class MissingHandlerAnalyzer : DiagnosticAnalyzer
 
     /// <summary>
     ///     Every request type some handler candidate of the compilation takes, the same candidates KRX005 counts (a candidate with a KRX002
-    ///     or KRX003 problem still counts, so a broken handler is not also KRX001). Handler methods are named <c>Handle</c> or
+    ///     or KRX003 problem still counts, so a broken handler is not also KRX001), and the requests a malformed instance handler beside them
+    ///     covers (<see cref="HandlerAnalysis.RequestsCoveredBeside" />). Handler methods are named <c>Handle</c> or
     ///     <c>HandleAsync</c>, so the declaration table finds them without binding anything else.
     /// </summary>
     private static HashSet<ITypeSymbol> HandledRequests(Compilation compilation, KeryxSymbols symbols, CancellationToken cancellationToken)
@@ -83,11 +84,21 @@ public sealed class MissingHandlerAnalyzer : DiagnosticAnalyzer
         var handled = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
         foreach (var symbol in compilation.GetSymbolsWithName(IsHandlerName, SymbolFilter.Member, cancellationToken))
         {
-            if (symbol is IMethodSymbol method
-             && HandlerAnalysis.IsCandidate(method, symbols)
-             && HandlerAnalysis.HandledRequestType(method, symbols) is { } requestType)
+            if (symbol is not IMethodSymbol method || !HandlerAnalysis.IsCandidate(method, symbols))
+            {
+                continue;
+            }
+
+            if (HandlerAnalysis.HandledRequestType(method, symbols) is { } requestType)
             {
                 handled.Add(requestType);
+            }
+
+            // Owner decision 75, OQ-101: an instance Handle in a class beside the requests that omits or mistypes the request is KRX003,
+            // targeted at the method, instead of KRX001 on the requests its container nests.
+            foreach (var covered in HandlerAnalysis.RequestsCoveredBeside(method, symbols))
+            {
+                handled.Add(covered);
             }
         }
 

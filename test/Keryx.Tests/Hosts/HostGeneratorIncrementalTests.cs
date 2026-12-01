@@ -12,7 +12,8 @@ namespace Keryx.Tests.Hosts;
 ///     interceptors. The diagnostics
 ///     output reads the compilation to report on syntax trees (OQ-35), so it reruns on every edit and is not asserted; the diagnostics
 ///     themselves are a cached step. With references, every step after the scan stays cached on an unrelated edit, and swapping in a reference
-///     whose manifest changed produces <c>Modified</c> host sources.
+///     whose manifest changed produces <c>Modified</c> host sources. The source has instance handler classes (a request handler with constructor
+///     parameters, a parameterless one and a notification handler), so the unrelated edit covers their host entries too.
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class HostGeneratorIncrementalTests : HostTest
@@ -48,6 +49,31 @@ public class HostGeneratorIncrementalTests : HostTest
         public static partial class AuditDomainEvents
         {
             private static ValueTask Handle(IDomainEvent notification) => default;
+        }
+
+        public static partial class Ship
+        {
+            public sealed record Command : IRequest<string>;
+
+            public sealed partial class Handler(IClock clock)
+            {
+                private string Handle(Command request) => clock is null ? "none" : "shipped";
+            }
+        }
+
+        public static partial class Stamp
+        {
+            public sealed record Query : IRequest<int>;
+
+            public sealed partial class Handler
+            {
+                private int Handle(Query request) => 1;
+            }
+        }
+
+        public sealed partial class OnOrderPlaced(IClock clock)
+        {
+            private ValueTask Handle(OrderPlaced notification) => clock is null ? default : default;
         }
 
         /// <summary>A call the host intercepts (owner decision 61).</summary>

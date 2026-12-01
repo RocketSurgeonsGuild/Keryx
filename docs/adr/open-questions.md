@@ -17,8 +17,8 @@ reference to OQ-1 to OQ-92, or to one of those entries' headings, is to an entry
 OQ-93. They were split on 2026-12-01, when this file outgrew the 500 KB limit of the pre-commit large-files check.
 
 "Static containers and instance handler classes" (owner decisions 69 to 81, 2026-12-01) is the first entry decided after
-v0.1.0; OQ-93 to OQ-104 were raised while writing those decisions into the ADR, and OQ-105 while implementing static containers (Open,
-below).
+v0.1.0; OQ-93 to OQ-104 were raised while writing those decisions into the ADR, OQ-105 while implementing static containers, and
+OQ-106 to OQ-108 while implementing instance handler classes (Open, below).
 
 ## Open
 
@@ -289,6 +289,56 @@ generator's output, so while it composes, `Own.Invoker` is an error type (the ge
   handler named both ways: KRX039 once in total (on the first attribute) and the other attribute counted as used, which reports less
   but leaves an attribute that names a request handler without its own error.
 
+### OQ-106: KRX025 for instance handler classes until the disposable scope state exists (2026-12-01)
+
+Owner decision 79 lifts KRX025 for instance handler classes together with a disposable scope state that disposes the handler instances
+the contexts built (OQ-94, OQ-95). The instance handler step implements construction (decisions 72 to 75, 78 and 80) and leaves
+disposal to the next step, so between the two a disposable instance handler class would be built once per scope and never disposed.
+
+- **Interim:** KRX025 still reports an instance handler class that implements `IDisposable` or `IAsyncDisposable` (directly or through a
+  base class or interface), with its current message, and the handler generator skips it, as for a static handler's class; a host still
+  leaves out a referenced disposable handler class with KRX034, whatever its group (OQ-99). Nothing is constructed that nothing disposes.
+  Tests: `InstanceHandlerAnalyzerTests.KRX025_Still_Covers_A_Disposable_Instance_Handler_Class`.
+- **Proposal:** lift it in the disposal step (step 5 of the plan in [whats-left.md](../whats-left.md)), as decision 79 says, together
+  with the disposable scope state, and close this entry then.
+
+### OQ-107: A notification's instance handlers are built when the publish context is created, until lazy construction exists (2026-12-01)
+
+Owner decision 76 builds a notification's instance handlers lazily inside the publish loop, so that a throwing constructor fails only that
+handler (ADR, Instance handler classes, Lifetime and Failures; OQ-98 for their services). The instance handler step was asked to leave lazy
+publish construction to the next step without leaving notification instance handlers half-working.
+
+- **Interim:** a publish context constructs its instance handlers with constructor parameters in its own constructor, after resolving its
+  services, into `readonly` `Handler{i}` fields, exactly as it constructs a referenced handler (decision 42), so a constructor-only service
+  is a local of the context's constructor and a shared one a `ServiceN` field (decision 43). A throwing constructor therefore fails context
+  creation, and so the whole publish, like a service that cannot be resolved, and the next publish retries (the context is not stored). A
+  parameterless (shared) instance handler is already read inside its slot of the publish strategy (OQ-97), so its throwing constructor is
+  collected as that handler's failure. Every other behavior of a notification instance handler (lifetime once per scope and pipeline,
+  sharing, handler order, both strategies) is the specified one. Tests: `InstanceHandlerRuntimeTests` (the interim's failure pinned by
+  `A_Throwing_Constructor_Fails_The_Call_And_The_Next_Call_Retries`: the whole publish fails, no handler runs, the next publish retries),
+  `HostGeneratorTests.Should_Construct_Instance_Handlers_In_Their_Contexts_And_Share_Parameterless_Ones`, and the scope bytes in
+  `HostAllocationTests.An_Own_Instance_Handler_Costs_A_Scope_One_Handler_Object_And_A_Shared_One_Nothing`.
+- **Proposal:** implement decision 76's lazy construction (a non-readonly `Handler{i}` written with `Interlocked.CompareExchange`, its
+  services held in fields, OQ-98) in step 5 of the plan ([whats-left.md](../whats-left.md)), with its null check measured, change the
+  pinned failure and scope bytes on purpose, and close this entry then.
+
+### OQ-108: KRX026 next to KRX013 and KRX003 on one instance handler (2026-12-01)
+
+KRX026 (owner decision 72) reports every parameter of an instance handler method other than its request or notification and one
+`CancellationToken`. Such a parameter can also break KRX013 (`ref`, `in`, `out`, `params`), and a candidate beside a request whose only
+other parameter is not the request gets KRX003 (no request parameter) for the same parameter. The decision does not say which reports.
+
+- **Interim:** a parameter that KRX013 already reports for its kind (`ref`, `in`, `out`, `params`) gets no KRX026 too, so one mistake is
+  one error and the _Move to the constructor_ fix is not offered for a parameter the constructor could not take either (fixing the
+  KRX013 brings the KRX026 back); a ref struct or pointer parameter of an instance handler gets KRX026 only (the "stored in a field" reason
+  of KRX013 is about static handlers' injected parameters). A candidate beside a request that takes, say, `Handle(int value)` gets both
+  KRX003 (no request parameter) and KRX026 (it injects `value`): the two say different things, the request is missing and the method
+  injects a service. Tests: `HandlerAnalyzerTests.Reports_Every_Rule_With_Its_Message`,
+  `InstanceHandlerAnalyzerTests.KRX003_Instead_Of_KRX001_For_A_Class_Beside_The_Request`,
+  `InstanceHandlerAnalyzerTests.KRX026_Only_For_A_Ref_Struct_Or_Pointer_Parameter`.
+- **Proposal:** confirm. Alternative: report KRX026 on every such parameter whatever else it breaks, which is simpler to state but gives
+  two errors for one `ref` parameter.
+
 ## Decided
 
 ### Static containers and instance handler classes (2026-12-01)
@@ -363,3 +413,14 @@ transient resolved per call 32 B per `Send`; a class built per call 32 B per `Se
   path: the host generator of `main` (7c600e7, v0.1.0's) composed the new sample library and generated the same mediator. Non-static
   handler classes generate the same text (decision 71). The KRX001 code fix writes a static container for a top-level request. The
   samples use static containers and keep one non-static class. Details in whats-left.md (step 2).
+- **Instance handler classes** (decisions 72 to 75, 78 and 80; implemented 2026-12-01, without disposal, lazy publish construction and
+  KRX027, which are the next step): an instance `Handle` is private and takes only its message and an optional token (KRX002 says
+  `private`, its fix keeps static or instance; new KRX026 with the _Move to the constructor_ fix); candidates beside a request with the
+  targeted KRX003 and no KRX001 (OQ-101's interim); KRX007 on the constructor Keryx calls (one non-private, public outside a host, not
+  protected), `abstract`, `required` members declared or inherited (OQ-102's interim) and positional records; KRX013, KRX016 and KRX018
+  on constructor parameters; KRX015 on inherited names; base classes allowed for instance handler classes only. The generated half is
+  `[KeryxHandler]` (only for a public constructor over effectively public types, OQ-103's interim) and an instance `InvokeAsync`. In a
+  host, an own instance handler takes the referenced-handler path (context construction once per scope and pipeline, decision 43
+  sharing), a parameterless one is shared in a `__SharedHandler{n}` holder with an explicit static constructor (OQ-97's interim), a
+  referenced one is recognized by OQ-99's interim rule, and KRX034 checks its base chain. KRX025 still covers instance handler classes
+  (OQ-106) and a notification's instance handlers are built with their context (OQ-107); OQ-108 raised. Details in whats-left.md.

@@ -36,7 +36,8 @@ recommendation; OQ-90 stays open); updated for owner decision 66 (2026-11-30: OQ
 non-inlined helper; OQ-91 decided, OQ-92 raised); updated for owner decision 67 (2026-11-30: OQ-92 decided, the NativeAOT gap between
 an intercepted `Send` and the typed overload accepted; docs only); updated for owner decisions 69 to 81 (2026-12-01: static containers
 and instance handler classes written into the ADR; OQ-93 to OQ-104 raised; the implementation is planned below); updated for the
-static containers step (2026-12-01: decisions 69 to 71 implemented; OQ-105 raised).
+static containers step (2026-12-01: decisions 69 to 71 implemented; OQ-105 raised); updated for the instance handler step (2026-12-01:
+decisions 72 to 75, 78 and 80 implemented, without disposal, lazy publish construction and KRX027; OQ-106 to OQ-108 raised).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -783,7 +784,49 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
    `Keryx.Samples.Orders` and passed its scenario, generating the same `KeryxMediator` as this branch. Build, 1,858 tests, `--verify` (JIT
    373, NativeAOT 334 and 39 n/a), both generators' `--check`, the samples' build and runs and their NativeAOT publish and runs pass.
    Nothing measured.
-3. **Instance handler rules and partials** (decisions 72, 74, 75, 77, 80): candidates beside the request, not on message types (a
+3. **Instance handler classes, rules, partials and host construction** (decisions 72 to 75, 78 and 80, with the KRX026 and KRX002 fixes
+   of step 6; done, 2026-12-01). What shipped: `HandlerAnalysis` makes an instance `Handle` in a class beside a request a candidate
+   (`IsBesideRequest`; not a message type's own method, nor one on the type that nests the request), with KRX001 covered by
+   `RequestsCoveredBeside` (OQ-101's interim; the static clause unchanged); KRX002 asks for `private` only, and its fix keeps the method
+   static or instance; new KRX026 (on the parameter, not on one KRX013 already reports, OQ-108) with _Move to the constructor_
+   (`MoveToConstructorCodeFixProvider`: a new or existing primary constructor, before its optional parameters, or an ordinary
+   constructor and a `private readonly` field, created for a `record class`; not offered when the name is taken, declared or inherited, for
+   a positional record, or when another constructor or a derived class calls the target); `AnalyzeInstanceClass`: KRX007 for no or several
+   non-private constructors, a protected one, a non-public one outside a host, `abstract`, `required` members declared or inherited
+   (OQ-102's interim) and a positional record; KRX013 (`ref`/`in`/`out`/`params`, ref struct or pointer, `CancellationToken`), KRX016
+   (public outside a host, at least internal in one) and KRX018 on its parameters; KRX015 on accessible inherited names and on a base
+   handler class's `InvokeAsync`; a base class allowed (static handlers keep the object-only rule, whose message now says so); KRX025 still
+   reported for instance handler classes until step 5 (OQ-106). The handler model has `Instance` and `ConstructorAccess`; the generated half
+   is the instance `InvokeAsync` with `[KeryxHandler]` only for a public constructor over effectively public types (OQ-103's interim). In a
+   host, `HostModelFactory` gives an own instance handler the referenced-handler path (constructor parameters as services, held only when a
+   behavior shares them), `Shared` for a parameterless one (`__SharedHandler{n}` holders with an explicit static constructor, numbered over
+   the shared classes in ordinal order, OQ-97's interim; no context for a pipeline that needs nothing else), referenced instance handlers by
+   OQ-99's interim rule (`IsInstanceHandlerClass`), KRX034 on a referenced instance handler's base chain, a publish context that builds its
+   instance handlers in its constructor (OQ-107's interim, until step 4's lazy construction), and `AddKeryx()`'s summary names instance
+   handler classes when the host has one. Tests: `InstanceHandlerAnalyzerTests` (55 cases: KRX026 only for a ref struct or pointer
+   parameter, OQ-108; KRX007 not reported for an internal, `protected internal` or chaining constructor in a host),
+   `HandlerAnalyzerTests.Reports_Every_Rule_With_Its_Message` (instance cases added), `MoveToConstructorCodeFixTests` (15 cases: not
+   offered for an inherited name, a positional record, a `this(...)` chain to the target, a derived class or a name the target
+   constructor declares; a throw-expression body), `HandlerModifiersCodeFixTests` (instance and static), handler-generator snapshots
+   (library and host, OQ-103), incremental tests (`HandlerGeneratorIncrementalTests`: an instance handler's body and constructor body
+   edits leave every step and output cached, a constructor made internal in a host modifies only its output and drops
+   `[KeryxHandler]`; `HostGeneratorIncrementalTests`' source has instance handler classes), a host snapshot
+   (`HostGeneratorTests.Should_Construct_Instance_Handlers_In_Their_Contexts_And_Share_Parameterless_Ones`; a publish context's summary
+   says "the handlers it constructs" only when it builds an instance handler class), `InstanceHandlerRuntimeTests` (once per scope and
+   pipeline through every mediator of a scope, decision 43 sharing with a behavior and between notification handlers, a polymorphic
+   per-scope handler built once per publish context, the shared instance built once per process, a base class, a unit test
+   constructing the class, a throwing shared constructor under both publish strategies, throwing per-scope request and stream
+   constructors that fail `Send` and `Stream` synchronously before the behavior and are retried by the next call, a throwing per-scope
+   notification constructor failing the whole publish under OQ-107, a host-internal constructor over an internal service, library
+   instance handlers composed through the manifest),
+   `CrossAssemblyTests.KRX034_For_An_Instance_Handlers_Base_Class_Whose_Assembly_The_Host_Does_Not_Reference`, allocation tests (0 B
+   per `Send`, `Stream` and `Publish` after warm-up for instance and shared handlers, typed and generic, behind behaviors at depths 1, 3
+   and 8, and sequential and parallel publishes; in `HostAllocationTests` a scope pays one handler object, three pointers, over a static
+   entry for a request and over a static handler for a notification, and a shared handler nothing). Build, 2,028 tests (1,014 on each of
+   net10.0 and net11.0), `--verify` (JIT 373 on net10.0 and on net11.0, NativeAOT 334 and 39 n/a), both generators' `--check`, the
+   samples' build and runs and their NativeAOT publish and runs pass (logs in the session scratchpad's `instance-step.noindex`).
+   Nothing measured with BenchmarkDotNet (step 7).
+   The original plan of this step: candidates beside the request, not on message types (a
    nested request record's own instance `Handle()` gets no diagnostic), with the targeted KRX003 instead of KRX001 (OQ-101: every
    unhandled request the container nests counts as handled; the static clause unchanged); KRX002 (`private`, static or instance);
    KRX007's constructor rules (a class primary constructor allowed, a positional record not; `required` members declared or inherited,
@@ -793,19 +836,30 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
    partial, with `[KeryxHandler]` only for a public constructor over effectively public types (OQ-103, snapshots of a host's handler
    with an `internal` constructor and with an `internal` service); the analyzer release notes and the
    `Reports_Every_Rule_With_Its_Message` snapshots.
-4. **Instance handlers in the host** (decisions 73, 76, 78): own instance handlers take the referenced-handler path (context
+4. **Instance handlers in the host** (decisions 73, 76, 78; done in step 3 except lazy construction in publish contexts with
+   aggregated constructor failures, OQ-98 and OQ-107, the measured null check, the first-use race tests and KRX027, which move to
+   step 5): own instance handlers take the referenced-handler path (context
    construction, decision 43 sharing), lazy construction in publish contexts with aggregated constructor failures (OQ-98; the null
    check measured under the measurement rule), the shared parameterless instance in a holder with an explicit static constructor
    (OQ-97; a `HostRuntimeTests` case where it throws under both publish strategies and the others still run), referenced instance
    handlers classified after static invokers and generated constructors (OQ-99), KRX034 on the base chain; `ExcludeHandler` by
    container or `Invoker` (OQ-100); decision 44 narrowed in code comments; HostRuntimeTests (lifetimes, failures, the first-use race).
-5. **Disposal** (decision 79): the disposable scope state only in hosts with a disposable instance handler (OQ-95), a disposable
-   parameterless handler per scope (OQ-94), tests for sync and async disposal and for a host without disposable handlers, and the
-   per-scope bytes of a scope that builds no disposable handler in a host that has one (OQ-95's open trade-off).
-6. **Code fixes** (decisions 71, 72 and 75): KRX001 writes a static container (done in step 2) and offers _Add handler class_ (a `Handler`
-   nested beside a nested request; for a top-level request, a new `{RequestName}Handler` static container nesting `Handler`), KRX002 keeps
-   static or instance, KRX026 _Move to the constructor_ (an ordinary constructor and a field for a `record class` with no constructor);
-   code-fix tests, that record case included.
+5. **Disposal, lazy publish construction and KRX027** (decisions 76, 77, 79 and 81; the items steps 3 and 4 left here): the disposable
+   scope state only in hosts with a disposable instance handler (OQ-95), a disposable parameterless handler per scope (OQ-94), tests for
+   sync and async disposal and for a host without disposable handlers, and the per-scope bytes of a scope that builds no disposable
+   handler in a host that has one (OQ-95's open trade-off); lifting KRX025 for instance handler classes (decision 79; closes OQ-106,
+   whose `InstanceHandlerAnalyzerTests.KRX025_Still_Covers_A_Disposable_Instance_Handler_Class` flips); lazy construction of a
+   notification's instance handlers inside the publish loop with aggregated constructor failures (decision 76; their services held in
+   fields, OQ-98; closes OQ-107, whose `InstanceHandlerRuntimeTests.A_Throwing_Constructor_Fails_The_Call_And_The_Next_Call_Retries`
+   publish assertion and `HostAllocationTests`' "notification instance handler" scope bytes change on purpose), with the null check and
+   OQ-97's class-initialization check measured under the measurement rule; the first-use race tests (decision 81: two concurrent first
+   calls in one scope, the losing context or lazily built handler discarded, a constructor that runs twice); and new warning KRX027 on
+   mutable state of instance handler classes (decision 77) with OQ-104's tests (static members not reported, a base class's members
+   when declared in the same compilation).
+6. **Code fixes** (decisions 71, 72 and 75; KRX002 and KRX026 done in step 3): KRX001 writes a static container (done in step 2) and offers
+   _Add handler class_ (a `Handler` nested beside a nested request; for a top-level request, a new `{RequestName}Handler` static container
+   nesting `Handler`), KRX002 keeps static or instance, KRX026 _Move to the constructor_ (an ordinary constructor and a field for a
+   `record class` with no constructor); code-fix tests, that record case included.
 7. **Benchmarks and allocation pins** (decision 81): instance and async variants of `TypicalPing`, `TypicalPinged1`/`5`,
    `RealWorldBehaviors` and `RealWorldPublish` per request scope in `Keryx.Benchmarks.KeryxHost`, measured under the JIT and NativeAOT
    with `--verify`; `[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync`/`__SendN` tried under NativeAOT and kept only if it
@@ -815,8 +869,11 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
 
 ## Decisions for the owner
 
-OQ-93 to OQ-105 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81 into the ADR (OQ-105
-while implementing static containers); each has an interim choice that the implementation steps above follow: OQ-93 (handlers registered in
+OQ-93 to OQ-108 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81 into the ADR (OQ-105
+while implementing static containers, OQ-106 to OQ-108 while implementing instance handler classes); each has an interim choice that the
+implementation steps above follow: OQ-106 (KRX025 kept for instance handler classes until the disposable scope state exists), OQ-107 (a
+notification's instance handlers built with their publish context until lazy construction exists), OQ-108 (no KRX026 on a parameter
+KRX013 already reports; KRX003 and KRX026 both for a non-request parameter beside a request), OQ-93 (handlers registered in
 DI, a documented follow-up; interim: not registered), OQ-94 (a disposable parameterless instance handler; interim: built per scope and
 disposed with it), OQ-95 (when the scope state is disposable and how it disposes; interim: both interfaces, only in hosts with a disposable
 instance handler, every handler disposed, failures aggregated, race losers disposed with the scope; open trade-off: in such a host every

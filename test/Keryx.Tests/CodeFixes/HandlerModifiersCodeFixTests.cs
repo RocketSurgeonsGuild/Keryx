@@ -4,13 +4,13 @@ using Keryx.Analyzers.Diagnostics;
 namespace Keryx.Tests.CodeFixes;
 
 /// <summary>
-///     KRX002: before/after snapshots of "Make the handler private static".
+///     KRX002: before/after snapshots of "Make the handler private", which keeps a handler static or instance (owner decision 72).
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class HandlerModifiersCodeFixTests : CodeFixTest
 {
     [Test]
-    public async Task Should_Make_Handler_Private_Static(CancellationToken cancellationToken)
+    public async Task Should_Make_An_Instance_Handler_Private(CancellationToken cancellationToken)
     {
         var result = await FixAsync<HandlerAnalyzer, HandlerModifiersCodeFixProvider>(
             """
@@ -24,6 +24,29 @@ public class HandlerModifiersCodeFixTests : CodeFixTest
                 public sealed record Query : IRequest<string>;
 
                 public ValueTask<string> Handle(Query request) => new("pong");
+            }
+            """,
+            cancellationToken
+        );
+
+        await Verify(result);
+    }
+
+    [Test]
+    public async Task Should_Make_A_Static_Handler_Private_And_Keep_It_Static(CancellationToken cancellationToken)
+    {
+        var result = await FixAsync<HandlerAnalyzer, HandlerModifiersCodeFixProvider>(
+            """
+            using System.Threading.Tasks;
+            using Keryx;
+
+            namespace Sample;
+
+            public static partial class Ping
+            {
+                public sealed record Query : IRequest<string>;
+
+                internal static ValueTask<string> Handle(Query request) => new("pong");
             }
             """,
             cancellationToken

@@ -41,6 +41,15 @@ internal sealed record ParameterModel(string Name, string Type, ParameterRole Ro
 /// <param name="ValidOutsideHost">Whether the rules that apply only outside a host (public chain, KRX016) hold.</param>
 /// <param name="ClassAccess">How widely the handler class can be used.</param>
 /// <param name="SignatureAccess">How widely the message, response and injected types can be used, at the narrowest.</param>
+/// <param name="Instance">
+///     Whether the handler method is an instance method (owner decisions 69 and 72): the class is an instance handler class, constructed by
+///     its pipeline context through the one constructor its author wrote, and gets only an instance <c>InvokeAsync</c> (no fields, no
+///     generated constructor, no static entry).
+/// </param>
+/// <param name="ConstructorAccess">
+///     For an instance handler, how widely the constructor Keryx calls can be used: its declared accessibility and its parameter types, at
+///     the narrowest (OQ-103: <c>[KeryxHandler]</c> only when it is public). <see cref="AccessLevel.Public" /> for a static handler.
+/// </param>
 internal sealed record HandlerModel(
     string HintName,
     string? Namespace,
@@ -57,18 +66,38 @@ internal sealed record HandlerModel(
     int Order,
     bool ValidOutsideHost,
     AccessLevel ClassAccess,
-    AccessLevel SignatureAccess
+    AccessLevel SignatureAccess,
+    bool Instance = false,
+    AccessLevel ConstructorAccess = AccessLevel.Public
 )
 {
-    /// <summary>Whether the handler has no injected parameters, so its invoker is static and it has no generated constructor.</summary>
-    public bool StaticInvoker => Parameters.All(static p => p.Role != ParameterRole.Injected);
+    /// <summary>
+    ///     Whether the handler is static and has no injected parameters, so its invoker is static and it has no generated constructor. An
+    ///     instance handler's invoker is never static.
+    /// </summary>
+    public bool StaticInvoker => !Instance && Parameters.All(static p => p.Role != ParameterRole.Injected);
 
     /// <summary>
     ///     Whether the handler class is a static container (a <c>static partial</c> class) whose handler injects services, so the fields,
     ///     constructor and instance <c>InvokeAsync</c> go on a generated nested <c>Invoker</c> class, which carries <c>[KeryxHandler]</c>
     ///     (owner decisions 69 and 70).
     /// </summary>
-    public bool HasInvokerClass => !StaticInvoker && Types[^1].IsStatic;
+    public bool HasInvokerClass => !StaticInvoker && !Instance && Types[^1].IsStatic;
+
+    /// <summary>
+    ///     Whether a host's generated code, outside the class, can reach everything it needs: the class, every type the signature mentions and
+    ///     an instance handler's constructor and its parameter types are at least <c>internal</c> (OQ-24, OQ-29; KRX004 and KRX016 report the
+    ///     rest).
+    /// </summary>
+    public bool HostReachable =>
+        ClassAccess != AccessLevel.Restricted && SignatureAccess != AccessLevel.Restricted && ConstructorAccess != AccessLevel.Restricted;
+
+    /// <summary>
+    ///     Whether the handler class's partial carries <c>[KeryxHandler]</c> (or its <c>Invoker</c> does): the class and the signature are
+    ///     effectively public, and an instance handler's constructor and its parameter types are too, so a host that references the assembly
+    ///     can construct it (OQ-103). Otherwise it is a host-internal handler, left out of the manifest.
+    /// </summary>
+    public bool InManifest => ClassAccess == AccessLevel.Public && SignatureAccess == AccessLevel.Public && ( !Instance || ConstructorAccess == AccessLevel.Public );
 }
 
 /// <summary>

@@ -37,17 +37,19 @@ internal static class HandlerEmitter
     /// </summary>
     public static SourceText? Emit(HandlerModel model, bool isHost)
     {
-        // In a host, generated code outside the class must reach the class and every type its members mention (OQ-24, OQ-29).
-        if (isHost ? model.SignatureAccess == AccessLevel.Restricted || model.ClassAccess == AccessLevel.Restricted : !model.ValidOutsideHost)
+        // In a host, generated code outside the class must reach the class and every type its members mention (OQ-24, OQ-29), and the
+        // constructor of an instance handler class, which its pipeline context calls.
+        if (isHost ? !model.HostReachable : !model.ValidOutsideHost)
         {
             return null;
         }
 
         // Member accessibility follows the signature alone: a signature that mentions internal types gets internal members, which compile
         // in a class of any accessibility (a public or protected internal class's public members could not take an internal type). Such a
-        // handler stays out of the manifest with the host's other internal handlers.
+        // handler stays out of the manifest with the host's other internal handlers, as does an instance handler class whose constructor
+        // a referencing host could not call (OQ-103).
         var memberAccess = model.SignatureAccess == AccessLevel.Public ? "public" : "internal";
-        var inManifest = model is { ClassAccess: AccessLevel.Public, SignatureAccess: AccessLevel.Public };
+        var inManifest = model.InManifest;
 
         var writer = new CodeWriter(capacity: 2048);
         if (model.Namespace is { } ns)
@@ -149,7 +151,8 @@ internal static class HandlerEmitter
 
     /// <summary>
     ///     The members of a non-static handler class's (or a static invoker's) generated half: the fields and constructor of an injecting
-    ///     handler, then the invoker. A non-static class keeps them on itself (owner decision 71).
+    ///     handler, then the invoker. A non-static class keeps them on itself (owner decision 71). An instance handler class gets the instance
+    ///     invoker only: its services are its own constructor's (owner decision 72), so it has no injected parameters.
     /// </summary>
     private static void WriteMembers(CodeWriter writer, HandlerModel model, string memberAccess)
     {

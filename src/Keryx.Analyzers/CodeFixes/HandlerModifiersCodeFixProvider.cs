@@ -10,17 +10,18 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Keryx.Analyzers.CodeFixes;
 
 /// <summary>
-///     KRX002: makes a handler method <c>private static</c>. Offered for the modifier half of KRX002 only; a wrong return type needs a person.
+///     KRX002: makes a handler method <c>private</c>, keeping it static or instance (a static handler injects services into the method, an
+///     instance handler takes them through its class's constructor; owner decision 72). Offered for the modifier half of KRX002 only; a wrong
+///     return type needs a person.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(HandlerModifiersCodeFixProvider))]
 [Shared]
 public sealed class HandlerModifiersCodeFixProvider : CodeFixProvider
 {
-    private const string EquivalenceKey = "Keryx.MakeHandlerPrivateStatic";
+    private const string EquivalenceKey = "Keryx.MakeHandlerPrivate";
 
     private static readonly SyntaxKind[] RemovedKinds =
     [
-        SyntaxKind.StaticKeyword,
         SyntaxKind.VirtualKeyword,
         SyntaxKind.SealedKeyword,
         SyntaxKind.AbstractKeyword,
@@ -48,8 +49,8 @@ public sealed class HandlerModifiersCodeFixProvider : CodeFixProvider
 
             context.RegisterCodeFix(
                 CodeAction.Create(
-                    "Make the handler private static",
-                    _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(method, MakePrivateStatic(method)))),
+                    "Make the handler private",
+                    _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(method, MakePrivate(method)))),
                     EquivalenceKey
                 ),
                 diagnostic
@@ -57,10 +58,11 @@ public sealed class HandlerModifiersCodeFixProvider : CodeFixProvider
         }
     }
 
-    private static MethodDeclarationSyntax MakePrivateStatic(MethodDeclarationSyntax method)
+    /// <summary><c>private</c> first, then the method's other modifiers (<c>static</c>, <c>async</c>, ...) minus the ones a private method cannot have.</summary>
+    private static MethodDeclarationSyntax MakePrivate(MethodDeclarationSyntax method)
     {
         var kept = method.Modifiers.Where(static m => !SyntaxEditing.IsAccessibility(m) && Array.IndexOf(RemovedKinds, m.Kind()) < 0);
-        var modifiers = new[] { SyntaxFactory.Token(SyntaxKind.PrivateKeyword), SyntaxFactory.Token(SyntaxKind.StaticKeyword) }.Concat(kept);
+        var modifiers = new[] { SyntaxFactory.Token(SyntaxKind.PrivateKeyword) }.Concat(kept);
         return SyntaxEditing.WithNewModifiers(method, modifiers);
     }
 }

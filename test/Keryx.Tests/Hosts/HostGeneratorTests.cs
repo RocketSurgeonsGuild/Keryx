@@ -91,6 +91,97 @@ public class HostGeneratorTests : HostTest
     }
 
     /// <summary>
+    ///     Instance handler classes in a host (owner decisions 73 and 78; ADR 0001, Generated pipeline shape): a request whose behavior and
+    ///     constructor share a service (a held field passed to the constructor) next to a constructor-only one (a local), a request without
+    ///     behaviors (the pipeline method reads the context's handler), a parameterless one (no context: its holder), a stream request, and a
+    ///     publish context that constructs one handler, calls a static entry and a shared instance, all sharing one service.
+    /// </summary>
+    [Test]
+    public async Task Should_Construct_Instance_Handlers_In_Their_Contexts_And_Share_Parameterless_Ones(CancellationToken cancellationToken)
+    {
+        var result = await HostBuilder.AddSources(
+                                           Usings
+                                         + """
+                                           namespace Sample;
+
+                                           public interface IClock { }
+                                           public interface IOrders { }
+
+                                           [RequestBehavior]
+                                           public static class Timed
+                                           {
+                                               public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, IClock clock, CancellationToken cancellationToken)
+                                                   where TRequest : IRequest<TResponse>
+                                                   where TNext : struct, INext<TResponse> => next.InvokeAsync(cancellationToken);
+                                           }
+
+                                           public static partial class Ship
+                                           {
+                                               public sealed record Command(int Id) : IRequest;
+
+                                               public sealed partial class Handler(IOrders orders, IClock clock)
+                                               {
+                                                   [Behavior(typeof(Timed))]
+                                                   private ValueTask Handle(Command request, CancellationToken cancellationToken) => orders is null || clock is null ? default : default;
+                                               }
+                                           }
+
+                                           public static partial class Fetch
+                                           {
+                                               public sealed record Query(int Id) : IRequest<string>;
+
+                                               public sealed partial class Handler(IOrders orders)
+                                               {
+                                                   private string Handle(Query request) => orders is null ? "" : "order";
+                                               }
+                                           }
+
+                                           public static partial class Version
+                                           {
+                                               public sealed record Query : IRequest<int>;
+
+                                               public sealed partial class Handler
+                                               {
+                                                   private int Handle(Query request) => 1;
+                                               }
+                                           }
+
+                                           public static partial class List
+                                           {
+                                               public sealed record Query : IStreamRequest<int>;
+
+                                               public sealed partial class Handler(IOrders orders)
+                                               {
+                                                   private IAsyncEnumerable<int> Handle(Query request) => orders is null ? null! : null!;
+                                               }
+                                           }
+
+                                           public sealed record Shipped(int Id) : INotification;
+
+                                           public sealed partial class OnShipped(IOrders orders)
+                                           {
+                                               private ValueTask Handle(Shipped notification) => orders is null ? default : default;
+                                           }
+
+                                           public sealed partial class OnShippedAudit
+                                           {
+                                               private ValueTask Handle(Shipped notification) => default;
+                                           }
+
+                                           public partial class OnShippedLog
+                                           {
+                                               private static ValueTask Handle(Shipped notification, IOrders orders) => default;
+                                           }
+                                           """
+                                       )
+                                      .Build()
+                                      .GenerateAsync(cancellationToken);
+
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity >= DiagnosticSeverity.Warning)).IsEmpty();
+        await VerifyHost(result);
+    }
+
+    /// <summary>
     ///     The handler partials and manifest a host's handler generator emits for <see cref="Requests" />, in the handler generator's own
     ///     snapshot shape (<c>Verify(result)</c>); <see cref="Should_Generate_The_Mediator_And_AddKeryx" /> snapshots the host output.
     /// </summary>

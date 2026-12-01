@@ -217,7 +217,7 @@ internal static partial class HostEmitter
     private static bool HasContext(NotificationPipeline pipeline) =>
         pipeline.Services.Count > 0
      || pipeline.ServiceProvider
-     || pipeline.Handlers.Any(static entry => !entry.Handler.StaticInvoker);
+     || pipeline.Handlers.Any(static entry => entry.Handler.ReadsContext);
 
     /// <summary>
     ///     What the end of a publish pipeline reads: the notification, for its publish strategy, and the context when the strategy runs on it;
@@ -516,18 +516,20 @@ internal static partial class HostEmitter
     }
 
     /// <summary>
-    ///     What a publish pipeline context with handlers holds, for its documentation: its referenced handlers, and the services its handlers
-    ///     and behaviors inject, shared among them.
+    ///     What a publish pipeline context with handlers holds, for its documentation: its referenced handlers, or the handlers it constructs
+    ///     when one is an instance handler class, and the services its handlers and behaviors inject, shared among them.
     /// </summary>
     private static string HandlersHeld(NotificationPipeline pipeline)
     {
-        var handlers = pipeline.Handlers.Any(static h => !h.Handler.StaticInvoker);
-        var referenced = pipeline.Handlers.Any(static h => h.Handler is { StaticInvoker: false, StaticEntry: false });
+        var handlers = pipeline.Handlers.Any(static h => h.Handler.Services.Count > 0);
+        var referenced = pipeline.Handlers.Any(static h => h.Handler.Constructed);
+        var instance = pipeline.Handlers.Any(static h => h.Handler is { Constructed: true, Instance: true });
         var behaviors = pipeline.Behaviors.Any(static b => b.Services.Count > 0);
         var injected = handlers && behaviors ? "the services its handlers and its behaviors inject"
             : handlers ? "the services its handlers inject"
             : "the injected services of its behaviors";
-        return referenced ? "its referenced handlers and " + injected : injected;
+        // Without an instance handler class, the wording before instance handlers, so existing hosts' output is unchanged.
+        return referenced ? ( instance ? "the handlers it constructs and " : "its referenced handlers and " ) + injected : injected;
     }
 
     private static string HandlerField(int handler) => "Handler" + Digits(handler);

@@ -37,9 +37,10 @@ public class HandlerAnalyzerTests : AnalyzerTest
 
     [Test]
     [Arguments("public static ValueTask<string> Handle(Ping request) => new(\"\");")]
-    [Arguments("private ValueTask<string> Handle(Ping request) => new(\"\");")]
+    [Arguments("public ValueTask<string> Handle(Ping request) => new(\"\");")]
     [Arguments("internal static ValueTask<string> HandleAsync(Ping request) => new(\"\");")]
-    public async Task KRX002_Handler_Not_Private_Static(string handler, CancellationToken cancellationToken)
+    [Arguments("protected ValueTask<string> HandleAsync(Ping request) => new(\"\");")]
+    public async Task KRX002_Handler_Not_Private(string handler, CancellationToken cancellationToken)
     {
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Ping + $"public partial class PingHandler {{ {handler} }}", cancellationToken);
 
@@ -459,7 +460,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
         await Assert.That(Messages(diagnostics, "KRX007"))
                     .IsEquivalentTo(
                          [
-                             $"'H' derives from '{baseName}', but a handler class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor",
+                             $"'H' derives from '{baseName}', but a static handler's class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor; an instance handler class may derive from a base class",
                          ]
                      );
         // The generator skips the class, and KRX007 is the only error: nothing generated fails to compile.
@@ -734,7 +735,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
         var symbols = KeryxSymbols.Create(result.FinalCompilation)!;
         var issues = new Analyzers.Handlers.IssueCollector();
         var signatures = Analyzers.Handlers.HandlerAnalysis.GetCandidates(container, symbols).Select(m => Analyzers.Handlers.HandlerAnalysis.AnalyzeMethod(m, symbols, issues)).ToArray();
-        Analyzers.Handlers.HandlerAnalysis.AnalyzeClass(container, signatures, issues);
+        Analyzers.Handlers.HandlerAnalysis.AnalyzeClass(container, signatures, symbols, issues);
         await Assert.That(signatures.SelectMany(static h => h.InjectedParameters)).IsNotEmpty();
         await Assert.That(issues.Issues.Select(static i => i.Descriptor.Id)).IsEmpty();
     }
@@ -1142,6 +1143,53 @@ public class HandlerAnalyzerTests : AnalyzerTest
                                {
                                    public static int Invoker;
                                    private static ValueTask Handle(Rang notification, IService service) => default;
+                               }
+
+                               public sealed record Rung : INotification;
+
+                               public partial class WithConstructor
+                               {
+                                   public WithConstructor() { }
+                                   private static ValueTask Handle(Rung notification, IHidden hidden, [FromKeyedServices] IService service) => default;
+                               }
+
+                               public static partial class Ship
+                               {
+                                   public sealed record Command : IRequest;
+
+                                   public sealed partial class Handler
+                                   {
+                                       public Handler(IService service) { }
+                                       public Handler(IService service, IService other) { }
+                                       private ValueTask Handle(Command request, CancellationToken cancellationToken) => default;
+                                   }
+
+                                   public sealed partial class Beside(CancellationToken token, IHidden hidden, [FromKeyedServices] IService service)
+                                   {
+                                       private ValueTask Handle() => default;
+                                   }
+                               }
+
+                               public abstract class HandlerBase
+                               {
+                                   public void InvokeAsync() { }
+                                   public required int Count { get; init; }
+                               }
+
+                               public sealed partial class OnRung : HandlerBase
+                               {
+                                   private ValueTask Handle(Rung notification) => default;
+                               }
+
+                               public sealed partial record Positional(IService Service)
+                               {
+                                   private ValueTask Handle(Rung notification) => default;
+                               }
+
+                               public partial class Hidden
+                               {
+                                   internal Hidden() { }
+                                   private ValueTask Handle(Rung notification) => default;
                                }
                                """
                            )

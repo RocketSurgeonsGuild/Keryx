@@ -27,7 +27,8 @@ question, the interim behavior you are using and a proposal, continue with the s
   shared framework, so that dependency group is empty (OQ-56).
   `build/Keryx.props` defaults `LangVersion` to `latest`; Keryx needs C# 14 or later in every project that references it (KRX022, OQ-52);
   `netstandard2.0` targets stay supported.
-- Handlers are `private static Handle`/`HandleAsync` methods on `partial` classes (`public` outside a host). The generator emits the other
+- Handlers are `private` `Handle`/`HandleAsync` methods on `partial` classes (`public` outside a host): static ones, below, and instance
+  ones (instance handler classes, next item). The generator emits the other
   half: a constructor for injected dependencies (a field `__keryx_p_<parameterName>` for each, a prefix no other generated member uses,
   so any parameter name compiles; owner decision 50, OQ-79), a public `InvokeAsync` (handler only, no behaviors) and a `[KeryxHandler]`
   manifest attribute; in a host, a handler with injected parameters also gets `internal static __keryx_InvokeAsync`, the invoker with
@@ -37,7 +38,7 @@ question, the interim behavior you are using and a proposal, continue with the s
   generated member (`InvokeAsync`, a `__keryx_` name) is KRX015, like a member with such a name (owner decision 55, OQ-83). The
   generator skips such handlers.
 - Two more handler shapes are designed (owner decisions 69 to 81, 2026-12-01; ADR, thirty-seventh amendment, Handlers and "Instance handler
-  classes"; the implementation steps are in [whats-left.md](whats-left.md), and OQ-93 to OQ-105 hold the interim choices). A **static
+  classes"; the implementation steps are in [whats-left.md](whats-left.md), and OQ-93 to OQ-108 hold the interim choices). A **static
   container**, a `static partial` class that groups a request with its handler, may hold a static handler with injected services (KRX014
   lifted) or nest an instance handler class beside the request: for an injecting static handler the generator puts the fields, constructor
   and `InvokeAsync` on a nested generated `Invoker` that carries `[KeryxHandler]`, and a host's own pipelines still call the container's
@@ -45,13 +46,17 @@ question, the interim behavior you are using and a proposal, continue with the s
   whats-left.md): `HandlerEmitter.WriteInvokerClass`, `HandlerModel.HasInvokerClass`, KRX014 retired with its code fix, KRX015 for a member
   or container named `Invoker` (OQ-96), the KRX001 code fix's new file a static container, and the host naming a referenced `Invoker` by
   its container (`ReferencedHandlerModel.Container`, `HostHandlerModel.SortName`; OQ-100, OQ-105); the host composes a referenced `Invoker`
-  through the unchanged referenced-handler path. Instance handler classes are not implemented yet. An **instance handler class** has an
-  instance `Handle` that takes only the request and an optional `CancellationToken` (KRX026) and exactly one non-private constructor
-  (KRX007); one beside its request whose `Handle` omits or mistypes it gets KRX003 instead of KRX001. Its pipeline context constructs it
-  once per scope and pipeline, on first use (a notification's lazily, inside the publish loop, so a throwing constructor is that handler's
-  failure; one with no constructor parameters once per process unless it is disposable, OQ-94), never registers it in DI; mutable state is
-  warning KRX027; it may derive from a base class (KRX015 checks inherited members) and may be disposable (KRX025 lifted for it), in which
-  case the scope state is disposable and disposes it. Decision 44 holds for static handlers only. No manifest or `FormatVersion` change.
+  through the unchanged referenced-handler path. Instance handler classes are implemented (step 3 of the plan) except disposal, lazy
+  construction in publish contexts and KRX027 (step 5 of the plan in [whats-left.md](whats-left.md)): until then KRX025 still reports a
+  disposable instance handler class (OQ-106) and a publish context builds its instance handlers in its constructor (OQ-107); see
+  `HandlerAnalysis.AnalyzeInstanceClass`, `HandlerModel.Instance`, `HostHandlerModel.Shared`/`Instance`, `HostEmitter.WriteSharedHandlers`
+  and `MoveToConstructorCodeFixProvider`. An **instance handler class** has an instance `Handle` that takes only the request and an optional
+  `CancellationToken` (KRX026) and exactly one non-private constructor (KRX007); one beside its request whose `Handle` omits or mistypes it
+  gets KRX003 instead of KRX001. Its pipeline context constructs it once per scope and pipeline, on first use (a notification's lazily,
+  inside the publish loop, so a throwing constructor is that handler's failure; one with no constructor parameters once per process unless
+  it is disposable, OQ-94), never registers it in DI; mutable state is warning KRX027; it may derive from a base class (KRX015 checks
+  inherited members) and may be disposable (KRX025 lifted for it), in which case the scope state is disposable and disposes it. Decision 44
+  holds for static handlers only. No manifest or `FormatVersion` change.
 - A host (net10.0+; the `KeryxHost` MSBuild property, `true` by default for executables, test projects and Android apps that target
   net10.0 or later, OQ-61 and OQ-62) gets an internal transient `KeryxMediator : IMediator` (`ISender` + `IPublisher`) with typed overloads,
   exact-type dispatch (type patterns on the sealed request types, KRX024) with `Unsafe.As`, and an internal `AddKeryx()` that registers the mediator with generated factory

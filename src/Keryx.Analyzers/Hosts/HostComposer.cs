@@ -355,9 +355,7 @@ internal static class HostComposer
     /// </summary>
     private static INamedTypeSymbol? HandledNotification(IMethodSymbol method, KeryxSymbols symbols)
     {
-        if (HandlerModelFactory.Create(method, symbols) is not { Kind: HandlerKind.Notification } model
-         || model.ClassAccess == AccessLevel.Restricted
-         || model.SignatureAccess == AccessLevel.Restricted)
+        if (HandlerModelFactory.Create(method, symbols) is not { Kind: HandlerKind.Notification, HostReachable: true } model)
         {
             return null;
         }
@@ -532,8 +530,9 @@ internal static class HostComposer
 
         /// <summary>
         ///     A referenced handler's manifest entry, resolved: its class, target type and attached behaviors (each KRX034 when it does not
-        ///     resolve), and the types the host derives from them that generated code names (its response type and its constructor's
-        ///     parameters), which must resolve too. <see langword="null" /> when anything is missing.
+        ///     resolve), and the types the host derives from them that generated code names (its response type, its constructor's
+        ///     parameters and an instance handler class's base classes), which must resolve too. <see langword="null" /> when anything is
+        ///     missing.
         /// </summary>
         public ResolvedHandler? Resolve(ReferencedHandlerModel handler, string manifestAssembly, out ITypeSymbol? target)
         {
@@ -584,6 +583,17 @@ internal static class HostComposer
             if (!handler.StaticInvoker)
             {
                 derived.AddRange(handlerClass!.InstanceConstructors.Where(static c => c.DeclaredAccessibility == Accessibility.Public).SelectMany(static c => c.Parameters).Select(static p => p.Type));
+
+                // Owner decision 80: an instance handler class may derive from a base class, and the generated `new H(...)` needs every class
+                // of its base chain (CS0012 otherwise). A static handler's class derives from object.
+                for (var baseType = handlerClass.BaseType; baseType is { SpecialType: not SpecialType.System_Object }; baseType = baseType.BaseType)
+                {
+                    derived.Add(baseType);
+                    if (baseType.TypeKind == TypeKind.Error)
+                    {
+                        break;
+                    }
+                }
             }
 
             foreach (var type in derived)

@@ -843,6 +843,49 @@ public class CrossAssemblyTests : HostTest
     }
 
     [Test]
+    public async Task KRX034_For_An_Instance_Handlers_Base_Class_Whose_Assembly_The_Host_Does_Not_Reference(CancellationToken cancellationToken)
+    {
+        // Owner decision 80: a referenced instance handler class may derive from a base class, and the host's new H(...) needs its whole
+        // base chain (CS0012 otherwise), so a base the host cannot resolve is KRX034 naming its assembly, the handler is left out, and its
+        // request still counts as handled (no KRX030).
+        var bases = await CompileLibraryAsync("Bases", "namespace Bases; public abstract class HandlerBase { }", cancellationToken, kind: LibraryKind.Plain);
+        var library = await CompileLibraryAsync(
+            "Lib",
+            """
+            namespace Lib;
+
+            public static partial class GetName
+            {
+                public sealed record Query(int Id) : Keryx.IRequest<string>;
+
+                public sealed partial class Handler : Bases.HandlerBase
+                {
+                    private string Handle(Query request) => "";
+                }
+            }
+            """,
+            cancellationToken,
+            references: [bases]
+        );
+
+        var result = await HostBuilder.AddCompilationReferences(library).AddSources(Usings + "namespace Sample;").Build().GenerateAsync(cancellationToken);
+
+        var diagnostics = Diagnostics(result).ToArray();
+        await Assert.That(diagnostics.Where(static d => d.StartsWith("KRX030", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(diagnostics.Single(static d => d.StartsWith("KRX034", StringComparison.Ordinal)))
+                    .IsEqualTo(
+                         "KRX034: Type 'Bases.HandlerBase', which the Keryx manifest of 'Lib' needs, cannot be resolved or is not accessible from this host; reference assembly 'Bases'"
+                     );
+        await AssertWithoutLocationAsync(HostDiagnostics(result).Where(static d => d.Id == "KRX034"));
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).DoesNotContain("GetName");
+
+        // With the base's assembly referenced, the host composes and constructs it.
+        var composed = await HostBuilder.WithProjectName("Composed").AddCompilationReferences(library, bases).AddSources(Usings + "namespace Sample;").Build().GenerateAsync(cancellationToken);
+        composed.AssertCompilationWasSuccessful();
+        await Assert.That(Source(composed, HostEmitter.MediatorHintName)).Contains("public static readonly global::Lib.GetName.Handler Instance = new global::Lib.GetName.Handler();");
+    }
+
+    [Test]
     public async Task KRX032_For_A_Newer_Manifest_Format(CancellationToken cancellationToken)
     {
         var future = await CompileLibraryAsync("Future", FutureLibrary, cancellationToken, kind: LibraryKind.Plain);

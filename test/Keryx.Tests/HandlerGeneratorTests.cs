@@ -116,6 +116,149 @@ public class HandlerGeneratorTests : GeneratorTest
         await Verify(result);
     }
 
+    /// <summary>
+    ///     Instance handler classes (owner decisions 69 and 72 to 80): the generated half has the manifest attribute (with the attached
+    ///     behaviors and <c>[HandlerOrder]</c> the other shapes copy, and no <c>StaticInvoker</c>) and an instance <c>InvokeAsync</c> with the
+    ///     usual return adaptation, and nothing else: no fields, no constructor and no static entry. Request (primary constructor, ordinary
+    ///     constructor, none), <c>IRequest</c>, stream request, notification, a base class, a top-level class and a non-static container
+    ///     that nests its own request.
+    /// </summary>
+    [Test]
+    public async Task Should_Generate_An_Instance_InvokeAsync_For_Instance_Handler_Classes(CancellationToken cancellationToken)
+    {
+        var result = await Generate(InstanceHandlers, cancellationToken);
+
+        await Verify(result);
+    }
+
+    /// <summary>
+    ///     The same instance handler classes in a host: the same text (no static entry), and, for a public class whose constructor is
+    ///     <c>internal</c> or takes an <c>internal</c> service, no <c>[KeryxHandler]</c> (OQ-103: a host that referenced this one could not
+    ///     construct it), while its <c>InvokeAsync</c> keeps the accessibility its signature gives it.
+    /// </summary>
+    [Test]
+    public async Task Should_Generate_The_Same_Instance_InvokeAsync_In_A_Host_And_Leave_Non_Public_Constructors_Out_Of_The_Manifest(CancellationToken cancellationToken)
+    {
+        var result = await Generate(
+            InstanceHandlers
+          + """
+
+            internal interface IInternalClock { }
+
+            public static partial class Stamp
+            {
+                public sealed record Command : IRequest<int>;
+
+                public sealed partial class Handler
+                {
+                    internal Handler(IOrderRepository orders) { }
+
+                    private int Handle(Command request) => 1;
+                }
+            }
+
+            public static partial class Tick
+            {
+                public sealed record Command : IRequest<int>;
+
+                public sealed partial class Handler
+                {
+                    // A public constructor cannot take an internal service (CS0051), so a constructor that takes one is internal too.
+                    internal Handler(IInternalClock clock) { }
+
+                    private int Handle(Command request) => 1;
+                }
+            }
+            """,
+            cancellationToken,
+            host: true
+        );
+
+        await Verify(result);
+    }
+
+    /// <summary>The instance handler classes of the two tests above.</summary>
+    private const string InstanceHandlers = """
+        namespace Sample;
+
+        public interface IOrderRepository { }
+        public interface IClock { }
+
+        [RequestBehavior]
+        public static class Audit
+        {
+            public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                where TRequest : IRequest<TResponse>
+                where TNext : struct, INext<TResponse> => next.InvokeAsync(cancellationToken);
+        }
+
+        public static partial class CreateOrder
+        {
+            public sealed record Command(string Sku, int Quantity) : IRequest<Guid>;
+
+            public sealed partial class Handler(IOrderRepository orders, [FromKeyedServices("utc")] IClock clock, int retries = 3)
+            {
+                [Behavior(typeof(Audit))]
+                private async Task<Guid> Handle(Command request, CancellationToken ct)
+                {
+                    await Task.Yield();
+                    return orders is null || clock is null || retries < 0 ? Guid.Empty : Guid.NewGuid();
+                }
+            }
+        }
+
+        public static partial class ShipOrder
+        {
+            public sealed record Command(Guid Id) : IRequest;
+
+            public sealed partial class Handler
+            {
+                private readonly IOrderRepository _orders;
+
+                public Handler(IOrderRepository orders) => _orders = orders;
+
+                private ValueTask Handle(Command request) => _orders is null ? default : default;
+            }
+        }
+
+        public static partial class Orders
+        {
+            public static partial class List
+            {
+                public sealed record Query(int Count) : IStreamRequest<int>;
+
+                public sealed partial class Handler(IOrderRepository orders)
+                {
+                    private async IAsyncEnumerable<int> Handle(Query request, [EnumeratorCancellation] CancellationToken cancellationToken)
+                    {
+                        await Task.Yield();
+                        yield return orders is null ? 0 : request.Count;
+                    }
+                }
+            }
+        }
+
+        public sealed record OrderPlaced(Guid Id) : INotification;
+
+        public abstract class AuditBase(IClock clock)
+        {
+            protected IClock Clock { get; } = clock;
+        }
+
+        public sealed partial class AuditOrders(IOrderRepository orders, IClock clock) : AuditBase(clock)
+        {
+            [HandlerOrder(2)]
+            private Task Handle(OrderPlaced notification) => orders is null || Clock is null ? Task.CompletedTask : Task.CompletedTask;
+        }
+
+        public partial class Ping
+        {
+            public sealed record Query : IRequest<string>;
+
+            private string Handle(Query request) => "pong";
+        }
+        """;
+
     /// <summary>The static containers of the two tests above.</summary>
     private const string StaticContainers = """
         namespace Sample;

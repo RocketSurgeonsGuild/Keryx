@@ -6,7 +6,8 @@ namespace Keryx.Tests.Streams;
 /// <summary>
 ///     The stream allocation contract (ADR 0001, Performance contract, Stream; the Phase 5 brief), measured inside a compiled Release host
 ///     with a handler and behaviors that complete synchronously: with no behaviors <c>Stream</c> adds nothing to what the handler
-///     allocates; with static stream behaviors it adds exactly one iterator per stream behavior per <c>Stream</c> call, and nothing per item.
+///     allocates, an instance handler class's (built by its context or shared) included; with static stream behaviors it adds exactly one
+///     iterator per stream behavior per <c>Stream</c> call, and nothing per item.
 ///     Two distinct cancellable tokens (the <c>Stream</c> token and the <c>WithCancellation</c> token) add exactly one linked
 ///     <c>CancellationTokenSource</c> in total, with a stream behavior outermost (alone, or over another one); one <c>default</c> token, or the
 ///     same token twice, adds none.
@@ -25,12 +26,12 @@ public class StreamAllocationTests : HostTest
     public async Task Stream_Allocates_One_Iterator_Per_Stream_Behavior_And_Nothing_Per_Item(CancellationToken cancellationToken)
     {
         var host = await CompileReleaseHostAsync(Source, cancellationToken);
-        await using var provider = BuildProvider(host);
+        await using var provider = BuildProvider(host, static services => services.AddScoped(static _ => new object()));
         await using var scope = provider.CreateAsyncScope();
 
         var measured = Call<Dictionary<string, long[]>>(host, "Sample.Probe", "Iterators", scope.ServiceProvider);
 
-        await Assert.That(measured.Count).IsEqualTo(12);
+        await Assert.That(measured.Count).IsEqualTo(20);
         foreach (var (scenario, values) in measured)
         {
             await Assert.That(values[0]).IsEqualTo(values[1]).Because($"{scenario}: measured {values[0]} B, expected {values[1]} B");
@@ -162,6 +163,26 @@ public class StreamAllocationTests : HostTest
             private static IAsyncEnumerable<int> Handle(Wraps request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);
         }
 
+        /// <summary>Instance handler classes (owner decisions 73 and 78): one built by its context, one shared parameterless instance.</summary>
+        public sealed record Instanced(int Count) : IStreamRequest<int>;
+        public static partial class InstancedHandler
+        {
+            public sealed partial class Handler(object service)
+            {
+                private IAsyncEnumerable<int> Handle(Instanced request, CancellationToken cancellationToken) =>
+                    service is null ? throw new InvalidOperationException() : Numbers.Range(request.Count, cancellationToken);
+            }
+        }
+
+        public sealed record SharedInstanced(int Count) : IStreamRequest<int>;
+        public static partial class SharedInstancedHandler
+        {
+            public sealed partial class Handler
+            {
+                private IAsyncEnumerable<int> Handle(SharedInstanced request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);
+            }
+        }
+
         public static class Probe
         {
             private const int Calls = 100;
@@ -184,6 +205,14 @@ public class StreamAllocationTests : HostTest
                     // No behaviors: the handler's own enumerable, nothing more.
                     results[$"no behaviors, typed, {count} items"] = [Measure(() => mediator.Stream(plain), default), handler];
                     results[$"no behaviors, generic, {count} items"] = [Measure(() => sender.Stream(plain), default), handler];
+
+                    // No behaviors, an instance handler class: the handler's own enumerable, nothing more.
+                    var instanced = new Instanced(count);
+                    var sharedInstanced = new SharedInstanced(count);
+                    results[$"no behaviors, instance, typed, {count} items"] = [Measure(() => mediator.Stream(instanced), default), handler];
+                    results[$"no behaviors, instance, generic, {count} items"] = [Measure(() => sender.Stream(instanced), default), handler];
+                    results[$"no behaviors, shared instance, typed, {count} items"] = [Measure(() => mediator.Stream(sharedInstanced), default), handler];
+                    results[$"no behaviors, shared instance, generic, {count} items"] = [Measure(() => sender.Stream(sharedInstanced), default), handler];
 
                     // One stream behavior: its iterator.
                     Run(mediator.Stream(single), default);

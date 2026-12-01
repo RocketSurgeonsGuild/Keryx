@@ -5,18 +5,18 @@ using Keryx;
 
 namespace Sample;
 
-public partial class Ping
+public static partial class Ping
 {
     public sealed record Query : IRequest<string>;
 
-    public ValueTask<string> Handle(Query request) => new("pong");
+    internal static ValueTask<string> Handle(Query request) => new("pong");
 }
   ],
   Actions: [
     {
-      Diagnostic: KRX002: Handler 'Ping.Handle(Ping.Query)' must be declared 'private static',
-      Title: Make the handler private static,
-      EquivalenceKey: Keryx.MakeHandlerPrivateStatic,
+      Diagnostic: KRX002: Handler 'Ping.Handle(Ping.Query)' must be declared 'private',
+      Title: Make the handler private,
+      EquivalenceKey: Keryx.MakeHandlerPrivate,
       After: {
         Input0.cs:
 using System.Threading.Tasks;
@@ -24,7 +24,7 @@ using Keryx;
 
 namespace Sample;
 
-public partial class Ping
+public static partial class Ping
 {
     public sealed record Query : IRequest<string>;
 

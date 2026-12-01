@@ -1,6 +1,7 @@
 # Keryx
 
-A source-generated mediator for .NET. Handlers are plain `private static` methods on `partial` classes, and a Roslyn generator in the
+A source-generated mediator for .NET. Handlers are plain `private` methods on `partial` classes (static, or instance methods of a class
+whose constructor takes the services), and a Roslyn generator in the
 same package emits all dispatch and pipeline code at compile time: no reflection, no delegate chains, no closures, nothing allocated
 per call by the mediator itself, and safe for Native AOT and trimming.
 
@@ -116,11 +117,13 @@ sealed (see [Notifications](#notifications)).
 
 A **handler** is a method named `Handle` (or `HandleAsync`) with the request as a parameter:
 
-- it is `private static` ([KRX002](#krx002), with a code fix);
+- it is `private` ([KRX002](#krx002), with a code fix), `static` or an instance method (an **instance handler**, below);
 - it returns `ValueTask<T>`, `Task<T>` or `T` for `IRequest<T>`; also `ValueTask`, `Task` or `void` for `IRequest`;
   `IAsyncEnumerable<T>` for `IStreamRequest<T>`; `ValueTask` or `Task` for a notification;
 - it has exactly one request or notification parameter ([KRX003](#krx003)), at most one `CancellationToken` and no `ref`, `in`, `out`
-  or `params` parameters ([KRX013](#krx013)). Every other parameter is **injected** from the container.
+  or `params` parameters ([KRX013](#krx013)). Every other parameter of a static handler is **injected** from the container; an
+  instance handler takes none ([KRX026](#krx026), with a _Move to the constructor_ code fix): its services are its class's constructor
+  parameters.
 
 The **handler class** contains exactly one handler ([KRX006](#krx006)), is `partial` all the way out, and is `public` outside a host
 ([KRX004](#krx004), with a code fix). Write it as a **static container**, a `static partial` class: Keryx generates a nested
@@ -153,6 +156,31 @@ public static partial class Orders
 }
 ```
 
+An **instance handler class** takes its services through its constructor instead, and nests beside its request in a static container:
+
+```csharp
+public static partial class ShipOrder
+{
+    public sealed record Command(Guid Id) : IRequest;
+
+    public sealed partial class Handler(IOrderRepository orders, TimeProvider clock)
+    {
+        private ValueTask Handle(Command request, CancellationToken ct) => orders.Ship(request.Id, clock.GetUtcNow(), ct);
+    }
+}
+```
+
+It has exactly one non-private constructor (ordinary or primary, or none at all), `public` outside a host; several, a `protected` one,
+`required` members, an `abstract` class or a positional `record class` are [KRX007](#krx007). Its constructor parameters follow the
+injected-parameter rules below ([KRX013](#krx013), [KRX016](#krx016), [KRX018](#krx018); a `CancellationToken` belongs on `Handle`). It
+may derive from a base class, as long as it inherits no member named like Keryx's generated ones ([KRX015](#krx015)). Keryx generates
+only its `InvokeAsync`. A host's pipeline context constructs it once per scope and pipeline, on first use, over the services it resolves
+for the pipeline (shared with the behaviors, as below), and never registers it in the container; one without constructor parameters is
+one instance for the whole process. One instance serves every call of its pipeline in a scope, so keep it free of mutable state. When
+two calls in one scope first use a pipeline at the same time, its constructor can run twice (the losing instance is discarded), so a
+constructor should only assign its parameters. An instance `Handle` in a class beside the request that omits or mistypes the request is
+[KRX003](#krx003) (not KRX001). A disposable instance handler class is still [KRX025](#krx025) for now.
+
 Each request has one handler in the whole application, in the request's own assembly ([KRX005](#krx005) within it, [KRX023](#krx023)
 elsewhere): a request without one is [KRX001](#krx001) in its assembly, hosts included (code fix: add a handler stub), and a handler of a
 request declared in another assembly is [KRX023](#krx023). Notifications may be handled in any assembly.
@@ -179,7 +207,8 @@ var invoker = new CreateOrder.Invoker(new FakeOrderRepository());
 var id = await invoker.InvokeAsync(new CreateOrder.Command("apple", 3), CancellationToken.None);
 ```
 
-A non-static handler class carries the constructor and `InvokeAsync` itself (`new CreateOrder(new FakeOrderRepository())`), and a
+A non-static handler class carries the constructor and `InvokeAsync` itself (`new CreateOrder(new FakeOrderRepository())`), an instance
+handler class is constructed with its own constructor (`new ShipOrder.Handler(fakeOrders, fakeClock).InvokeAsync(command, ct)`), and a
 handler with nothing injected gets a `static InvokeAsync`. To test whole pipelines (behaviors, notification fan-out), reference Keryx
 from the test project, which makes it a host (a test project that targets `net10.0` or later is one by default), call `AddKeryx()` on a
 `ServiceCollection` and send through the mediator. A test host can reference the app host.
@@ -524,32 +553,33 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 | ID                             | Severity | Meaning                                                                                                                                                        |
 | ------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | <a id="krx001"></a>KRX001      | Error    | A request or stream request has no handler in its assembly (in every assembly, hosts included). Code fix: add a handler stub (next to a nested request, or in a new static container for a top-level one). |
-| <a id="krx002"></a>KRX002      | Error    | A handler is not `private static`, or returns a type its request kind does not allow (including `async void`). Code fix: make it `private static`.           |
+| <a id="krx002"></a>KRX002      | Error    | A handler is not `private`, or returns a type its request kind does not allow (including `async void`). Code fix: make it `private`, keeping it static or instance. |
 | <a id="krx003"></a>KRX003      | Error    | A handler has no request or notification parameter, more than one, or a request parameter typed as `IRequest<T>`, an abstract or closed request base or an interface. |
 | <a id="krx004"></a>KRX004      | Error    | A handler class or a containing type is not `partial`, is file-local, is not `public` outside a host (narrower than `internal` in a host), or is not a class. Code fix: add `partial` (and `public`). |
 | <a id="krx005"></a>KRX005      | Error    | A request has two handlers in one assembly. A request's handler lives in its request's assembly ([KRX023](#krx023)), so there is no check across assemblies. |
 | <a id="krx006"></a>KRX006      | Error    | A class directly contains more than one handler.                                                                                                              |
-| <a id="krx007"></a>KRX007      | Error    | A handler class declares an instance or primary constructor, derives from a class other than `object` (interfaces are fine), or has injected parameters and is `abstract` or declares `required` members. |
+| <a id="krx007"></a>KRX007      | Error    | A static handler's class declares an instance or primary constructor, derives from a class other than `object` (interfaces are fine), or has injected parameters and is `abstract` or declares `required` members. An instance handler class has no or several non-private constructors, a `protected` one, a non-public one outside a host, `required` members (declared or inherited), or is `abstract` or a positional `record class`. |
 | <a id="krx008"></a>KRX008      | Error    | Behavior ordering has a cycle, or `RunsAfter`/`RunsBefore` contradicts phase or order. Reported once per pair of behavior classes (and per kind where a method overrides the class's ordering). |
 | <a id="krx009"></a>KRX009      | Error    | A behavior attached with `[Behavior]` to a request or stream handler method or a notification type does not fit it: not a behavior class, no behavior method of the target's kind, constraints that do not hold (nullable annotations included, such as a `TResponse?` method against a `string` response), or a closed method over other types. The host reports it for behaviors a referenced handler or notification type attaches. |
 | <a id="krx011"></a>KRX011      | Error    | A type implements more than one request closing, both request kinds, or a request interface and `INotification`.                                              |
 | <a id="krx012"></a>KRX012      | Error    | A request, stream request or notification is generic, nested in a generic type or a `ref struct`; or a handler class is generic.                             |
-| <a id="krx013"></a>KRX013      | Error    | A handler or behavior method parameter is `ref`, `in`, `out` or `params`, an injected parameter is a ref struct or a pointer, or there is more than one `CancellationToken`. |
-| <a id="krx015"></a>KRX015      | Error    | A handler class declares a member named `InvokeAsync` or starting with `__keryx_` (the generated fields, `__keryx_p_<parameter>`, and static entry use it), or is itself named `InvokeAsync` or `__keryx_...`; or a static container whose handler injects services declares a member named `Invoker` or is named `Invoker` (Keryx generates a nested `Invoker` there). |
-| <a id="krx016"></a>KRX016      | Error    | Outside a host, a type a pipeline needs (request, response, notification, injected parameter type) or a behavior class or method is not public. In a host, one is narrower than `internal` or file-local. |
+| <a id="krx013"></a>KRX013      | Error    | A handler or behavior method parameter, or an instance handler class's constructor parameter, is `ref`, `in`, `out` or `params`, an injected parameter is a ref struct or a pointer, there is more than one `CancellationToken`, or the constructor takes one. |
+| <a id="krx015"></a>KRX015      | Error    | A handler class declares a member named `InvokeAsync` or starting with `__keryx_` (the generated fields, `__keryx_p_<parameter>`, and static entry use it), or is itself named `InvokeAsync` or `__keryx_...`; an instance handler class inherits such a member from a base class; or a static container whose handler injects services declares a member named `Invoker` or is named `Invoker` (Keryx generates a nested `Invoker` there). |
+| <a id="krx016"></a>KRX016      | Error    | Outside a host, a type a pipeline needs (request, response, notification, injected or constructor parameter type) or a behavior class or method is not public. In a host, one is narrower than `internal` or file-local. |
 | <a id="krx017"></a>KRX017      | Warning  | A handler's response type differs from the request's only in nullability.                                                                                     |
-| <a id="krx018"></a>KRX018      | Error    | A `[FromKeyedServices]` key on a handler or behavior method parameter is not a compile-time constant, or uses the parameterless form. |
+| <a id="krx018"></a>KRX018      | Error    | A `[FromKeyedServices]` key on a handler or behavior method parameter, or on an instance handler class's constructor parameter, is not a compile-time constant, or uses the parameterless form. |
 | <a id="krx019"></a>KRX019      | Error    | A behavior class has an unsupported shape: not `static` or generic, a kind attribute without a matching behavior method, two methods of one kind, a partially open method or one with other type parameters, an open method whose message type parameter lacks the kind's message constraint (directly or through a derived interface), a `next` without the `struct` and interface constraint, a wrong return type, or a `static` `Handle`/`HandleAsync` whose kind the class does not carry, that has no valid `next`, or whose `next` and message type belong to different kinds. |
 | <a id="krx021"></a>KRX021      | Info     | A struct request is boxed when sent through `ISender`; the host's typed overload avoids it.                                                                   |
 | <a id="krx022"></a>KRX022      | Error    | The project compiles with C# below 14. Remove the `LangVersion` setting or set it to 14 or later. The generators emit nothing until then.                     |
 | <a id="krx023"></a>KRX023      | Error    | A handler takes a request or stream request declared in another assembly. A request's handler lives in the request's own assembly; move the request or the handler. Notifications are not affected. |
 | <a id="krx024"></a>KRX024      | Error    | A request or stream request class or record is neither `sealed` nor abstract (or `closed`). Seal it, or make it an abstract base of sealed requests. Notifications are not affected. Code fix: make it `sealed`. |
 | <a id="krx025"></a>KRX025      | Error    | A handler class implements `IDisposable` or `IAsyncDisposable` (directly, or through another interface). Handlers are stateless and Keryx never disposes one: inject the disposable service instead. |
+| <a id="krx026"></a>KRX026      | Error    | An instance handler method takes a parameter other than its request or notification and one `CancellationToken`. Its services go on its class's constructor. Code fix: move the parameter to the constructor. |
 | <a id="krx030"></a>KRX030      | Error    | A referenced request (including one declared in another host) has no handler in the host: a safety net for an internal handler of a referenced host, or a library built with KRX001 suppressed. The host's own requests are KRX001's. Reported without a location: change its severity in a `.globalconfig` or with `<NoWarn>`. |
 | <a id="krx031"></a>KRX031      | Error    | A host (`KeryxHost` is `true`) targets a framework older than `net10.0`. The host generator emits nothing there. Keryx defaults `KeryxHost` to `true` only on `net10.0` or later, so this means the project (or a file it imports) sets `<KeryxHost>true</KeryxHost>` itself ([Hosts](#hosts)). |
 | <a id="krx032"></a>KRX032      | Error    | A referenced assembly's manifest is newer than this Keryx understands. Upgrade Keryx in the host.                                                             |
 | <a id="krx033"></a>KRX033      | Warning  | A referenced assembly uses Keryx but has no manifest (the generator did not run there; reference the `Keryx` package directly).                               |
-| <a id="krx034"></a>KRX034      | Error    | A type a referenced manifest names, or one generated code derives from it (a handler's response or constructor parameter type, an injected parameter type of a referenced behavior method), cannot be resolved from the host, or a manifest entry no longer fits the types the host resolves. Reference the assembly the message names. For a behavior method it names the method and its kind; the class still applies through its other kinds. |
+| <a id="krx034"></a>KRX034      | Error    | A type a referenced manifest names, or one generated code derives from it (a handler's response or constructor parameter type, an instance handler class's base class, an injected parameter type of a referenced behavior method), cannot be resolved from the host, or a manifest entry no longer fits the types the host resolves. Reference the assembly the message names. For a behavior method it names the method and its kind; the class still applies through its other kinds. |
 | <a id="krx035"></a>KRX035      | Info     | Lists each global behavior the host applies, once per kind, and the assembly it comes from.                                                                   |
 | <a id="krx036"></a>KRX036      | Warning  | An exclusion has no effect: `ExcludeHandler` names no referenced notification handler class the host would compose (a request handler is [KRX039](#krx039)), or `ExcludeBehavior` names a type that is not part of any pipeline. |
 | <a id="krx037"></a>KRX037      | Info     | A struct notification is delivered to a handler typed as an interface or `INotification`, so it is boxed once per `Publish`.                                 |

@@ -59,6 +59,19 @@ namespace Keryx.Analyzers.Hosts;
 ///     generated <c>Invoker</c>, the container, fully qualified with <c>global::</c> (OQ-100), so moving a handler between a non-static class
 ///     and a static container of the same name keeps its order. <see langword="null" /> otherwise.
 /// </param>
+/// <param name="Shared">
+///     Whether the handler is an instance handler class with no constructor parameters, own or referenced (owner decision 78): one instance
+///     per process, in a generated holder (<c>__SharedHandler{n}</c>, OQ-97), so no pipeline context holds it and it costs nothing per scope.
+///     Its <paramref name="StaticInvoker" /> and <paramref name="StaticEntry" /> are <see langword="false" />.
+/// </param>
+/// <param name="Instance">
+///     Whether the handler is an instance handler class (owner decisions 72 and 73), own or referenced (OQ-99): built by its pipeline context
+///     with the constructor its author wrote, or shared (<paramref name="Shared" />).
+/// </param>
+/// <param name="SharedIndex">
+///     The number of a <paramref name="Shared" /> handler's holder, assigned by the composition over the host's shared handler classes in
+///     ordinal order (<see cref="HostComposition.SharedHandlers" />); -1 until then and for any other handler.
+/// </param>
 internal sealed record HostHandlerModel(
     string HandlerClass,
     HandlerKind Kind,
@@ -75,8 +88,27 @@ internal sealed record HostHandlerModel(
     EquatableArray<ContextServiceModel> ContextServices = default,
     bool ContextServiceProvider = false,
     EquatableArray<int> ServiceSlots = default,
-    string? SortName = null
-);
+    string? SortName = null,
+    bool Shared = false,
+    int SharedIndex = -1,
+    bool Instance = false
+)
+{
+    /// <summary>
+    ///     Whether the pipeline context holds the handler or its services, so the end of its pipeline reads the context: the handler is
+    ///     constructed by the context (a referenced handler, a static container's <c>Invoker</c> or an instance handler class with
+    ///     constructor parameters) or called through its static entry with the context's services. A static invoker and a shared instance
+    ///     handler need nothing from it.
+    /// </summary>
+    public bool ReadsContext => !StaticInvoker && !Shared;
+
+    /// <summary>
+    ///     Whether the pipeline context constructs the handler with <c>new</c> and holds it in a field (owner decisions 42 and 73): a referenced
+    ///     handler with injected parameters (a static container's <c>Invoker</c> included) or an instance handler class, own or referenced,
+    ///     with constructor parameters.
+    /// </summary>
+    public bool Constructed => !StaticInvoker && !StaticEntry && !Shared;
+}
 
 /// <summary>
 ///     A concrete notification type the host knows (ADR 0001, Notifications): its publish strategy and its notification behaviors, composed

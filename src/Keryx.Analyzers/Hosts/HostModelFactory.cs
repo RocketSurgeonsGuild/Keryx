@@ -172,9 +172,7 @@ internal static class HostModelFactory
     public static HostHandlerModel? CreateHandler(IMethodSymbol method, BehaviorCatalog catalog)
     {
         var symbols = catalog.Symbols;
-        if (HandlerModelFactory.Create(method, symbols) is not { } model
-         || model.ClassAccess == AccessLevel.Restricted
-         || model.SignatureAccess == AccessLevel.Restricted)
+        if (HandlerModelFactory.Create(method, symbols) is not { HostReachable: true } model)
         {
             return null;
         }
@@ -206,11 +204,25 @@ internal static class HostModelFactory
             return null;
         }
 
+        // An instance handler class (owner decisions 72 and 73) takes the referenced-handler path: its pipeline context constructs it over
+        // the context's shared services (decision 43), with the constructor its author wrote, so its services are that constructor's
+        // parameters, held by the context only when a behavior also reads them. One without constructor parameters is shared (decision 78).
+        if (model.Instance)
+        {
+            if (HandlerAnalysis.InstanceConstructor(method.ContainingType) is not { } constructor)
+            {
+                return null;
+            }
+
+            services.Clear();
+            services.AddRange(constructor.Parameters.Select(static p => Service(p.Type, HandlerModelFactory.ServiceKey(p), CSharpText.DefaultValue(p))));
+        }
+
         var classified = MessageType.Classify(messageType, symbols);
         var responseType = model.Kind == HandlerKind.Stream ? classified.ItemType : classified.ResponseType;
         var handlerServices = services.ToImmutable();
         var (behaviors, contextServices, usedExclusions, contextServiceProvider, serviceSlots) = PipelineBehaviors.Target(model.Kind, messageType, responseType) is { } target
-            ? PipelineBehaviors.For(AttachedBehaviors(method, symbols), method.ContainingAssembly, target, catalog, new(handlerServices, Held: true))
+            ? PipelineBehaviors.For(AttachedBehaviors(method, symbols), method.ContainingAssembly, target, catalog, new(handlerServices, Held: !model.Instance))
             : ComposedBehaviors.Empty;
         var deliveries = model.Kind == HandlerKind.Notification
             ? Deliveries(messageType, catalog)
@@ -223,7 +235,7 @@ internal static class HostModelFactory
             messageType.IsValueType,
             model.ResponseType,
             model.StaticInvoker,
-            !model.StaticInvoker,
+            !model.StaticInvoker && !model.Instance,
             handlerServices,
             behaviors,
             usedExclusions,
@@ -231,7 +243,9 @@ internal static class HostModelFactory
             deliveries,
             contextServices,
             contextServiceProvider,
-            serviceSlots
+            serviceSlots,
+            Shared: model.Instance && handlerServices.IsEmpty,
+            Instance: model.Instance
         );
     }
 
@@ -277,6 +291,8 @@ internal static class HostModelFactory
         }
 
         var services = ImmutableArray.CreateBuilder<ServiceParameterModel>();
+        var shared = false;
+        var instance = false;
         if (!staticInvoker)
         {
             if (handlerClass.InstanceConstructors.Where(static c => c.DeclaredAccessibility == Accessibility.Public).ToArray() is not [var constructor])
@@ -286,6 +302,11 @@ internal static class HostModelFactory
             }
 
             services.AddRange(constructor.Parameters.Select(static p => Service(p.Type, HandlerModelFactory.ServiceKey(p), CSharpText.DefaultValue(p))));
+
+            // OQ-99: an instance handler class (its author wrote the constructor) with no constructor parameters is one shared instance
+            // per process (owner decision 78), like the host's own.
+            instance = IsInstanceHandlerClass(handlerClass, constructor);
+            shared = instance && constructor.Parameters.IsEmpty;
         }
 
         var responseType = kind == HandlerKind.Stream ? classified.ItemType : classified.ResponseType;
@@ -314,9 +335,20 @@ internal static class HostModelFactory
             contextServices,
             contextServiceProvider,
             serviceSlots,
-            HandlerAnalysis.IsStaticContainerInvoker(handlerClass) ? CSharpText.Type(handlerClass.ContainingType) : null
+            HandlerAnalysis.IsStaticContainerInvoker(handlerClass) ? CSharpText.Type(handlerClass.ContainingType) : null,
+            shared,
+            Instance: instance
         );
     }
+
+    /// <summary>
+    ///     How a host recognizes a referenced instance handler class (open-questions OQ-99), whose manifest entry has the shape of any
+    ///     referenced handler: not a static invoker (<c>StaticInvoker = true</c>, checked before this), and neither its public constructor
+    ///     (a non-static class with a static handler) nor the class itself (a static container's <c>Invoker</c>) carries Keryx's
+    ///     <c>[GeneratedCode]</c>, which reference assemblies keep: its author wrote the constructor.
+    /// </summary>
+    public static bool IsInstanceHandlerClass(INamedTypeSymbol handlerClass, IMethodSymbol constructor) =>
+        !KeryxSymbols.IsKeryxGenerated(constructor) && !KeryxSymbols.IsKeryxGenerated(handlerClass);
 
     /// <summary>
     ///     Whether no other type can derive from a request or stream request type: a sealed class or a struct. Generic dispatch tests each

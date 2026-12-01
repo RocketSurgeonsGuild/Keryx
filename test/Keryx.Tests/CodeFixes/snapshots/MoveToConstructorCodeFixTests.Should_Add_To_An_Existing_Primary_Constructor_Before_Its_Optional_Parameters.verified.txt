@@ -1,0 +1,52 @@
+﻿{
+  Before: [
+    using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+public interface IClock { DateTimeOffset Now { get; } }
+public interface IOrders { }
+public static partial class Ship
+{
+    public sealed record Command : IRequest<int>;
+
+    public sealed partial class Handler(IOrders orders, int retries = 3)
+    {
+        private int Handle(Command request, IClock clock) => orders is null || clock is null ? 0 : retries;
+    }
+}
+  ],
+  Actions: [
+    {
+      Diagnostic: KRX026: Handler 'Ship.Handler.Handle(Ship.Command, IClock)' is an instance method and injects 'clock'; an instance handler takes its services through its class's constructor,
+      Title: Move 'clock' to the constructor,
+      EquivalenceKey: Keryx.MoveToConstructor,
+      After: {
+        Input0.cs:
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+public interface IClock { DateTimeOffset Now { get; } }
+public interface IOrders { }
+public static partial class Ship
+{
+    public sealed record Command : IRequest<int>;
+
+    public sealed partial class Handler(IOrders orders, IClock clock, int retries = 3)
+    {
+        private int Handle(Command request) => orders is null || clock is null ? 0 : retries;
+    }
+}
+      }
+    }
+  ]
+}
