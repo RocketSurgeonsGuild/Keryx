@@ -54,32 +54,12 @@ end. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29
 owner the same day (decision 62: the benchmark builds drop the verification probe's calls), comes at the end.
 "Hosts intercept their own calls" (owner decision 61, 2026-11-29) comes after OQ-89; OQ-91 was raised while implementing it.
 OQ-90, re-measured for owner decision 63 and decided by the owner on 2026-11-30 (decision 66: the arms stay, on both runtimes), follows,
-and OQ-91, decided by the owner the same day (decision 65: the interceptors inline, their fallback in a helper), comes last; OQ-92 was
-raised while implementing it (open).
+then OQ-91, decided by the owner the same day (decision 65: the interceptors inline, their fallback in a helper); OQ-92, raised while
+implementing it and decided by the owner the same day (decision 67: the NativeAOT gap is accepted), comes last.
 
 ## Open
 
-### OQ-92: The inlined interceptor still builds its result on the stack under NativeAOT (2026-11-30)
-
-Raised while implementing owner decision 65 (OQ-91, Decided). With the fallback in a non-inlined helper, ILC inlines the interceptor into
-`SendSyncDepth0.Keryx_Intercepted` with no saved registers, and the intercepted `Send` measured 1.49 and 1.51 ns under NativeAOT, against
-1.90 and 1.89 ns before, but the typed overload measured 0.51 ns in the same runs, so about 1 ns is left (under the JIT 0.31 and 0.32 ns
-against 0.00 ns, as before the change).
-
-- **What is left** (ILC's object code; the session scratchpad's `oq91.noindex/disasm/bdn-aot-excerpt.s`). Beyond the typed path's code,
-  the inlined fast path has a `null` check of the receiver and its method-table compare, and it builds the handler's `ValueTask<int>` on
-  the stack: `str xzr, [sp]` twice, `str w0, [sp, #0x8]`, `strh wzr, [sp, #0xc]`, `strb w0, [sp, #0xe]`, then `ldp x0, x1, [sp]`, where
-  the typed overload's code (and the JIT's code of the same interceptor) stores and reloads only the 32-bit result at the same width
-  (`str w0, [sp, #0xc]` and `ldr w1, [sp, #0xc]` under ILC, `str w0, [fp, #0x1C]` and `ldr w1, [fp, #0x1C]` in the JIT's Tier 1 code;
-  `disasm/after-jit-Keryx_Intercepted.s`) before `orr x1, x1, #0x1000000000000`. The `x1` half of the inlined path's `ldp` spans the
-  three narrower stores and cannot be forwarded from them, which is a likely cause of most of the nanosecond; that is not verified.
-  Writing the interceptor as one conditional expression, or with the fallback first (`if (sender is not KeryxMediator mediator) return
-  ...Fallback(...)`), gives ILC's identical code (`oq91.noindex/expA.patch`, `expB.patch`, `disasm/expA-intercepted.s`,
-  `disasm/expB-intercepted.s`; neither was kept), so no shape of the generated interceptor tried changes it.
-- **Interim:** the interceptors as decision 65 made them. Nothing changes.
-- **Proposal:** accept the gap: an intercepted `Send` costs 1.0 ns more than the typed overload under NativeAOT and 1.1 to 1.2 ns less
-  than `IMediator.Send`, and nothing more is generated per call. If it matters, look at ILC's handling of a struct result merged from an
-  inlined callee and a tail call (a runtime question, not a generator one) before changing the generated code again.
+No question is open.
 
 ## Decided
 
@@ -4598,7 +4578,7 @@ generic `Send`'s 2.65 and 2.98 ns in the same runs (under the JIT 0.32 to 0.38 n
     - 0 B in every case.
       So the change takes 0.4 ns off the intercepted `Send` under NativeAOT and leaves the JIT's as it was, which had inlined the interceptor
       already. The gap to the typed overload does not close: about 1.0 ns stays under NativeAOT, where the inlined fast path builds its
-      `ValueTask<int>` on the stack (OQ-92, open), and 0.3 ns under the JIT (the receiver's type check).
+      `ValueTask<int>` on the stack (accepted, OQ-92, decided), and 0.3 ns under the JIT (the receiver's type check).
 - **Tests:** the interceptor snapshot (`Hosts/snapshots/InterceptorTests.Should_Generate_Interceptors.verified.txt`) changes only by the
   attribute on each of the eight interceptors, the fallback call in each and the eight helpers.
   `The_Host_Mediator_Gives_The_Results_Of_The_Generic_Path` no longer looks for the interceptor's frame on the handler's stack: the
@@ -4621,3 +4601,34 @@ generic `Send`'s 2.65 and 2.98 ns in the same runs (under the JIT 0.32 to 0.38 n
   `test/Keryx.Benchmarks/Comparison/Verification.cs`, the sample host's comment and `samples/hosts/README.md`, and the decision 61 entry
   (a line). No term changes
   (CONTEXT.md's **interceptor** still holds).
+
+### OQ-92: The inlined interceptor still builds its result on the stack under NativeAOT (2026-11-30)
+
+Raised while implementing owner decision 65 (OQ-91, Decided). With the fallback in a non-inlined helper, ILC inlines the interceptor into
+`SendSyncDepth0.Keryx_Intercepted` with no saved registers, and the intercepted `Send` measured 1.49 and 1.51 ns under NativeAOT, against
+1.90 and 1.89 ns before, but the typed overload measured 0.51 ns in the same runs, so about 1 ns is left (under the JIT 0.31 and 0.32 ns
+against 0.00 ns, as before the change).
+
+- **What is left** (ILC's object code; the session scratchpad's `oq91.noindex/disasm/bdn-aot-excerpt.s`). Beyond the typed path's code,
+  the inlined fast path has a `null` check of the receiver and its method-table compare, and it builds the handler's `ValueTask<int>` on
+  the stack: `str xzr, [sp]` twice, `str w0, [sp, #0x8]`, `strh wzr, [sp, #0xc]`, `strb w0, [sp, #0xe]`, then `ldp x0, x1, [sp]`, where
+  the typed overload's code (and the JIT's code of the same interceptor) stores and reloads only the 32-bit result at the same width
+  (`str w0, [sp, #0xc]` and `ldr w1, [sp, #0xc]` under ILC, `str w0, [fp, #0x1C]` and `ldr w1, [fp, #0x1C]` in the JIT's Tier 1 code;
+  `disasm/after-jit-Keryx_Intercepted.s`) before `orr x1, x1, #0x1000000000000`. The `x1` half of the inlined path's `ldp` spans the
+  three narrower stores and cannot be forwarded from them, which is a likely cause of most of the nanosecond; that is not verified.
+  Writing the interceptor as one conditional expression, or with the fallback first (`if (sender is not KeryxMediator mediator) return
+  ...Fallback(...)`), gives ILC's identical code (`oq91.noindex/expA.patch`, `expB.patch`, `disasm/expA-intercepted.s`,
+  `disasm/expB-intercepted.s`; neither was kept), so no shape of the generated interceptor tried changes it.
+- **Interim** (until 2026-11-30): the interceptors as decision 65 made them. Nothing changes.
+- **Proposal:** accept the gap: an intercepted `Send` costs 1.0 ns more than the typed overload under NativeAOT and 1.1 to 1.2 ns less
+  than `IMediator.Send`, and nothing more is generated per call. If it matters, look at ILC's handling of a struct result merged from an
+  inlined callee and a tail call (a runtime question, not a generator one) before changing the generated code again.
+- **Decision** (owner decision 67, 2026-11-30: "Accept and close"): the proposal. The gap stays: an intercepted `Send` costs about 1 ns
+  more than the typed overload under NativeAOT (1.49 and 1.51 against 0.51 ns, above), and still 1.1 to 1.2 ns less than
+  `IMediator.Send`. It is treated as a matter of ILC's code generation (it builds the inlined fast path's `ValueTask<int>` on the stack;
+  why is not verified), not of the generator: no change to the generated interceptors, to any snapshot or to the benchmarks, and nothing
+  was re-measured.
+- **Tests:** none needed, since no code changed. Build and 1,772 tests (886 per target framework) pass.
+- **Folded** into the ADR (status, the thirty-fifth amendment's sentence on the gap and a thirty-sixth amendment; Mediator, the
+  interceptors paragraph's measured sentence; Benchmarks, the intercepted row's last sentence), the README (the note on the synchronous
+  `Send` tables' intercepted row), handoff.md, whats-left.md and OQ-91 (a line). No term changes.

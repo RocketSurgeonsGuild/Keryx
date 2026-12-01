@@ -190,7 +190,12 @@ cancellationToken)` and the `Stream` and `Publish` equivalents), the same call w
 path, inlined into the caller, saves no callee-saved registers (the JIT and BenchmarkDotNet's ILC build had inlined it before, saving a
 register pair for the inlined fallback), and ILC also inlines it in a plain NativeAOT publish, which tail-called it before. Under
 NativeAOT the intercepted `Send` measured 1.49 and 1.51 ns against 1.90 and 1.89 ns before, still about 1 ns above the typed overload
-(OQ-92, open); under the JIT 0.31 and 0.32 ns, as before (Mediator; Benchmarks; open-questions, OQ-91).
+(accepted, OQ-92, decided by the thirty-sixth amendment); under the JIT 0.31 and 0.32 ns, as before (Mediator; Benchmarks;
+open-questions, OQ-91).
+Amended a thirty-sixth time 2026-11-30 (owner decision 67, OQ-92), with no design change: the about 1 ns an intercepted `Send` costs over
+the typed overload under NativeAOT is accepted. ILC builds the inlined fast path's `ValueTask<int>` on the stack, and the two other
+shapes of the interceptor tried gave identical code, so the gap is treated as a matter of ILC's code generation, not the generator's;
+the generated code, the snapshots and the benchmarks are unchanged (Mediator; Benchmarks; open-questions, OQ-92).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1352,8 +1357,8 @@ internal sealed partial class KeryxMediator : IMediator
   `InterceptorsPreviewNamespaces` alone does not count: the compiler reports CS9137 with only that one), so a project that replaces the
   property after the package's targets gets no interceptors instead of CS9137. Under the JIT an intercepted `Send` measured 0.31 and
   0.32 ns against the typed overload's 0.00 and generic `Send`'s 2.45 and 2.48 ns; under NativeAOT 1.49 and 1.51 ns against 0.51 and 2.62
-  to 2.68 ns: inlined, but with the result built on the stack by mixed-width stores and one 16-byte load (Benchmarks; open-questions
-  OQ-91 and OQ-92).
+  to 2.68 ns: inlined, but with the result built on the stack by mixed-width stores and one 16-byte load. That remaining gap is
+  accepted as a matter of ILC's code generation, with no generator change (Benchmarks; open-questions OQ-91 and OQ-92, decided).
 
 ### Generic entry points
 
@@ -2003,7 +2008,8 @@ everywhere (open-questions, "Hosts intercept their own calls"). With the fallbac
 2026-11-30, a210ba5 against a210ba5 with the change, two rounds per runtime, each case's two sides from one attempt pair nothing
 overlapped): under NativeAOT 1.90 → 1.49 and 1.89 → 1.51 ns, the typed overload 0.56 → 0.51 ns in both and `Keryx_Generic` 2.72 → 2.68 and
 2.72 → 2.62 ns; under the JIT 0.33 → 0.31 and 0.32 → 0.32 ns, the typed overload 0.00 ns; 0 B everywhere (open-questions, OQ-91). The
-remaining NativeAOT gap to the typed overload is OQ-92 (open).
+remaining NativeAOT gap to the typed overload is accepted as a matter of ILC's code generation, with no generator change (owner decision
+67; open-questions, OQ-92, decided).
 
 ## AOT verification
 

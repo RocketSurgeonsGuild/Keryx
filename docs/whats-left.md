@@ -33,7 +33,8 @@ updated for decision 64 (2026-11-30: generic `Publish`'s null check checked for 
 recorded in OQ-88); updated for decision 63 (2026-11-30: the inline dispatch sections re-measured under NativeAOT and the JIT, with a
 recommendation; OQ-90 stays open); updated for owner decision 66 (2026-11-30: OQ-90 decided, the arms kept on both runtimes with no
 `PublishAot` variant; comments and docs only); updated for owner decision 65 (2026-11-30: the interceptors inline, their fallback in a
-non-inlined helper; OQ-91 decided, OQ-92 raised).
+non-inlined helper; OQ-91 decided, OQ-92 raised); updated for owner decision 67 (2026-11-30: OQ-92 decided, the NativeAOT gap between
+an intercepted `Send` and the typed overload accepted; docs only).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -725,24 +726,27 @@ one saved pair. Measured as adjacent before/after pairs (a210ba5 and a210ba5 wit
 two rounds per runtime, each case's two sides from one attempt pair nothing overlapped): under NativeAOT 1.90 → 1.49 and 1.89 → 1.51 ns, the
 typed overload 0.51 ns; under the JIT 0.33 → 0.31 and 0.32 → 0.32 ns, the typed overload 0.00 ns; 0 B. The gap to the typed overload does
 not close under NativeAOT: about 1 ns stays, where ILC builds the inlined fast path's `ValueTask<int>` on the stack with narrow stores and
-one 16-byte load (OQ-92, open). The interceptor snapshot changed only by the attributes, the fallback calls and the helpers; the
-intercepting host's test, the sample host and `--verify` no longer depend on the interceptor's own frame (a stack trace's text leaves out an
-`AggressiveInlining` method), and two tests check another receiver's path: that each intercepted call reaches it from the fallback helper,
-and that its exceptions and a `null` argument come through unchanged and synchronously. The README's intercepted rows and notes are the new
-numbers. Build, 1,772 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT publish) and both
-generators' `--check` pass. Details: open-questions, OQ-91 (at the end).
+one 16-byte load (accepted by owner decision 67, OQ-92, decided). The interceptor snapshot changed only by the attributes, the fallback
+calls and the helpers; the intercepting host's test, the sample host and `--verify` no longer depend on the interceptor's own frame (a stack
+trace's text leaves out an `AggressiveInlining` method), and two tests check another receiver's path: that each intercepted call reaches it
+from the fallback helper, and that its exceptions and a `null` argument come through unchanged and synchronously. The README's intercepted
+rows and notes are the new numbers. Build, 1,772 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
+publish) and both generators' `--check` pass. Details: open-questions, OQ-91 (at the end).
+
+## Done: OQ-92 closed, the NativeAOT gap accepted (owner decision 67, 2026-11-30)
+
+The about 1 ns between an intercepted `Send` and the typed overload under NativeAOT (1.49 and 1.51 against 0.51 ns, measured for decision 65) stays. ILC builds the inlined fast path's `ValueTask<int>` on the stack with narrow stores and one 16-byte load, two other shapes of
+the interceptor gave identical code, and the intercepted `Send` is still 1.1 to 1.2 ns faster than `IMediator.Send`, so the gap is
+treated as a matter of ILC's code generation, not the generator's. No code, snapshot or benchmark changed and nothing was re-measured.
+The ADR (a thirty-sixth amendment; the thirty-fifth amendment's sentence, Mediator and Benchmarks say the gap is accepted), the
+README's note on the intercepted row, handoff.md and OQ-91's line say so. Build and 1,772 tests pass. Details: open-questions, OQ-92 (at
+the end).
 
 ## Decisions for the owner
 
-One question is open ([open-questions.md](adr/open-questions.md)):
+No question is open ([open-questions.md](adr/open-questions.md)).
 
-- **OQ-92** (raised while implementing decision 65, 2026-11-30): under NativeAOT the inlined intercepted `Send` measures 1.49 and 1.51 ns
-  against the typed overload's 0.51 ns, likely because ILC builds its `ValueTask<int>` on the stack (`str xzr` twice, `str w0`, `strh` and
-  `strb`, then `ldp x0, x1, [sp]`, whose `x1` half spans the three narrower stores) where the typed path stores and reloads only the 32-bit
-  result at the same width (`str w0`/`ldr w1`); two other shapes of the interceptor give the same code. Proposal: accept the gap (1.1
-  to 1.2 ns faster than `IMediator.Send`), and treat any further work as an ILC question. Interim: the interceptors as decision 65 made
-  them.
-
+Decision 67 (OQ-92 decided: the NativeAOT gap accepted) is done (above).
 Decision 65 (OQ-91 decided: the interceptors inline, their fallback in a helper) is done (above).
 Decision 66 (OQ-90 decided: the dispatch arms kept on both runtimes) and decision 63 (the inline dispatch sections re-measured) are
 done (above).

@@ -1155,8 +1155,8 @@ The intercepted row is from its own interleaved runs (owner decision 65, 2026-11
 1.51 ns, the table showing the first, against 1.90 and 1.89 ns before the change, the typed overload's 0.51 ns and the `IMediator` row's
 2.68 and 2.62 ns in the same runs). With its fallback in a non-inlined helper the inlined interceptor saves no registers, but ILC still
 builds the fast path's `ValueTask<int>` on the stack with two 8-byte zero stores and three narrower stores, then one 16-byte load, where
-the typed overload's code stores and reloads only the 32-bit result; that is likely why about 1 ns stays between them (open-questions
-OQ-91, decided, and OQ-92, open).
+the typed overload's code stores and reloads only the 32-bit result; that is likely why about 1 ns stays between them. The gap is
+accepted as a matter of ILC's code generation, with no generator change (open-questions OQ-91 and OQ-92, both decided).
 
 Send, handler awaits `Task.Yield()` (the time is the thread-pool hop under both runtimes; compare the allocations):
 

@@ -280,7 +280,8 @@ argument type), each with every call's `[InterceptsLocation(version, data)]`, ca
 `InterceptsLocationAttribute`. Each interceptor is `AggressiveInlining` and makes the interface call through a non-inlined helper of the
 same class (`__Send0Fallback(sender, request, cancellationToken)` for `Send0`), so its fast path, inlined into the caller, saves no
 callee-saved registers, and ILC also inlines it in a plain NativeAOT publish, which tail-called it before (owner decision 65, OQ-91; under
-NativeAOT about 1 ns stays between it and the typed overload, OQ-92, open).
+NativeAOT about 1 ns stays between it and the typed overload, accepted as a matter of ILC's code generation by owner decision 67, OQ-92,
+decided).
 `build/Keryx.targets` defaults `KeryxInterceptCalls` to `true` and adds `Keryx.Generated` to
 `InterceptorsNamespaces` in a host unless it is `false`; `build/Keryx.props` makes it compiler visible; the generator emits nothing when it
 is `false` or the parse options' `InterceptorsNamespaces` lacks the namespace, so CS9137 never appears. Its call candidates check the
@@ -584,7 +585,8 @@ types under NativeAOT, and at 50 types under NativeAOT it measures what Mediator
 re-pair), which was faster there before decision 62 (21.1 against 32.8 ns). Decisions 54, 58, 62, 63 and 66 are done (63: OQ-90
 re-measured; 66: OQ-90 decided, the arms kept). `SendSyncDepth0.Keryx_Intercepted` (owner decision 61) measures an intercepted
 `IMediator.Send`: since owner decision 65 (OQ-91, decided 2026-11-30) 0.31 and 0.32 ns under the JIT and 1.49 and 1.51 ns under NativeAOT
-(1.90 and 1.89 ns before, in adjacent pairs), against the typed overload's 0.00 and 0.51 ns; the NativeAOT remainder is OQ-92 (open).
+(1.90 and 1.89 ns before, in adjacent pairs), against the typed overload's 0.00 and 0.51 ns; the NativeAOT remainder is accepted as a
+matter of ILC's code generation, with no generator change (owner decision 67, OQ-92, decided 2026-11-30).
 The same bodies in every subject, 104 real-world benchmarks that `--verify` counts (373 comparison benchmarks in all with the fan-out and
 dispatch-scaling ones and `SendSyncDepth0.Keryx_Intercepted`, owner decision 61), the setup
 confirmed by the owner (decision 33, OQ-72) and written in the ADR's Benchmarks section ("Real-world setup rules"); every logging
