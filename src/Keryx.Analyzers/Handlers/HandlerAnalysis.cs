@@ -489,10 +489,10 @@ internal static class HandlerAnalysis
             AnalyzeStaticHandlerClass(type, handlers, typeName, typeLocation, issues);
         }
 
-        // KRX025: handlers are stateless and Keryx never disposes a handler object (owner decision 45). Owner decision 79 lifts it for
-        // instance handler classes together with the disposable scope state that disposes them; until that is implemented, an instance
-        // handler class that is disposable is still KRX025 (open-questions OQ-106), so nothing is built that nothing disposes.
-        if (DisposableInterface(type) is { } disposable)
+        // KRX025: a static handler's class is stateless and Keryx never disposes its object (owner decision 45). Owner decision 79 lifts it
+        // for instance handler classes: a host that composes a disposable one disposes every instance its contexts build with the scope
+        // that built it.
+        if (!instance && DisposableInterface(type) is { } disposable)
         {
             issues.Add(Descriptors.DisposableHandlerClass, typeLocation, typeName, disposable.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat));
         }
@@ -558,6 +558,326 @@ internal static class HandlerAnalysis
                 );
             }
         }
+    }
+
+    /// <summary>
+    ///     Whether a type with handler candidates is an instance handler class (owner decisions 69 and 72): a class whose handler methods are
+    ///     all instance methods. A class that mixes static and instance handlers is KRX006 and is checked as a static handler's class.
+    /// </summary>
+    public static bool IsInstanceHandlerClass(INamedTypeSymbol type, ImmutableArray<IMethodSymbol> candidates) =>
+        type.TypeKind == TypeKind.Class && !candidates.IsEmpty && candidates.All(static m => !m.IsStatic);
+
+    /// <summary>
+    ///     KRX027 (owner decision 77; ADR 0001, Instance handler classes, First use and concurrency): the mutable instance state of an instance
+    ///     handler class, which one instance shares among every call of its pipeline in a scope (every call in the process for a shared,
+    ///     parameterless one), concurrent calls included. Reported: a non-readonly instance field, a field-like instance event (its backing
+    ///     field), an instance property with a <c>set</c> accessor (an <c>init</c> accessor is not), and a primary-constructor parameter that
+    ///     a member body writes (an assignment, a compound assignment, <c>??=</c>, <c>++</c> or <c>--</c>, or a <c>ref</c> or <c>out</c>
+    ///     argument), declared in the class (on the member, or on the parameter) or in a base class declared in the same compilation (on the
+    ///     class, naming the member). Static members are not reported (open-questions OQ-104). A warning: the generators build the handler as
+    ///     usual. Only the analyzer runs this, on every analysis of an instance handler class, so it checks a member's kind before its
+    ///     attributes, and builds the class's display name and the set of reported names only once it reports.
+    /// </summary>
+    public static void AnalyzeMutableState(INamedTypeSymbol type, IssueCollector issues)
+    {
+        string? typeName = null;
+        var typeLocation = type.Locations.FirstOrDefault();
+        HashSet<string>? reported = null;
+        for (var current = type; current is { SpecialType: not SpecialType.System_Object, TypeKind: TypeKind.Class }; current = current.BaseType)
+        {
+            var inherited = !SymbolEqualityComparer.Default.Equals(current, type);
+            if (inherited && !SymbolEqualityComparer.Default.Equals(current.ContainingAssembly, type.ContainingAssembly))
+            {
+                // Only a base declared in the same compilation: its author can change it here.
+                break;
+            }
+
+            foreach (var member in current.GetMembers())
+            {
+                if (member.IsStatic || member.IsImplicitlyDeclared)
+                {
+                    continue;
+                }
+
+                var what = member switch
+                {
+                    IFieldSymbol { IsReadOnly: false, IsConst: false } => "non-readonly field",
+                    IPropertySymbol { SetMethod: { IsInitOnly: false } } => "settable property",
+                    IEventSymbol @event when IsFieldLikeEvent(@event) => "field-like event",
+                    _ => null,
+                };
+                if (what is null || KeryxSymbols.IsKeryxGenerated(member) || !( reported ??= new(StringComparer.Ordinal) ).Add(member.Name))
+                {
+                    continue;
+                }
+
+                typeName ??= type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+                issues.Add(
+                    Descriptors.MutableInstanceHandlerState,
+                    inherited ? typeLocation : member.Locations.FirstOrDefault() ?? typeLocation,
+                    typeName,
+                    inherited
+                        ? $"inherits the {what} '{member.Name}' from '{current.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}'"
+                        : $"declares the {what} '{member.Name}'"
+                );
+            }
+
+            foreach (var parameter in ReassignedPrimaryConstructorParameters(current))
+            {
+                if (!( reported ??= new(StringComparer.Ordinal) ).Add(parameter.Name))
+                {
+                    continue;
+                }
+
+                typeName ??= type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+                issues.Add(
+                    Descriptors.MutableInstanceHandlerState,
+                    inherited ? typeLocation : parameter.Locations.FirstOrDefault() ?? typeLocation,
+                    typeName,
+                    inherited
+                        ? $"inherits the state of '{current.OriginalDefinition.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}', whose members write its primary-constructor parameter '{parameter.Name}'"
+                        : $"writes its primary-constructor parameter '{parameter.Name}' in a member, which makes it a field every call shares"
+                );
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Whether an event is field-like (<c>public event EventHandler? Changed;</c>), so it has a non-readonly backing delegate field that the
+    ///     compiler declares, which every call of a shared instance shares; an event with explicit <c>add</c> and <c>remove</c> accessors, or an
+    ///     abstract or extern one, has none.
+    /// </summary>
+    private static bool IsFieldLikeEvent(IEventSymbol @event) =>
+        @event is { IsAbstract: false, IsExtern: false } && @event.DeclaringSyntaxReferences.Any(static r => r.GetSyntax() is VariableDeclaratorSyntax);
+
+    /// <summary>
+    ///     The primary-constructor parameters of a class (not a record: a positional record class is KRX007) that a member body writes: an
+    ///     identifier with the parameter's name that is the target of an assignment of any kind (a deconstruction included), of <c>++</c> or
+    ///     <c>--</c>, or a <c>ref</c> or <c>out</c> argument, in the declaration that has the parameter list. Found by syntax, conservatively:
+    ///     an identifier that a lambda, local function, method or accessor parameter, a local or pattern variable, or a member of the class
+    ///     or of a base class (which the name binds to instead, CS9179) with the same name could also mean is not counted, nor one in a nested
+    ///     type, an object or <c>with</c> initializer, or after a dot. A write in a field or property initializer runs once, while the
+    ///     instance is constructed, and does not make the parameter captured state, so it is not counted either, unless it is inside a lambda
+    ///     or local function there, which captures the parameter. The declaration's members are walked once, for every parameter.
+    /// </summary>
+    private static IEnumerable<IParameterSymbol> ReassignedPrimaryConstructorParameters(INamedTypeSymbol type)
+    {
+        if (type.IsRecord || type.InstanceConstructors.FirstOrDefault(IsPrimaryConstructor) is not { Parameters.IsEmpty: false } primary)
+        {
+            yield break;
+        }
+
+        HashSet<string>? written = null;
+        foreach (var reference in type.DeclaringSyntaxReferences)
+        {
+            if (reference.GetSyntax() is ClassDeclarationSyntax { ParameterList: not null } declaration)
+            {
+                written = WrittenNames(declaration, primary.Parameters);
+                break;
+            }
+        }
+
+        if (written is null)
+        {
+            yield break;
+        }
+
+        foreach (var parameter in primary.Parameters)
+        {
+            if (written.Contains(parameter.Name) && !IsMemberName(type, parameter.Name))
+            {
+                yield return parameter;
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="name" /> is a member of the class, or a member of a base class the class can see, which an identifier in the
+    ///     class's members binds to before a primary-constructor parameter of that name (CS9179 for a base's).
+    /// </summary>
+    private static bool IsMemberName(INamedTypeSymbol type, string name)
+    {
+        if (!type.GetMembers(name).IsEmpty)
+        {
+            return true;
+        }
+
+        for (var current = type.BaseType; current is { SpecialType: not SpecialType.System_Object }; current = current.BaseType)
+        {
+            foreach (var member in current.GetMembers(name))
+            {
+                if (member.DeclaredAccessibility is not Accessibility.Private
+                 && ( member.DeclaredAccessibility is not ( Accessibility.Internal or Accessibility.ProtectedAndInternal )
+                     || member.ContainingAssembly.GivesAccessTo(type.ContainingAssembly) ))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     The names of <paramref name="parameters" /> that a member of <paramref name="declaration" /> writes (see
+    ///     <see cref="ReassignedPrimaryConstructorParameters" />), in one walk over the members.
+    /// </summary>
+    private static HashSet<string> WrittenNames(ClassDeclarationSyntax declaration, ImmutableArray<IParameterSymbol> parameters)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var parameter in parameters)
+        {
+            names.Add(parameter.Name);
+        }
+
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var member in declaration.Members)
+        {
+            if (member is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
+            {
+                continue;
+            }
+
+            foreach (var identifier in member.DescendantNodes(static n => n is not BaseTypeDeclarationSyntax).OfType<IdentifierNameSyntax>())
+            {
+                var name = identifier.Identifier.ValueText;
+                if (names.Contains(name)
+                 && !written.Contains(name)
+                 && IsWritten(identifier)
+                 && !RunsOnlyAtConstruction(identifier, member)
+                 && !IsShadowed(identifier, member, name))
+                {
+                    written.Add(name);
+                }
+            }
+        }
+
+        return written;
+    }
+
+    /// <summary>
+    ///     Whether an identifier is in a field, field-like event or property initializer of <paramref name="member" />, outside any lambda,
+    ///     anonymous method or local function there: code that runs once, while the instance is constructed.
+    /// </summary>
+    private static bool RunsOnlyAtConstruction(IdentifierNameSyntax identifier, MemberDeclarationSyntax member)
+    {
+        if (member is not ( BaseFieldDeclarationSyntax or PropertyDeclarationSyntax ))
+        {
+            return false;
+        }
+
+        foreach (var ancestor in identifier.Ancestors())
+        {
+            switch (ancestor)
+            {
+                case AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax:
+                    return false;
+                case EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent.Parent: BaseFieldDeclarationSyntax } }:
+                case EqualsValueClauseSyntax { Parent: PropertyDeclarationSyntax }:
+                    return true;
+            }
+
+            if (ancestor == member)
+            {
+                break;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether an identifier is written: the target of an assignment, <c>++</c>/<c>--</c>, or a <c>ref</c>/<c>out</c> argument.</summary>
+    private static bool IsWritten(IdentifierNameSyntax identifier)
+    {
+        SyntaxNode node = identifier;
+        while (node.Parent is ParenthesizedExpressionSyntax parenthesized)
+        {
+            node = parenthesized;
+        }
+
+        switch (node.Parent)
+        {
+            case AssignmentExpressionSyntax assignment when assignment.Left == node:
+                return assignment.Parent is not InitializerExpressionSyntax;
+            case PrefixUnaryExpressionSyntax prefix when prefix.IsKind(SyntaxKind.PreIncrementExpression) || prefix.IsKind(SyntaxKind.PreDecrementExpression):
+                return true;
+            case PostfixUnaryExpressionSyntax postfix when postfix.IsKind(SyntaxKind.PostIncrementExpression) || postfix.IsKind(SyntaxKind.PostDecrementExpression):
+                return true;
+            case ArgumentSyntax argument when argument.Parent is TupleExpressionSyntax:
+                // A deconstruction: (name, other) = value, possibly nested.
+                SyntaxNode tuple = argument.Parent;
+                while (tuple.Parent is ArgumentSyntax { Parent: TupleExpressionSyntax outer })
+                {
+                    tuple = outer;
+                }
+
+                return tuple.Parent is AssignmentExpressionSyntax deconstruction && deconstruction.Left == tuple;
+            case ArgumentSyntax argument:
+                return argument.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) || argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword);
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    ///     Whether the name could mean something other than the primary-constructor parameter where the identifier is: a parameter of an
+    ///     enclosing method, accessor, local function or lambda, or a local, pattern or loop variable, a catch variable or an <c>out var</c>
+    ///     declared anywhere in the member.
+    /// </summary>
+    private static bool IsShadowed(IdentifierNameSyntax identifier, MemberDeclarationSyntax member, string name)
+    {
+        foreach (var ancestor in identifier.Ancestors())
+        {
+            var parameters = ancestor switch
+            {
+                BaseMethodDeclarationSyntax method => method.ParameterList.Parameters,
+                LocalFunctionStatementSyntax local => local.ParameterList.Parameters,
+                ParenthesizedLambdaExpressionSyntax lambda => lambda.ParameterList.Parameters,
+                AnonymousMethodExpressionSyntax { ParameterList: { } anonymous } => anonymous.Parameters,
+                IndexerDeclarationSyntax indexer => indexer.ParameterList.Parameters,
+                _ => default,
+            };
+            foreach (var parameter in parameters)
+            {
+                if (parameter.Identifier.ValueText == name)
+                {
+                    return true;
+                }
+            }
+
+            if (ancestor is SimpleLambdaExpressionSyntax simple && simple.Parameter.Identifier.ValueText == name
+             || ancestor is AccessorDeclarationSyntax { Keyword.ValueText: "set" or "init" } && name == "value")
+            {
+                return true;
+            }
+
+            if (ancestor == member)
+            {
+                break;
+            }
+        }
+
+        foreach (var node in member.DescendantNodes())
+        {
+            var declared = node switch
+            {
+                VariableDeclaratorSyntax variable => variable.Identifier,
+                SingleVariableDesignationSyntax designation => designation.Identifier,
+                ForEachStatementSyntax loop => loop.Identifier,
+                CatchDeclarationSyntax catchDeclaration => catchDeclaration.Identifier,
+                FromClauseSyntax from => from.Identifier,
+                LetClauseSyntax let => let.Identifier,
+                JoinClauseSyntax join => join.Identifier,
+                QueryContinuationSyntax continuation => continuation.Identifier,
+                _ => default,
+            };
+            if (declared.ValueText == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -994,6 +1314,16 @@ internal static class HandlerAnalysis
             static i => i.SpecialType == SpecialType.System_IDisposable
              || i is { Name: "IAsyncDisposable", Arity: 0, ContainingType: null, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } }
         );
+
+    /// <summary>
+    ///     Whether a handler class implements <c>System.IDisposable</c> and whether it implements <c>System.IAsyncDisposable</c>, directly or
+    ///     through a base type or another interface: how a host disposes an instance handler class it built (owner decision 79).
+    /// </summary>
+    public static (bool Disposable, bool AsyncDisposable) Disposability(INamedTypeSymbol type) =>
+        (type.AllInterfaces.Any(static i => i.SpecialType == SpecialType.System_IDisposable), type.AllInterfaces.Any(IsAsyncDisposable));
+
+    private static bool IsAsyncDisposable(INamedTypeSymbol type) =>
+        type is { Name: "IAsyncDisposable", Arity: 0, ContainingType: null, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
 
     /// <summary>
     ///     The required fields and properties of a handler class, by name, in declaration order: the ones it declares, and with

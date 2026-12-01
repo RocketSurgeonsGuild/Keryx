@@ -1,0 +1,64 @@
+﻿{
+  Before: [
+    using Keryx;
+
+namespace Sample;
+
+public static partial class Ship
+{
+    public sealed record Command(int Id) : IRequest<int>;
+
+    public static string Handler => "taken";
+}
+  ],
+  Actions: [
+    {
+      Diagnostic: KRX001: Request type 'Ship.Command' has no handler in this assembly,
+      Title: Add a handler class for 'Command',
+      EquivalenceKey: Keryx.AddHandlerClass,
+      After: {
+        Input0.cs:
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+
+namespace Sample;
+
+public static partial class Ship
+{
+    public sealed record Command(int Id) : IRequest<int>;
+
+    public sealed partial class Handler2
+    {
+        private ValueTask<int> Handle(Command request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    }
+
+    public static string Handler => "taken";
+}
+      }
+    },
+    {
+      Diagnostic: KRX001: Request type 'Ship.Command' has no handler in this assembly,
+      Title: Add a handler for 'Command',
+      EquivalenceKey: Keryx.AddHandlerStub,
+      After: {
+        Input0.cs:
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+
+namespace Sample;
+
+public static partial class Ship
+{
+    public sealed record Command(int Id) : IRequest<int>;
+
+    private static ValueTask<int> Handle(Command request, CancellationToken ct) => throw new NotImplementedException();
+    public static string Handler => "taken";
+}
+      }
+    }
+  ]
+}

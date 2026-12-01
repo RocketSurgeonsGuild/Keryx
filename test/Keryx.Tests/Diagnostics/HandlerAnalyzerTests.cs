@@ -7,7 +7,7 @@ using Rocket.Surgery.Extensions.Testing.SourceGenerators;
 namespace Keryx.Tests.Diagnostics;
 
 /// <summary>
-///     KRX002-KRX007 (KRX003 for request bases, abstract and closed), KRX012 (handler classes), KRX013, KRX015-KRX018, KRX023, KRX025 and
+///     KRX002-KRX007 (KRX003 for request bases, abstract and closed), KRX012 (handler classes), KRX013, KRX015-KRX018, KRX023, KRX025, KRX027 and
 ///     KRX040, each with a positive and a negative case; static containers that inject services (KRX014 retired, owner decision 69).
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
@@ -1010,8 +1010,9 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments(true, "public partial class H : IDisposable { public void Dispose() { } private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "System.IDisposable")]
     public async Task KRX025_Disposable_Handler_Class(bool host, string source, string disposable, CancellationToken cancellationToken)
     {
-        // Directly or through another interface (a handler class has no base class, KRX007), with and without injected parameters, in a
-        // library and in a host: Keryx never disposes a handler object (owner decision 45).
+        // Directly or through another interface (a static handler's class has no base class, KRX007), with and without injected parameters,
+        // in a library and in a host: Keryx never disposes the object of a static handler's class (owner decision 45). An instance handler
+        // class may be disposable (owner decision 79; InstanceHandlerAnalyzerTests).
         var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
                           .WithAnalyzer<HandlerAnalyzer>()
                           .AddSources(Usings + Ping + "public sealed record Rang : INotification;\n" + source)
@@ -1022,7 +1023,9 @@ public class HandlerAnalyzerTests : AnalyzerTest
         await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX025"]);
         await Assert.That(Messages(diagnostics, "KRX025"))
                     .IsEquivalentTo(
-                         [$"Handler class 'H' implements '{disposable}'; a handler class is stateless and is never disposed, so inject the disposable service instead"]
+                         [
+                             $"Handler class 'H' implements '{disposable}'; a static handler's class is stateless and is never disposed, so inject the disposable service instead, or make 'Handle' an instance method (an instance handler class may be disposable)",
+                         ]
                      );
         var diagnostic = diagnostics.Single();
         await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
@@ -1190,6 +1193,20 @@ public class HandlerAnalyzerTests : AnalyzerTest
                                {
                                    internal Hidden() { }
                                    private ValueTask Handle(Rung notification) => default;
+                               }
+
+                               public sealed partial class Stateful(IService service) : IDisposable
+                               {
+                                   private int _calls;
+                                   public IService Service { get; set; } = service;
+                                   public void Dispose() { }
+
+                                   private ValueTask Handle(Rung notification)
+                                   {
+                                       _calls++;
+                                       service = Service;
+                                       return default;
+                                   }
                                }
                                """
                            )

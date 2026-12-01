@@ -37,7 +37,9 @@ non-inlined helper; OQ-91 decided, OQ-92 raised); updated for owner decision 67 
 an intercepted `Send` and the typed overload accepted; docs only); updated for owner decisions 69 to 81 (2026-12-01: static containers
 and instance handler classes written into the ADR; OQ-93 to OQ-104 raised; the implementation is planned below); updated for the
 static containers step (2026-12-01: decisions 69 to 71 implemented; OQ-105 raised); updated for the instance handler step (2026-12-01:
-decisions 72 to 75, 78 and 80 implemented, without disposal, lazy publish construction and KRX027; OQ-106 to OQ-108 raised).
+decisions 72 to 75, 78 and 80 implemented, without disposal, lazy publish construction and KRX027; OQ-106 to OQ-108 raised); updated for
+the disposal step (2026-12-01: decisions 76, 77 and 79 implemented with the KRX001 code fix and the samples; OQ-106 and OQ-107 closed,
+OQ-109 to OQ-111 raised; the lazy construction's null check measured; after review, disposal through a transient handler disposer).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -844,22 +846,51 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
    (OQ-97; a `HostRuntimeTests` case where it throws under both publish strategies and the others still run), referenced instance
    handlers classified after static invokers and generated constructors (OQ-99), KRX034 on the base chain; `ExcludeHandler` by
    container or `Invoker` (OQ-100); decision 44 narrowed in code comments; HostRuntimeTests (lifetimes, failures, the first-use race).
-5. **Disposal, lazy publish construction and KRX027** (decisions 76, 77, 79 and 81; the items steps 3 and 4 left here): the disposable
-   scope state only in hosts with a disposable instance handler (OQ-95), a disposable parameterless handler per scope (OQ-94), tests for
-   sync and async disposal and for a host without disposable handlers, and the per-scope bytes of a scope that builds no disposable
-   handler in a host that has one (OQ-95's open trade-off); lifting KRX025 for instance handler classes (decision 79; closes OQ-106,
-   whose `InstanceHandlerAnalyzerTests.KRX025_Still_Covers_A_Disposable_Instance_Handler_Class` flips); lazy construction of a
-   notification's instance handlers inside the publish loop with aggregated constructor failures (decision 76; their services held in
-   fields, OQ-98; closes OQ-107, whose `InstanceHandlerRuntimeTests.A_Throwing_Constructor_Fails_The_Call_And_The_Next_Call_Retries`
-   publish assertion and `HostAllocationTests`' "notification instance handler" scope bytes change on purpose), with the null check and
-   OQ-97's class-initialization check measured under the measurement rule; the first-use race tests (decision 81: two concurrent first
-   calls in one scope, the losing context or lazily built handler discarded, a constructor that runs twice); and new warning KRX027 on
-   mutable state of instance handler classes (decision 77) with OQ-104's tests (static members not reported, a base class's members
-   when declared in the same compilation).
-6. **Code fixes** (decisions 71, 72 and 75; KRX002 and KRX026 done in step 3): KRX001 writes a static container (done in step 2) and offers
-   _Add handler class_ (a `Handler` nested beside a nested request; for a top-level request, a new `{RequestName}Handler` static container
-   nesting `Handler`), KRX002 keeps static or instance, KRX026 _Move to the constructor_ (an ordinary constructor and a field for a
-   `record class` with no constructor); code-fix tests, that record case included.
+5. **Disposal, lazy publish construction and KRX027** (decisions 76, 77, 79 and 81's first-use race tests; done, 2026-12-01, with the
+   KRX001 fix of step 6 and the samples). What shipped: KRX025 reports only a static handler's class (new message; OQ-106 closed), and a
+   host leaves out a referenced disposable class with KRX034 only when it is not an instance handler class (OQ-99). `HostHandlerModel` has
+   `Disposable`/`AsyncDisposable` (`DisposedWithScope`) and `BuiltOnFirstUse`; a disposable parameterless instance handler is not shared
+   (OQ-94). In a host with a disposable instance handler (`HostComposition.HasDisposableHandlers`), `HostEmitter.WriteHandlerDisposer`
+   generates `KeryxMediator.__KeryxHandlerDisposer` (both interfaces, one handler, `Set`, first disposal wins, a late `Set` disposes at
+   once and throws `ObjectDisposedException`) and `AddKeryx()` registers it transient; a request or stream context resolves one in its
+   constructor after the handler's services and hands it the handler, and a publish context that builds a disposable handler on first use
+   holds the provider and does the same in `__CreateHandler{i}` (OQ-95's revised interim; the review replaced a first interim, a disposable
+   scope state with `Discard` and a lock-guarded list, which made every scope of such a host pay 96 B and disposed handlers after their
+   services). The scope state is never disposable; hosts without a disposable handler generate the same text as before (every existing host
+   snapshot but the one with a publish
+   instance handler unchanged). A publish context builds its instance handlers on first use, inside the handler's slot of either strategy
+   (`__GetHandler{i}`/`__CreateHandler{i}`), holding their services (OQ-98; OQ-107 closed). New warning KRX027
+   (`HandlerAnalysis.AnalyzeMutableState`, analyzer only; OQ-104's interim, OQ-109 raised for its syntactic detection of written
+   primary-constructor parameters). Tests: `InstanceHandlerDisposalTests` (10 tests), `InstanceHandlerAnalyzerTests` (KRX025 lifted, KRX027
+   positive, base class and negative cases, library and host), `HandlerAnalyzerTests` (KRX025 message,
+   `Reports_Every_Rule_With_Its_Message` with KRX027),
+   `InstanceHandlerRuntimeTests.A_Throwing_Constructor_Fails_The_Call_And_The_Next_Call_Retries` (a sequential and a parallel publish: the
+   throwing handler alone in the `AggregateException`, the others run), `HostAllocationTests` (a publish instance handler's scope bytes, now
+   four pointers; a host with a disposable handler: nothing more for a scope that builds none, and for one that builds one the container's
+   tracking, 88 B on 64-bit, plus the 24 B disposer, and a pointer more for a publish context),
+   snapshots (`HostGeneratorTests.Should_Dispose_Disposable_Instance_Handlers_With_The_Scope`, new; the instance handler host snapshot
+   changed for the lazy publish), `CrossAssemblyTests` (KRX034's message; a referenced instance handler that became disposable composed),
+   `HostGeneratorIncrementalTests` (a disposable handler in the source; an edit in its `Dispose` cached; becoming disposable modifies the
+   host sources). Measured under the measurement rule (adjacent interleaved
+   before/after pairs from worktrees of 0cf5179 and of this change, two attempts in opposite orders, one case per run; 20 runs re-run for
+   overlapping system daemons; raw results in the session scratchpad's `lazy-publish.noindex`): 0 B everywhere; JIT pairs within noise in
+   both directions; NativeAOT one handler unchanged, five about 0.17 ns slower (about 0.03 ns per handler); the shared holder's
+   class-initialization check (OQ-97) not measurable in one controls run of the after build (ADR, Instance handler classes, Failures). The
+   review's changes (the handler disposer, KRX027's field-like events, initializer writes and base-class shadowing, and tests) change no
+   generated code of a host without a disposable instance handler, and no measured host has one, so nothing was re-measured; the per-scope
+   bytes of the disposer are pinned in `HostAllocationTests` (probe windows saved in the session scratchpad's
+   `disposal-allocation.noindex`). KRX027 also reports a field-like instance event, does not count a write in a field or property
+   initializer outside a lambda, names a base class's member that shadows a primary-constructor parameter instead of the parameter, and
+   walks a declaration's members once (OQ-104, OQ-109).
+6. **Code fixes** (decisions 71, 72 and 75; done, 2026-12-01): KRX001 writes a static container (step 2) and offers _Add handler class_
+   (`public sealed partial class Handler` with an instance stub nested beside a nested request, `Handler2` when the name is taken, OQ-110;
+   for a top-level request a new `{RequestName}Handler` static container nesting `Handler`); KRX002 and KRX026 in step 3. Tests:
+   `MissingHandlerCodeFixTests` (both actions in every snapshot, a new one for the taken name). The research's "Use constructor injection"
+   refactoring in both directions is not in the ADR's code-fix list, so it was not built (OQ-111, raised).
+   Samples: `Keryx.Samples.Orders`' `GetOrder` nests an instance handler class (`GetOrder.Handler(IOrderStore store)`) beside the static
+   containers with method injection, and the host has `SummarizeShipments`, a disposable instance handler class of `OrderShipped`, with a
+   scenario that disposes its scope and checks the summary it writes; built and run under the JIT and published and run under NativeAOT
+   with the workflows' commands.
 7. **Benchmarks and allocation pins** (decision 81): instance and async variants of `TypicalPing`, `TypicalPinged1`/`5`,
    `RealWorldBehaviors` and `RealWorldPublish` per request scope in `Keryx.Benchmarks.KeryxHost`, measured under the JIT and NativeAOT
    with `--verify`; `[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync`/`__SendN` tried under NativeAOT and kept only if it
@@ -869,15 +900,17 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
 
 ## Decisions for the owner
 
-OQ-93 to OQ-108 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81 into the ADR (OQ-105
-while implementing static containers, OQ-106 to OQ-108 while implementing instance handler classes); each has an interim choice that the
-implementation steps above follow: OQ-106 (KRX025 kept for instance handler classes until the disposable scope state exists), OQ-107 (a
-notification's instance handlers built with their publish context until lazy construction exists), OQ-108 (no KRX026 on a parameter
-KRX013 already reports; KRX003 and KRX026 both for a non-request parameter beside a request), OQ-93 (handlers registered in
-DI, a documented follow-up; interim: not registered), OQ-94 (a disposable parameterless instance handler; interim: built per scope and
-disposed with it), OQ-95 (when the scope state is disposable and how it disposes; interim: both interfaces, only in hosts with a disposable
-instance handler, every handler disposed, failures aggregated, race losers disposed with the scope; open trade-off: in such a host every
-scope that uses a context pays for the disposable state), OQ-96 (the `Invoker` name; interim: KRX015 for a member or container named
+OQ-93 to OQ-105 and OQ-108 to OQ-111 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81
+into the ADR (OQ-105 while implementing static containers, OQ-108 while implementing instance handler classes, OQ-109 to OQ-111 while
+implementing disposal, KRX027 and the code fixes; OQ-106 and OQ-107 were closed by that step); each has an interim choice that the
+implementation follows: OQ-111 (the "Use constructor injection" refactoring of the research; interim: not built), OQ-109 (KRX027 finds a
+written primary-constructor parameter by syntax, conservatively), OQ-110 (_Add handler class_ names the class `Handler2`, ... when `Handler`
+is taken), OQ-108 (no KRX026 on a parameter KRX013 already reports; KRX003 and KRX026 both for a non-request parameter beside a request),
+OQ-93 (handlers registered in DI, a documented follow-up; interim: not registered), OQ-94 (a disposable parameterless instance handler;
+interim: built per scope and disposed with it), OQ-95 (how a disposable instance handler is disposed with the scope; revised interim: not by
+a disposable scope state, as decision 79's wording says, but by a transient handler disposer each context resolves per instance after the
+handler's services, so scopes without disposable handlers pay nothing and handlers are disposed before their services; race losers disposed
+too; failures as the container handles any service's), OQ-96 (the `Invoker` name; interim: KRX015 for a member or container named
 `Invoker`), OQ-97 (the shared instance's holder; interim: one generated holder class per handler class, with an explicit static
 constructor), OQ-98 (the services of lazily built notification handlers; interim: resolved with the context, held in fields), OQ-99
 (recognizing a referenced instance handler; interim: not a static invoker and no Keryx `[GeneratedCode]` on its constructor or class),

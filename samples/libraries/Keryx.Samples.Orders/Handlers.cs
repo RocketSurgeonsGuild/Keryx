@@ -6,10 +6,13 @@ namespace Keryx.Samples.Orders;
 // and the handler method sits next to it. A request's handler lives in the request's own assembly (KRX023), and a request without one
 // is KRX001, whose code fix adds the Handle stub next to the nested request.
 //
-// The operations are static containers (static partial classes): their handlers inject services as method parameters, and Keryx
+// Most operations are static containers (static partial classes): their handlers inject services as method parameters, and Keryx
 // generates a nested Invoker (PlaceOrder.Invoker) with a constructor that takes them and an InvokeAsync that runs the handler, which a
 // host that references this library constructs and a unit test calls: new PlaceOrder.Invoker(store, publisher).InvokeAsync(command, ct).
-// AuditOrderEvents keeps the older shape, a non-static class whose generated constructor and InvokeAsync are on the class itself.
+// GetOrder holds an instance handler class instead: its Handler takes its services through its constructor, and its instance Handle takes
+// only the request (and a token). A host builds it once per scope and pipeline; a unit test constructs it:
+// new GetOrder.Handler(store).InvokeAsync(query, ct). AuditOrderEvents keeps the older shape, a non-static class whose generated
+// constructor and InvokeAsync are on the class itself.
 
 /// <summary>Places an order; the response is the new order's number.</summary>
 public static partial class PlaceOrder
@@ -30,7 +33,14 @@ public static partial class GetOrder
 {
     public sealed record Query(int Number) : IRequest<OrderSummary?>;
 
-    private static OrderSummary? Handle(Query request, IOrderStore store) => store.Find(request.Number);
+    /// <summary>
+    ///     An instance handler class: the host's pipeline context constructs it with the store, once per scope, and every <c>GetOrder</c>
+    ///     of the scope uses that instance, so it holds only what its constructor assigns (KRX027 otherwise).
+    /// </summary>
+    public sealed partial class Handler(IOrderStore store)
+    {
+        private OrderSummary? Handle(Query request) => store.Find(request.Number);
+    }
 }
 
 /// <summary>Cancels an order. A request without a response: its handler returns nothing.</summary>

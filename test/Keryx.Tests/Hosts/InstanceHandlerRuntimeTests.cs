@@ -7,8 +7,9 @@ namespace Keryx.Tests.Hosts;
 ///     Instance handler classes in a host (owner decisions 72 to 80; ADR 0001, Instance handler classes): built by their pipeline context once
 ///     per scope and pipeline and cached (decision 73), sharing the context's services with the behaviors and the other handlers (decision
 ///     43), one shared instance per process when the constructor has no parameters (decision 78), with a throwing shared constructor that
-///     fails only its own handler (decision 76, OQ-97), throwing per-scope constructors (the call fails and the next one retries; a publish
-///     context's under OQ-107's interim), a polymorphic handler built once per publish context, a base class (decision 80), unit tests that
+///     fails only its own handler (decision 76, OQ-97), throwing per-scope constructors (a request or stream call fails and the next one
+///     retries; a publish collects the failure of a handler built on first use and runs the others), a polymorphic handler built once per
+///     publish context, a base class (decision 80), unit tests that
 ///     construct the class, a host-internal constructor over an internal service, and library instance handlers composed through the
 ///     manifest (OQ-99).
 /// </summary>
@@ -258,14 +259,22 @@ public class InstanceHandlerRuntimeTests : HostTest
             }
         }
 
-        /// <summary>A notification with a per-scope instance handler whose constructor always throws, and one that runs.</summary>
-        public sealed record Faulty : INotification;
+        /// <summary>
+        ///     Two notifications, one published sequentially and one in parallel, each with a per-scope instance handler whose constructor
+        ///     always throws between two that run.
+        /// </summary>
+        public interface IFaulty : INotification { }
+
+        public sealed record Faulty : IFaulty;
+
+        [PublishStrategy(PublishStrategy.Parallel)]
+        public sealed record ParallelFaulty : IFaulty;
 
         public sealed partial class OnFaultyRuns(Stamp stamp)
         {
-            private ValueTask Handle(Faulty notification)
+            private ValueTask Handle(IFaulty notification)
             {
-                Log.Lines.Enqueue("faulty ran " + stamp.Id);
+                Log.Lines.Enqueue("faulty ran " + notification.GetType().Name + (stamp is null ? "" : ""));
                 return default;
             }
         }
@@ -282,7 +291,71 @@ public class InstanceHandlerRuntimeTests : HostTest
 
             public static int Created => _created;
 
-            private ValueTask Handle(Faulty notification) => default;
+            private ValueTask Handle(IFaulty notification) => default;
+        }
+
+        public sealed partial class OnFaultyZLast(Stamp stamp)
+        {
+            private ValueTask Handle(IFaulty notification)
+            {
+                Log.Lines.Enqueue("faulty last " + notification.GetType().Name + (stamp is null ? "" : ""));
+                return default;
+            }
+        }
+
+        /// <summary>
+        ///     The same shape with a handler first that awaits, so the sequential strategy builds the throwing handler and the one after it in
+        ///     its asynchronous path; the parallel strategy builds them while the first is pending.
+        /// </summary>
+        public interface IAwaitedFaulty : INotification { }
+
+        public sealed record AwaitedFaulty : IAwaitedFaulty;
+
+        [PublishStrategy(PublishStrategy.Parallel)]
+        public sealed record ParallelAwaitedFaulty : IAwaitedFaulty;
+
+        public sealed partial class OnAwaitedFaultyAwaits(Stamp stamp)
+        {
+            private async ValueTask Handle(IAwaitedFaulty notification)
+            {
+                await Task.Yield();
+                Log.Lines.Enqueue("awaited ran " + notification.GetType().Name + (stamp is null ? "" : ""));
+            }
+        }
+
+        public sealed partial class OnAwaitedFaultyThrows
+        {
+            private static int _created;
+
+            public OnAwaitedFaultyThrows(Stamp stamp)
+            {
+                Interlocked.Increment(ref _created);
+                throw new InvalidOperationException("awaited constructor " + stamp.Id);
+            }
+
+            public static int Created => _created;
+
+            private ValueTask Handle(IAwaitedFaulty notification) => default;
+        }
+
+        public sealed partial class OnAwaitedFaultyZLast
+        {
+            private static int _created;
+            private readonly Stamp _stamp;
+
+            public OnAwaitedFaultyZLast(Stamp stamp)
+            {
+                Interlocked.Increment(ref _created);
+                _stamp = stamp;
+            }
+
+            public static int Created => _created;
+
+            private ValueTask Handle(IAwaitedFaulty notification)
+            {
+                Log.Lines.Enqueue("awaited last " + notification.GetType().Name + (_stamp is null ? "" : ""));
+                return default;
+            }
         }
 
         /// <summary>A polymorphic per-scope instance handler of two notifications: one instance per publish context that runs it.</summary>
@@ -445,16 +518,25 @@ public class InstanceHandlerRuntimeTests : HostTest
                     results.Add("stream " + (stamps.Count == 1 && stamps[0] > 0 ? "ok" : "no stamp"));
                 }
 
-                for (var i = 0; i < 2; i++)
+                foreach (var publish in new Func<ValueTask>[] { () => mediator.Publish(new Faulty()), () => mediator.Publish(new ParallelFaulty()) })
                 {
-                    try
+                    for (var i = 0; i < 2; i++)
                     {
-                        await mediator.Publish(new Faulty());
-                        results.Add("publish ok");
-                    }
-                    catch (Exception exception)
-                    {
-                        results.Add("publish " + exception.GetType().Name + " " + string.Join(" ", exception.Message.Split(' ')[..2]));
+                        try
+                        {
+                            await publish();
+                            results.Add("publish ok");
+                        }
+                        catch (AggregateException exception)
+                        {
+                            var inner = new List<string>();
+                            foreach (var failure in exception.InnerExceptions)
+                            {
+                                inner.Add(failure.GetType().Name + " " + string.Join(" ", failure.Message.Split(' ')[..2]));
+                            }
+
+                            results.Add("publish " + string.Join("|", inner));
+                        }
                     }
                 }
 
@@ -464,6 +546,39 @@ public class InstanceHandlerRuntimeTests : HostTest
             public static int FlakyCreated => Flaky.Handler.Created;
             public static int TrickleCreated => Trickle.Handler.Created;
             public static int FaultyThrowsCreated => OnFaultyThrows.Created;
+            public static int AwaitedThrowsCreated => OnAwaitedFaultyThrows.Created;
+            public static int AwaitedLastCreated => OnAwaitedFaultyZLast.Created;
+
+            /// <summary>Two sequential and two parallel publishes in one scope whose throwing handler follows one that awaits.</summary>
+            public static async Task<string[]> AwaitedConstructorFailures(IServiceProvider root)
+            {
+                await using var scope = root.CreateAsyncScope();
+                var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+                var results = new List<string>();
+                foreach (var publish in new Func<ValueTask>[] { () => mediator.Publish(new AwaitedFaulty()), () => mediator.Publish(new ParallelAwaitedFaulty()) })
+                {
+                    for (var i = 0; i < 2; i++)
+                    {
+                        try
+                        {
+                            await publish();
+                            results.Add("publish ok");
+                        }
+                        catch (AggregateException exception)
+                        {
+                            var inner = new List<string>();
+                            foreach (var failure in exception.InnerExceptions)
+                            {
+                                inner.Add(failure.GetType().Name + " " + string.Join(" ", failure.Message.Split(' ')[..2]));
+                            }
+
+                            results.Add("publish " + string.Join("|", inner));
+                        }
+                    }
+                }
+
+                return [.. results];
+            }
 
             /// <summary>Per scope: each tagged notification published twice; returns what each publish's handler saw.</summary>
             public static async Task<string[]> Tagged(IServiceProvider root)
@@ -594,10 +709,9 @@ public class InstanceHandlerRuntimeTests : HostTest
     {
         // ADR, Instance handler classes, Failures (owner decision 76): a request or stream handler's throwing constructor propagates from
         // Send or Stream itself, unwrapped and before any behavior runs; the context is not stored, so the next call in the same scope
-        // builds it again. A publish context still builds its instance handlers when it is created (OQ-107's interim), so a throwing
-        // per-scope notification handler constructor fails the whole publish, no handler runs, and the next publish retries. When lazy
-        // construction replaces the interim (the next step), this assertion changes on purpose: the publish then throws an
-        // AggregateException with that handler's failure only, and OnFaultyRuns runs.
+        // builds it again. A publish context builds its instance handlers lazily, inside each handler's slot of the publish strategy, so a
+        // throwing per-scope notification handler constructor is that handler's failure: the publish throws an AggregateException with it
+        // alone, sequential and parallel alike, every other handler runs, and the next publish tries to build it again.
         var result = await HostBuilder.AddSources(Usings + Source).Build().GenerateAsync(cancellationToken);
         result.AssertCompilationWasSuccessful();
         var host = result.Assembly!;
@@ -615,14 +729,64 @@ public class InstanceHandlerRuntimeTests : HostTest
                              "stream ok",
                              "publish InvalidOperationException notification constructor",
                              "publish InvalidOperationException notification constructor",
+                             "publish InvalidOperationException notification constructor",
+                             "publish InvalidOperationException notification constructor",
                          ],
                          TUnit.Assertions.Enums.CollectionOrdering.Matching
                      );
         await Assert.That(Property<int>(scenarios, "FlakyCreated")).IsEqualTo(2);
         await Assert.That(Property<int>(scenarios, "TrickleCreated")).IsEqualTo(2);
-        await Assert.That(Property<int>(scenarios, "FaultyThrowsCreated")).IsEqualTo(2);
-        // The behavior ran for the successful send only, and no handler of the failed publishes ran (OQ-107).
-        await Assert.That(Property<string[]>(scenarios, "Lines")).IsEquivalentTo(["flaky behavior"]);
+        await Assert.That(Property<int>(scenarios, "FaultyThrowsCreated")).IsEqualTo(4);
+        // The behavior ran for the successful send only, and the handlers before and after the throwing one ran in every publish.
+        await Assert.That(Property<string[]>(scenarios, "Lines"))
+                    .IsEquivalentTo(
+                         [
+                             "flaky behavior",
+                             "faulty ran Faulty",
+                             "faulty last Faulty",
+                             "faulty ran Faulty",
+                             "faulty last Faulty",
+                             "faulty ran ParallelFaulty",
+                             "faulty last ParallelFaulty",
+                             "faulty ran ParallelFaulty",
+                             "faulty last ParallelFaulty",
+                         ],
+                         TUnit.Assertions.Enums.CollectionOrdering.Matching
+                     );
+    }
+
+    [Test]
+    public async Task A_Throwing_Constructor_After_An_Awaiting_Handler_Is_That_Handlers_Failure(CancellationToken cancellationToken)
+    {
+        // Owner decision 76 under every strategy, also off the synchronous path: the first handler awaits, so the sequential strategy hands
+        // over to its asynchronous path and builds the throwing handler there, and the parallel one builds it while the first is pending.
+        // Each publish's AggregateException holds that constructor's exception alone, the handlers before and after it run, the next publish
+        // tries again, and the handler after it, built once on first use in the asynchronous path, is reused by the next publish (one per
+        // publish context in the scope).
+        var result = await HostBuilder.AddSources(Usings + Source).Build().GenerateAsync(cancellationToken);
+        result.AssertCompilationWasSuccessful();
+        var host = result.Assembly!;
+        await using var provider = BuildProvider(host, services => services.AddTransient(host.GetType("Sample.Stamp", throwOnError: true)!));
+        var scenarios = host.GetType("Sample.Scenarios", throwOnError: true)!;
+
+        var calls = await (Task<string[]>)scenarios.GetMethod("AwaitedConstructorFailures")!.Invoke(null, [provider])!;
+
+        await Assert.That(calls).IsEquivalentTo(Enumerable.Repeat("publish InvalidOperationException awaited constructor", 4));
+        await Assert.That(Property<int>(scenarios, "AwaitedThrowsCreated")).IsEqualTo(4);
+        await Assert.That(Property<int>(scenarios, "AwaitedLastCreated")).IsEqualTo(2);
+        await Assert.That(Property<string[]>(scenarios, "Lines"))
+                    .IsEquivalentTo(
+                    [
+                        "awaited ran AwaitedFaulty",
+                        "awaited last AwaitedFaulty",
+                        "awaited ran AwaitedFaulty",
+                        "awaited last AwaitedFaulty",
+                        "awaited ran ParallelAwaitedFaulty",
+                        "awaited last ParallelAwaitedFaulty",
+                        "awaited ran ParallelAwaitedFaulty",
+                        "awaited last ParallelAwaitedFaulty",
+                    ]
+                    );
     }
 
     [Test]

@@ -72,6 +72,11 @@ namespace Keryx.Analyzers.Hosts;
 ///     The number of a <paramref name="Shared" /> handler's holder, assigned by the composition over the host's shared handler classes in
 ///     ordinal order (<see cref="HostComposition.SharedHandlers" />); -1 until then and for any other handler.
 /// </param>
+/// <param name="Disposable">
+///     Whether the handler is an instance handler class that implements <c>IDisposable</c>, directly or through a base type or interface
+///     (owner decision 79): each instance its contexts build is disposed with the scope. Never true for any other handler (KRX025, KRX034).
+/// </param>
+/// <param name="AsyncDisposable">Whether the handler is an instance handler class that implements <c>IAsyncDisposable</c> (owner decision 79).</param>
 internal sealed record HostHandlerModel(
     string HandlerClass,
     HandlerKind Kind,
@@ -91,7 +96,9 @@ internal sealed record HostHandlerModel(
     string? SortName = null,
     bool Shared = false,
     int SharedIndex = -1,
-    bool Instance = false
+    bool Instance = false,
+    bool Disposable = false,
+    bool AsyncDisposable = false
 )
 {
     /// <summary>
@@ -108,6 +115,19 @@ internal sealed record HostHandlerModel(
     ///     with constructor parameters.
     /// </summary>
     public bool Constructed => !StaticInvoker && !StaticEntry && !Shared;
+
+    /// <summary>
+    ///     Whether each instance of this handler its pipeline contexts build is disposed with the scope, through a handler disposer (owner
+    ///     decision 79; open-questions OQ-95): a disposable instance handler class, which is never shared (OQ-94).
+    /// </summary>
+    public bool DisposedWithScope => Instance && !Shared && ( Disposable || AsyncDisposable );
+
+    /// <summary>
+    ///     Whether a publish pipeline context builds this handler lazily, inside the handler's slot of the publish strategy, on first use
+    ///     (owner decision 76): an instance handler class with constructor parameters, or a disposable one (OQ-94). A request or stream pipeline
+    ///     context builds such a handler in its constructor.
+    /// </summary>
+    public bool BuiltOnFirstUse => Instance && !Shared;
 }
 
 /// <summary>

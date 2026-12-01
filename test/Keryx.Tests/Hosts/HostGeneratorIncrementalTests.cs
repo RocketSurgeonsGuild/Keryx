@@ -13,7 +13,9 @@ namespace Keryx.Tests.Hosts;
 ///     output reads the compilation to report on syntax trees (OQ-35), so it reruns on every edit and is not asserted; the diagnostics
 ///     themselves are a cached step. With references, every step after the scan stays cached on an unrelated edit, and swapping in a reference
 ///     whose manifest changed produces <c>Modified</c> host sources. The source has instance handler classes (a request handler with constructor
-///     parameters, a parameterless one and a notification handler), so the unrelated edit covers their host entries too.
+///     parameters, a parameterless one and a disposable notification handler), so the unrelated edit covers their host entries and the
+///     disposal path too; an edit inside a handler's <c>Dispose</c> leaves the host sources cached, and making a handler disposable modifies
+///     them.
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class HostGeneratorIncrementalTests : HostTest
@@ -71,8 +73,10 @@ public class HostGeneratorIncrementalTests : HostTest
             }
         }
 
-        public sealed partial class OnOrderPlaced(IClock clock)
+        public sealed partial class OnOrderPlaced(IClock clock) : IDisposable
         {
+            public void Dispose() { }
+
             private ValueTask Handle(OrderPlaced notification) => clock is null ? default : default;
         }
 
@@ -240,6 +244,34 @@ public class HostGeneratorIncrementalTests : HostTest
 
         await Assert.That(SourceOutputSteps(result).Reasons()).Contains(IncrementalStepRunReason.Modified);
         await Assert.That(second.GeneratedSources<HostGenerator>()[HostEmitter.MediatorHintName]).Contains("Send(global::Sample.Pong request");
+    }
+
+    [Test]
+    public async Task Editing_A_Disposable_Handlers_Dispose_Body_Leaves_The_Host_Sources_Cached(CancellationToken cancellationToken)
+    {
+        var first = await GenerateAsync(cancellationToken);
+        var edited = Source.Replace("public void Dispose() { }", "public void Dispose() { _ = clock; }", StringComparison.Ordinal);
+        await Assert.That(edited).IsNotEqualTo(Source);
+        var result = ( await first.RerunWithChangedSourceAsync("Host.cs", edited, cancellationToken) ).RunResult<HostGenerator>();
+
+        var outputs = SourceOutputSteps(result).Reasons();
+        await Assert.That(outputs).IsNotEmpty();
+        await Assert.That(outputs.All(static r => r.IsCachedOrUnchanged())).IsTrue().Because(outputs.Describe());
+    }
+
+    [Test]
+    public async Task Making_An_Instance_Handler_Disposable_Modifies_The_Host_Sources(CancellationToken cancellationToken)
+    {
+        // Owner decision 79: Ship's handler becomes disposable, so its context resolves the handler disposer for it.
+        var first = await GenerateAsync(cancellationToken);
+        var edited = Source.Replace("partial class Handler(IClock clock)", "partial class Handler(IClock clock) : IDisposable", StringComparison.Ordinal)
+                           .Replace("private string Handle(Command request)", "public void Dispose() { } private string Handle(Command request)", StringComparison.Ordinal);
+        await Assert.That(edited).IsNotEqualTo(Source);
+        var second = await first.RerunWithChangedSourceAsync("Host.cs", edited, cancellationToken);
+        var result = second.RunResult<HostGenerator>();
+
+        await Assert.That(SourceOutputSteps(result).Reasons()).Contains(IncrementalStepRunReason.Modified);
+        await Assert.That(second.GeneratedSources<HostGenerator>()[HostEmitter.MediatorHintName]).Contains("__disposer.Set(Handler);");
     }
 
     [Test]

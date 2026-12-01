@@ -314,15 +314,33 @@ internal static partial class HostEmitter
             );
             writer.Line($"private sealed class {context}");
             writer.Open();
-            var resolution = new List<string>(pipeline.Handlers.Length + pipeline.Services.Count + 1);
-            WriteServiceFields(writer, pipeline.Services, pipeline.ServiceProvider, resolution);
+            var resolution = new List<string>(pipeline.Handlers.Length + pipeline.Services.Count + 2);
+            // A context that builds a disposable instance handler on first use holds the scope's provider to resolve its disposer then
+            // (owner decision 79; WriteHandlerOnFirstUse).
+            WriteServiceFields(writer, pipeline.Services, pipeline.ServiceProvider || BuildsDisposableHandlers(pipeline), resolution);
             for (var i = 0; i < pipeline.Handlers.Length; i++)
             {
                 var entry = pipeline.Handlers[i];
-                WriteHandlerField(writer, entry.Handler, entry.ServiceSlots, pipeline.Services, HandlerField(i), resolution);
+                if (entry.Handler.BuiltOnFirstUse)
+                {
+                    // Owner decision 76: built on first use, inside the handler's slot of the publish strategy.
+                    writer.Member(plainField: true);
+                    writer.Line($"public {entry.Handler.HandlerClass}? {HandlerField(i)};");
+                }
+                else
+                {
+                    WriteHandlerField(writer, entry.Handler, entry.ServiceSlots, pipeline.Services, HandlerField(i), resolution);
+                }
             }
 
             WriteContextConstructor(writer, context, resolution);
+            for (var i = 0; i < pipeline.Handlers.Length; i++)
+            {
+                if (pipeline.Handlers[i].Handler.BuiltOnFirstUse)
+                {
+                    WriteHandlerOnFirstUse(writer, pipeline, i);
+                }
+            }
         }
         else
         {
@@ -492,6 +510,63 @@ internal static partial class HostEmitter
         writer.Close();
     }
 
+    /// <summary>
+    ///     The two methods that give a publish context's instance handler at position <paramref name="index" /> on first use (owner decision 76;
+    ///     ADR 0001, Instance handler classes, Lifetime and Failures): the accessor, inlined into the publish strategy inside the handler's
+    ///     slot, reads the field with <c>Volatile.Read</c>; the non-inlined create method builds the handler over the context's fields (its
+    ///     services are resolved with the context and held, open-questions OQ-98) and stores it with <c>Interlocked.CompareExchange</c>, so a
+    ///     throwing constructor is that handler's failure, collected like any handler exception, and the next publish tries again. Two
+    ///     publishes of a scope can both build it; the one that loses the exchange is not used. A disposable one (owner decision 79) first
+    ///     resolves its own disposer from the held provider, after the context's services, and hands it the instance, so the container
+    ///     disposes every instance built, race losers included, before those services (<see cref="WriteHandlerDisposer" />, OQ-95); on a scope
+    ///     already disposed, that resolution throws <c>ObjectDisposedException</c>, the handler's failure, before the handler is built.
+    /// </summary>
+    private static void WriteHandlerOnFirstUse(CodeWriter writer, NotificationPipeline pipeline, int index)
+    {
+        var entry = pipeline.Handlers[index];
+        var handler = entry.Handler;
+        var field = HandlerField(index);
+        var creation = new StringBuilder(256).Append("new ").Append(handler.HandlerClass).Append('(');
+        for (var j = 0; j < handler.Services.Count; j++)
+        {
+            creation.Append(j == 0 ? "" : ", ").Append(SlotArgument(pipeline.Services, entry.ServiceSlots[j], handler.Services[j], ""));
+        }
+
+        creation.Append(')');
+
+        writer.Member();
+        writer.Line(CodeWriter.AggressiveInliningAttribute);
+        writer.Arrow($"private {handler.HandlerClass} {GetHandlerName(index)}()", $"{Volatile}.Read(ref {field}) ?? {CreateHandlerName(index)}()");
+
+        writer.Member();
+        writer.Line(CodeWriter.NoInliningAttribute);
+        writer.Line($"private {handler.HandlerClass} {CreateHandlerName(index)}()");
+        writer.Open();
+        if (handler.DisposedWithScope)
+        {
+            writer.Line($"var {DisposerLocal} = {ResolveDisposer(ServiceProviderField)};");
+            writer.Line($"var handler = {creation};");
+            writer.Line($"{DisposerLocal}.{DisposerSetName}(handler);");
+        }
+        else
+        {
+            writer.Line($"var handler = {creation};");
+        }
+
+        writer.Line($"return {Interlocked}.CompareExchange(ref {field}, handler, null) ?? handler;");
+        writer.Close();
+    }
+
+    /// <summary>
+    ///     Whether a publish context builds a disposable instance handler on first use (owner decision 79), and so holds the scope's provider
+    ///     to resolve its disposer then (<see cref="WriteHandlerOnFirstUse" />).
+    /// </summary>
+    private static bool BuildsDisposableHandlers(NotificationPipeline pipeline) => pipeline.Handlers.Any(static h => h.Handler.DisposedWithScope);
+
+    private static string GetHandlerName(int handler) => "__GetHandler" + Digits(handler);
+
+    private static string CreateHandlerName(int handler) => "__CreateHandler" + Digits(handler);
+
     /// <summary>The one box of a struct notification per publish, shared by every handler typed as an interface (OQ-17, KRX037).</summary>
     private static void WriteBox(CodeWriter writer, NotificationPipeline pipeline)
     {
@@ -504,7 +579,8 @@ internal static partial class HostEmitter
     /// <summary>
     ///     The direct call of one handler, from inside the context: handlers have no behaviors of their own (ADR 0001, Notifications). A static
     ///     invoker and the host's own handler's static entry (with the context's shared services it injects) are called on the class, a
-    ///     referenced handler on the instance the context holds (<see cref="HandlerInvocation" />); it receives the notification itself (a
+    ///     referenced handler on the instance the context holds, an instance handler class on the instance its accessor builds on first use
+    ///     (<see cref="WriteHandlerOnFirstUse" />), inside the handler's slot (<see cref="HandlerInvocation" />); it receives the notification itself (a
     ///     class converts to the handler's base type or interface implicitly), or, for a struct notification and an interface-typed handler,
     ///     the publish's one box.
     /// </summary>
@@ -512,7 +588,8 @@ internal static partial class HostEmitter
     {
         var entry = pipeline.Handlers[handler];
         var argument = entry.Boxed ? $"{Unsafe}.As<{entry.Handler.MessageType}>(boxed)" : "notification";
-        return HandlerInvocation(entry.Handler, entry.ServiceSlots, pipeline.Services, "", HandlerField(handler), argument);
+        var field = entry.Handler.BuiltOnFirstUse ? GetHandlerName(handler) + "()" : HandlerField(handler);
+        return HandlerInvocation(entry.Handler, entry.ServiceSlots, pipeline.Services, "", field, argument);
     }
 
     /// <summary>

@@ -1461,8 +1461,9 @@ public class CrossAssemblyTests : HostTest
     public async Task KRX034_For_A_Referenced_Handler_Whose_Interface_Became_Disposable(CancellationToken cancellationToken)
     {
         // The library was built against a contracts assembly whose interface was not disposable (no KRX025); in the one the host resolves
-        // it is. The host's pipeline context would construct the handler and never dispose it (owner decision 45), so it is left out. A
-        // handler class has no base class (KRX007, OQ-84), so an interface is the only way a referenced handler class can become disposable.
+        // it is. The host's pipeline context would construct the static handler's class and never dispose it (owner decision 45), so it is
+        // left out. A static handler's class has no base class (KRX007, OQ-84), so an interface is the only way it can become disposable. An
+        // instance handler class that becomes disposable this way is composed and disposed with the scope (owner decision 79; the next test).
         var contractsV1 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface IMarker { }", cancellationToken);
         var contractsV2 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface IMarker : System.IDisposable { }", cancellationToken, ownLoadContext: true);
         var library = await CompileLibraryAsync(
@@ -1483,11 +1484,55 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Diagnostics(result))
                     .IsEquivalentTo(
                          [
-                             "KRX034: Handler 'PingedHandler' in the Keryx manifest of 'Lib' does not fit the types this host resolves: the class implements 'System.IDisposable', which a handler class may not (KRX025); build 'Lib' against the assemblies this host references",
+                             "KRX034: Handler 'PingedHandler' in the Keryx manifest of 'Lib' does not fit the types this host resolves: the class implements 'System.IDisposable', which a static handler's class may not (KRX025); build 'Lib' against the assemblies this host references",
                          ]
                      );
         await AssertWithoutLocationAsync(HostDiagnostics(result));
         await Assert.That(Source(result, HostEmitter.MediatorHintName)).DoesNotContain("PingedHandler");
+    }
+
+    [Test]
+    public async Task A_Referenced_Instance_Handler_Whose_Interface_Became_Disposable_Is_Composed_And_Disposed(CancellationToken cancellationToken)
+    {
+        // The sibling of the test above for an instance handler class (owner decision 79; OQ-99): built against a contracts assembly whose
+        // interface was not disposable, composed by a host that resolves one that is. The host reads disposability from the class as it
+        // resolves it, so it is no KRX034: the handler is composed, and its context resolves the handler disposer (OQ-95) for the instances it
+        // builds; the scope state stays not disposable.
+        var contractsV1 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface IMarker { }", cancellationToken);
+        var contractsV2 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface IMarker : System.IDisposable { }", cancellationToken, ownLoadContext: true);
+        var library = await CompileLibraryAsync(
+            "Lib",
+            """
+            namespace Lib;
+            public sealed record Pinged : Keryx.INotification;
+            public sealed record Ping : Keryx.IRequest<int>;
+            public interface IClock { }
+            public sealed partial class PingedHandler(IClock clock) : Contracts.IMarker
+            {
+                public void Dispose() { }
+                private System.Threading.Tasks.ValueTask Handle(Pinged notification) => clock is null ? default : default;
+            }
+            public sealed partial class PingHandler(IClock clock) : Contracts.IMarker
+            {
+                public void Dispose() { }
+                private int Handle(Ping request) => clock is null ? 0 : 1;
+            }
+            """,
+            cancellationToken,
+            references: [contractsV1]
+        );
+
+        var result = await HostBuilder.AddCompilationReferences(contractsV2, library).AddSources(Usings + "namespace Sample;").Build().GenerateAsync(cancellationToken);
+
+        await Assert.That(ErrorIds(result)).IsEmpty();
+        await Assert.That(Diagnostics(result)).IsEmpty();
+        var mediator = Source(result, HostEmitter.MediatorHintName);
+        await Assert.That(mediator).Contains("public global::Lib.PingedHandler? Handler0;");
+        await Assert.That(mediator).Contains("Handler = new global::Lib.PingHandler(");
+        await Assert.That(mediator).Contains("__disposer.Set(Handler);");
+        await Assert.That(mediator).Contains("__disposer.Set(handler);");
+        await Assert.That(mediator).Contains("internal sealed class __KeryxHandlerDisposer : global::System.IDisposable, global::System.IAsyncDisposable");
+        await Assert.That(mediator).DoesNotContain("__KeryxScopeState : ");
     }
 
     [Test]

@@ -133,9 +133,9 @@ no `Invoker`. Because Keryx generates the `Invoker`, a static container whose ha
 `Invoker` and is not named `Invoker` itself ([KRX015](#krx015)). A non-static handler class, the shape before static containers, still
 works and keeps the generated constructor, fields and `InvokeAsync` on itself; it declares no instance constructor and derives from
 `object` directly, though it may implement interfaces ([KRX007](#krx007)). Members named `InvokeAsync` or starting with `__keryx_` are
-Keryx's, so no handler class declares one or is named like one itself ([KRX015](#krx015)). A handler class must not implement
-`IDisposable` or `IAsyncDisposable` ([KRX025](#krx025)): handlers are stateless and Keryx never disposes one, so inject the disposable
-service instead. Group handlers with nested classes:
+Keryx's, so no handler class declares one or is named like one itself ([KRX015](#krx015)). A static handler's class must not implement
+`IDisposable` or `IAsyncDisposable` ([KRX025](#krx025)): it is stateless and Keryx never disposes its object, so inject the disposable
+service instead (an instance handler class, below, may be disposable). Group handlers with nested classes:
 
 ```csharp
 public static partial class Orders
@@ -176,13 +176,29 @@ injected-parameter rules below ([KRX013](#krx013), [KRX016](#krx016), [KRX018](#
 may derive from a base class, as long as it inherits no member named like Keryx's generated ones ([KRX015](#krx015)). Keryx generates
 only its `InvokeAsync`. A host's pipeline context constructs it once per scope and pipeline, on first use, over the services it resolves
 for the pipeline (shared with the behaviors, as below), and never registers it in the container; one without constructor parameters is
-one instance for the whole process. One instance serves every call of its pipeline in a scope, so keep it free of mutable state. When
-two calls in one scope first use a pipeline at the same time, its constructor can run twice (the losing instance is discarded), so a
-constructor should only assign its parameters. An instance `Handle` in a class beside the request that omits or mistypes the request is
-[KRX003](#krx003) (not KRX001). A disposable instance handler class is still [KRX025](#krx025) for now.
+one instance for the whole process. A notification's instance handler is built inside the publish, the first time the publish reaches
+it in the scope, so a constructor that throws fails only that handler: its exception joins the publish's `AggregateException` and the
+other handlers run (a request's or stream request's throwing constructor fails the `Send` or `Stream` call). One instance serves every
+call of its pipeline in a scope, concurrent calls included, so hold only what the constructor assigns: a non-readonly instance field or
+field-like event, a property with a `set` accessor or a primary-constructor parameter that a member writes (outside a field or property
+initializer) is warning [KRX027](#krx027). When two calls in
+one scope first use a pipeline at the same time, its constructor can run twice (the losing instance is discarded), so a constructor
+should only assign its parameters. An instance `Handle` in a class beside the request that omits or mistypes the request is
+[KRX003](#krx003) (not KRX001).
+
+An instance handler class may implement `IDisposable` or `IAsyncDisposable`. The host disposes every instance it builds with the scope
+that built it, as the container disposes a service: for each one, the pipeline context resolves a small generated disposer (registered
+transient by `AddKeryx()`) after the handler's services, so the scope disposes the handler before those services, with `DisposeAsync`
+where the handler has it when the scope is disposed asynchronously, else with `Dispose`, and an instance a first-use race discarded too.
+A handler that implements only `IAsyncDisposable` cannot be disposed by a synchronously disposed scope, which then throws
+`InvalidOperationException`, as the container does for such a service; dispose the scope with `DisposeAsync`. A throwing `Dispose` is
+handled as the container handles any service's. A disposable handler without constructor parameters is built per scope instead of
+shared. A scope that builds no disposable handler pays nothing for them; one that builds one pays, on 64-bit, 24 B per instance for its
+disposer and, if it is the scope's first disposable service, 88 B for the container's list of them (pinned in `HostAllocationTests`).
 
 Each request has one handler in the whole application, in the request's own assembly ([KRX005](#krx005) within it, [KRX023](#krx023)
-elsewhere): a request without one is [KRX001](#krx001) in its assembly, hosts included (code fix: add a handler stub), and a handler of a
+elsewhere): a request without one is [KRX001](#krx001) in its assembly, hosts included (code fixes: add a handler stub, or add an
+instance handler class `Handler`, in a new static container for a top-level request), and a handler of a
 request declared in another assembly is [KRX023](#krx023). Notifications may be handled in any assembly.
 
 **Injected parameters** are resolved by generated code, never by reflection:
@@ -400,7 +416,8 @@ await mediator.Publish(new OrderPlaced(id), ct);
 - Publishing is sequential by default. `[PublishStrategy(PublishStrategy.Parallel)]` on the notification type starts every handler
   before awaiting any.
 - Every handler runs, whatever the others do. If any fail, `Publish` throws one `AggregateException` with every failure in handler
-  order, even for a single failure. Cancelling the token does not skip handlers; each sees the cancelled token.
+  order, even for a single failure. Cancelling the token does not skip handlers; each sees the cancelled token. An instance handler
+  class is built inside the publish on its first use in the scope, so its constructor's exception is that handler's failure too.
 - A `[NotificationBehavior]` wraps the whole publish, handlers and strategy included, once per `Publish`, also when there are no
   handlers. Attach it with `[Behavior]` on the notification type, `[assembly: Behavior]` in the notification type's assembly, or
   `[GlobalBehavior]`; its `TNotification` is the concrete published type. Handlers have no behaviors of their own: they are called
@@ -552,7 +569,7 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 
 | ID                             | Severity | Meaning                                                                                                                                                        |
 | ------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <a id="krx001"></a>KRX001      | Error    | A request or stream request has no handler in its assembly (in every assembly, hosts included). Code fix: add a handler stub (next to a nested request, or in a new static container for a top-level one). |
+| <a id="krx001"></a>KRX001      | Error    | A request or stream request has no handler in its assembly (in every assembly, hosts included). Code fixes: add a handler stub (next to a nested request, or in a new static container for a top-level one), or add an instance handler class `Handler` (next to a nested request, or nested in a new static container for a top-level one). |
 | <a id="krx002"></a>KRX002      | Error    | A handler is not `private`, or returns a type its request kind does not allow (including `async void`). Code fix: make it `private`, keeping it static or instance. |
 | <a id="krx003"></a>KRX003      | Error    | A handler has no request or notification parameter, more than one, or a request parameter typed as `IRequest<T>`, an abstract or closed request base or an interface. |
 | <a id="krx004"></a>KRX004      | Error    | A handler class or a containing type is not `partial`, is file-local, is not `public` outside a host (narrower than `internal` in a host), or is not a class. Code fix: add `partial` (and `public`). |
@@ -573,8 +590,9 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 | <a id="krx022"></a>KRX022      | Error    | The project compiles with C# below 14. Remove the `LangVersion` setting or set it to 14 or later. The generators emit nothing until then.                     |
 | <a id="krx023"></a>KRX023      | Error    | A handler takes a request or stream request declared in another assembly. A request's handler lives in the request's own assembly; move the request or the handler. Notifications are not affected. |
 | <a id="krx024"></a>KRX024      | Error    | A request or stream request class or record is neither `sealed` nor abstract (or `closed`). Seal it, or make it an abstract base of sealed requests. Notifications are not affected. Code fix: make it `sealed`. |
-| <a id="krx025"></a>KRX025      | Error    | A handler class implements `IDisposable` or `IAsyncDisposable` (directly, or through another interface). Handlers are stateless and Keryx never disposes one: inject the disposable service instead. |
+| <a id="krx025"></a>KRX025      | Error    | A static handler's class implements `IDisposable` or `IAsyncDisposable` (directly, or through another interface). It is stateless and Keryx never disposes its object: inject the disposable service instead, or make `Handle` an instance method (an instance handler class may be disposable). |
 | <a id="krx026"></a>KRX026      | Error    | An instance handler method takes a parameter other than its request or notification and one `CancellationToken`. Its services go on its class's constructor. Code fix: move the parameter to the constructor. |
+| <a id="krx027"></a>KRX027      | Warning  | An instance handler class has mutable instance state: a non-readonly instance field or field-like event, an instance property with a `set` accessor (`init` is fine) or a primary-constructor parameter that a member writes, in the class or in a base class of the same project. One instance serves every call of its pipeline in a scope (every call in the process without constructor parameters), concurrent calls included. Static members are not reported. |
 | <a id="krx030"></a>KRX030      | Error    | A referenced request (including one declared in another host) has no handler in the host: a safety net for an internal handler of a referenced host, or a library built with KRX001 suppressed. The host's own requests are KRX001's. Reported without a location: change its severity in a `.globalconfig` or with `<NoWarn>`. |
 | <a id="krx031"></a>KRX031      | Error    | A host (`KeryxHost` is `true`) targets a framework older than `net10.0`. The host generator emits nothing there. Keryx defaults `KeryxHost` to `true` only on `net10.0` or later, so this means the project (or a file it imports) sets `<KeryxHost>true</KeryxHost>` itself ([Hosts](#hosts)). |
 | <a id="krx032"></a>KRX032      | Error    | A referenced assembly's manifest is newer than this Keryx understands. Upgrade Keryx in the host.                                                             |

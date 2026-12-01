@@ -12,6 +12,28 @@ namespace Sample
   Actions: [
     {
       Diagnostic: KRX001: Request type 'ListNames' has no handler in this assembly,
+      Title: Add a handler class for 'ListNames',
+      EquivalenceKey: Keryx.AddHandlerClass,
+      After: {
+        ListNamesHandler2.cs:
+using System;
+using System.Collections.Generic;
+using System.Threading;
+
+namespace Sample
+{
+    public static partial class ListNamesHandler2
+    {
+        public sealed partial class Handler
+        {
+            private IAsyncEnumerable<string> Handle(ListNames request, CancellationToken cancellationToken) => throw new NotImplementedException();
+        }
+    }
+}
+      }
+    },
+    {
+      Diagnostic: KRX001: Request type 'ListNames' has no handler in this assembly,
       Title: Add a handler for 'ListNames',
       EquivalenceKey: Keryx.AddHandlerStub,
       After: {

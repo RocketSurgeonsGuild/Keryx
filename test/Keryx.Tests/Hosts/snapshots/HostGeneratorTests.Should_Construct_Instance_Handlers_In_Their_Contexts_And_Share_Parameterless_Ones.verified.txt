@@ -312,12 +312,22 @@ namespace Sample
         private sealed class __Notification0
         {
             public readonly global::Sample.IOrders Service0;
-            public readonly global::Sample.OnShipped Handler0;
+            public global::Sample.OnShipped? Handler0;
 
             public __Notification0(global::System.IServiceProvider serviceProvider)
             {
                 Service0 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::Sample.IOrders>(serviceProvider);
-                Handler0 = new global::Sample.OnShipped(Service0);
+            }
+
+            [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            private global::Sample.OnShipped __GetHandler0() =>
+                global::System.Threading.Volatile.Read(ref Handler0) ?? __CreateHandler0();
+
+            [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            private global::Sample.OnShipped __CreateHandler0()
+            {
+                var handler = new global::Sample.OnShipped(Service0);
+                return global::System.Threading.Interlocked.CompareExchange(ref Handler0, handler, null) ?? handler;
             }
 
             /// <summary>Runs every handler in handler order (sequential), then reports every failure in one AggregateException.</summary>
@@ -327,7 +337,7 @@ namespace Sample
                 global::System.Threading.Tasks.ValueTask task;
                 try
                 {
-                    task = Handler0.InvokeAsync(notification, cancellationToken);
+                    task = __GetHandler0().InvokeAsync(notification, cancellationToken);
                 }
                 catch (global::System.Exception exception)
                 {

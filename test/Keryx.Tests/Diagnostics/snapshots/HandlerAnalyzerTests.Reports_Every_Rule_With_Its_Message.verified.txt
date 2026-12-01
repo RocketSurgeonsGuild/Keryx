@@ -157,14 +157,14 @@
   },
   {
     Id: KRX025,
-    Title: Handler class is disposable,
+    Title: Static handler's class is disposable,
     Severity: Error,
     WarningLevel: 0,
     Location: Input0.cs: (31,21)-(31,31),
-    Description: Keryx never disposes a handler object: a host calls its own handlers through a static entry without constructing them, and constructs a referenced handler with new in a pipeline context that nothing disposes. A handler class that implements IDisposable or IAsyncDisposable, directly or through a base type or interface, would leak what it holds. Inject the disposable service into the handler method instead; the container that created it disposes it.,
+    Description: Keryx never disposes the object of a static handler's class: a host calls its own static handlers through a static entry without constructing them, and constructs a referenced one with new in a pipeline context that does not dispose it. Such a class that implements IDisposable or IAsyncDisposable, directly or through a base type or interface, would leak what it holds. Inject the disposable service into the handler method instead; the container that created it disposes it. An instance handler class (an instance Handle with constructor injection) may be disposable: the host disposes each instance it builds with the scope.,
     HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx025,
-    MessageFormat: Handler class '{0}' implements '{1}'; a handler class is stateless and is never disposed, so inject the disposable service instead,
-    Message: Handler class 'Disposable' implements 'System.IDisposable'; a handler class is stateless and is never disposed, so inject the disposable service instead,
+    MessageFormat: Handler class '{0}' implements '{1}'; a static handler's class is stateless and is never disposed, so inject the disposable service instead, or make 'Handle' an instance method (an instance handler class may be disposable),
+    Message: Handler class 'Disposable' implements 'System.IDisposable'; a static handler's class is stateless and is never disposed, so inject the disposable service instead, or make 'Handle' an instance method (an instance handler class may be disposable),
     Category: Keryx
   },
   {
@@ -369,6 +369,42 @@
     HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx007,
     MessageFormat: '{0}' {1},
     Message: 'Hidden' is an instance handler class whose constructor is not public; a host that references this assembly calls it, and this assembly is not a host,
+    Category: Keryx
+  },
+  {
+    Id: KRX027,
+    Title: Instance handler class has mutable state,
+    Severity: Warning,
+    WarningLevel: 1,
+    Location: Input0.cs: (102,46)-(102,53),
+    Description: A host's pipeline context builds an instance handler class once per scope and pipeline and uses that instance for every call of the pipeline in the scope, concurrent calls included; one without constructor parameters is one instance for the whole process. Under concurrent first use its constructor can run twice. A non-readonly instance field, a field-like instance event, an instance property with a set accessor (init is fine) or a primary-constructor parameter that a member body writes (outside a field or property initializer) is state those calls share. Keep per-call state in locals of Handle, and make the class hold only what its constructor assigns. Static members are not reported.,
+    HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx027,
+    MessageFormat: Instance handler class '{0}' {1}; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns,
+    Message: Instance handler class 'Stateful' writes its primary-constructor parameter 'service' in a member, which makes it a field every call shares; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns,
+    Category: Keryx
+  },
+  {
+    Id: KRX027,
+    Title: Instance handler class has mutable state,
+    Severity: Warning,
+    WarningLevel: 1,
+    Location: Input0.cs: (104,16)-(104,22),
+    Description: A host's pipeline context builds an instance handler class once per scope and pipeline and uses that instance for every call of the pipeline in the scope, concurrent calls included; one without constructor parameters is one instance for the whole process. Under concurrent first use its constructor can run twice. A non-readonly instance field, a field-like instance event, an instance property with a set accessor (init is fine) or a primary-constructor parameter that a member body writes (outside a field or property initializer) is state those calls share. Keep per-call state in locals of Handle, and make the class hold only what its constructor assigns. Static members are not reported.,
+    HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx027,
+    MessageFormat: Instance handler class '{0}' {1}; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns,
+    Message: Instance handler class 'Stateful' declares the non-readonly field '_calls'; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns,
+    Category: Keryx
+  },
+  {
+    Id: KRX027,
+    Title: Instance handler class has mutable state,
+    Severity: Warning,
+    WarningLevel: 1,
+    Location: Input0.cs: (105,20)-(105,27),
+    Description: A host's pipeline context builds an instance handler class once per scope and pipeline and uses that instance for every call of the pipeline in the scope, concurrent calls included; one without constructor parameters is one instance for the whole process. Under concurrent first use its constructor can run twice. A non-readonly instance field, a field-like instance event, an instance property with a set accessor (init is fine) or a primary-constructor parameter that a member body writes (outside a field or property initializer) is state those calls share. Keep per-call state in locals of Handle, and make the class hold only what its constructor assigns. Static members are not reported.,
+    HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx027,
+    MessageFormat: Instance handler class '{0}' {1}; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns,
+    Message: Instance handler class 'Stateful' declares the settable property 'Service'; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns,
     Category: Keryx
   }
 ]

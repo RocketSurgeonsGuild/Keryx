@@ -221,6 +221,9 @@ internal static class HostModelFactory
         var classified = MessageType.Classify(messageType, symbols);
         var responseType = model.Kind == HandlerKind.Stream ? classified.ItemType : classified.ResponseType;
         var handlerServices = services.ToImmutable();
+        // Owner decision 79: a disposable instance handler class is disposed with the scope that built it, so it is never the shared
+        // process-wide instance, even without constructor parameters (open-questions OQ-94).
+        var (disposable, asyncDisposable) = model.Instance ? HandlerAnalysis.Disposability(method.ContainingType) : (false, false);
         var (behaviors, contextServices, usedExclusions, contextServiceProvider, serviceSlots) = PipelineBehaviors.Target(model.Kind, messageType, responseType) is { } target
             ? PipelineBehaviors.For(AttachedBehaviors(method, symbols), method.ContainingAssembly, target, catalog, new(handlerServices, Held: !model.Instance))
             : ComposedBehaviors.Empty;
@@ -244,8 +247,10 @@ internal static class HostModelFactory
             contextServices,
             contextServiceProvider,
             serviceSlots,
-            Shared: model.Instance && handlerServices.IsEmpty,
-            Instance: model.Instance
+            Shared: model.Instance && handlerServices.IsEmpty && !disposable && !asyncDisposable,
+            Instance: model.Instance,
+            Disposable: disposable,
+            AsyncDisposable: asyncDisposable
         );
     }
 
@@ -254,7 +259,7 @@ internal static class HostModelFactory
     ///     come from <c>[KeryxHandler]</c>, its response type from the request type, its injected parameters from the generated public
     ///     constructor (which copies <c>[FromKeyedServices]</c> and default values). <see langword="null" />, with the reason in
     ///     <paramref name="problem" />, when the entry does not describe a handler the host can compose (a kind that does not fit the target as
-    ///     the host resolves it, a class that implements <c>IDisposable</c> or <c>IAsyncDisposable</c> (KRX025), or not exactly one public
+    ///     the host resolves it, a static handler's class that implements <c>IDisposable</c> or <c>IAsyncDisposable</c> (KRX025), or not exactly one public
     ///     constructor for a handler with injected parameters, which the host's pipeline contexts call); the host reports it (KRX034).
     /// </summary>
     public static HostHandlerModel? CreateReferencedHandler(
@@ -282,14 +287,6 @@ internal static class HostModelFactory
             return null;
         }
 
-        // KRX025 in the library keeps a disposable handler out of its manifest; this keeps one from an entry written otherwise out of the
-        // host, whose pipeline contexts would construct it and never dispose it (owner decision 45).
-        if (HandlerAnalysis.DisposableInterface(handlerClass) is { } disposable)
-        {
-            problem = $"the class implements '{disposable.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)}', which a handler class may not (KRX025)";
-            return null;
-        }
-
         var services = ImmutableArray.CreateBuilder<ServiceParameterModel>();
         var shared = false;
         var instance = false;
@@ -302,12 +299,22 @@ internal static class HostModelFactory
             }
 
             services.AddRange(constructor.Parameters.Select(static p => Service(p.Type, HandlerModelFactory.ServiceKey(p), CSharpText.DefaultValue(p))));
-
-            // OQ-99: an instance handler class (its author wrote the constructor) with no constructor parameters is one shared instance
-            // per process (owner decision 78), like the host's own.
             instance = IsInstanceHandlerClass(handlerClass, constructor);
-            shared = instance && constructor.Parameters.IsEmpty;
         }
+
+        // KRX025 in the library keeps a disposable static handler's class out of its manifest; this keeps one from an entry written otherwise
+        // out of the host, whose pipeline contexts would construct it and never dispose it (owner decision 45). An instance handler class may
+        // be disposable (owner decision 79): the scope that built it disposes it.
+        var (disposable, asyncDisposable) = HandlerAnalysis.Disposability(handlerClass);
+        if (!instance && HandlerAnalysis.DisposableInterface(handlerClass) is { } disposableInterface)
+        {
+            problem = $"the class implements '{disposableInterface.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)}', which a static handler's class may not (KRX025)";
+            return null;
+        }
+
+        // OQ-99: an instance handler class (its author wrote the constructor) with no constructor parameters is one shared instance per
+        // process (owner decision 78), like the host's own, unless it is disposable (OQ-94).
+        shared = instance && services.Count == 0 && !disposable && !asyncDisposable;
 
         var responseType = kind == HandlerKind.Stream ? classified.ItemType : classified.ResponseType;
         var handlerServices = services.ToImmutable();
@@ -337,7 +344,9 @@ internal static class HostModelFactory
             serviceSlots,
             HandlerAnalysis.IsStaticContainerInvoker(handlerClass) ? CSharpText.Type(handlerClass.ContainingType) : null,
             shared,
-            Instance: instance
+            Instance: instance,
+            Disposable: instance && disposable,
+            AsyncDisposable: instance && asyncDisposable
         );
     }
 

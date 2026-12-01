@@ -561,11 +561,123 @@ public class HostAllocationTests : HostTest
             .IsEqualTo(scopes * 3 * IntPtr.Size)
             .Because(allocated.Of("instance handler service", "handler service"));
         await Assert.That(allocated["shared instance handler"]).IsEqualTo(allocated["ping"]).Because(allocated.Of("shared instance handler", "ping"));
-        // A publish context builds its instance handler the same way (OQ-107's interim: in its constructor, the Clock a constructor local),
-        // so a scope that publishes to it allocates what one that publishes to a handler taking the Clock does, plus the handler object.
+        // A publish context builds its instance handler on first use, inside the publish strategy (owner decision 76), so it holds the Clock
+        // in a field until then (OQ-98) beside the handler's field: a scope that publishes to it allocates what one that publishes to a
+        // handler taking the Clock through its static entry does (whose context holds the Clock), plus the handler object (three pointers)
+        // and the context's handler field (one pointer).
         await Assert.That(allocated["notification instance handler"] - allocated["one handler"])
-            .IsEqualTo(scopes * 3 * IntPtr.Size)
+            .IsEqualTo(scopes * 4 * IntPtr.Size)
             .Because(allocated.Of("notification instance handler", "one handler"));
+    }
+
+    /// <summary>
+    ///     What <see cref="HandlerServices" /> gains to compare hosts with and without disposable instance handler classes (owner decision 79):
+    ///     the request <c>Leased</c> and the notification <c>LeasedOut</c>, whose handlers take the Clock and are disposable only in the host
+    ///     with them, and a probe of its own that also measures a scope that resolves only a transient service, and one that resolves a
+    ///     transient disposable service of the same size, both created by a factory, as the handler disposer is.
+    /// </summary>
+    private static string LeaseSource(bool disposable) =>
+        $$"""
+
+          public sealed class Tenant { }
+
+          public sealed class DisposableTenant : IDisposable
+          {
+              public void Dispose() { }
+          }
+
+          public sealed record Leased : IRequest<int>;
+          public sealed partial class LeasedHandler(Clock clock){{( disposable ? " : IDisposable" : "" )}} { public void Dispose() { } private int Handle(Leased request) => clock is null ? 0 : 1; }
+
+          public sealed record LeasedOut : INotification;
+          public sealed partial class OnLeasedOut(Clock clock){{( disposable ? " : IDisposable" : "" )}} { public void Dispose() { } private ValueTask Handle(LeasedOut notification) => clock is null ? default : default; }
+
+          public static class LeaseRegistrations
+          {
+              public static void Required(IServiceCollection services)
+              {
+                  services.AddScoped(static _ => new Clock());
+                  services.AddTransient(static _ => new Tenant());
+                  services.AddTransient(static _ => new DisposableTenant());
+              }
+          }
+
+          public static class LeaseProbe
+          {
+              public static global::System.Collections.Generic.Dictionary<string, long[]> Measure(IServiceProvider root)
+              {
+                  var scopes = root.GetRequiredService<IServiceScopeFactory>();
+                  var results = new global::System.Collections.Generic.Dictionary<string, long[]>();
+
+                  void Region(string scenario, Func<KeryxMediator, ValueTask<int>> send) =>
+                      results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Sent(send(services.GetRequiredService<KeryxMediator>())));
+
+                  void Publishes(string scenario, Func<KeryxMediator, ValueTask> publish) =>
+                      results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Published(publish(services.GetRequiredService<KeryxMediator>())));
+
+                  Region("ping", static mediator => mediator.Send(new Ping()));
+                  Region("handler service", static mediator => mediator.Send(new Handled()));
+                  Region("instance handler service", static mediator => mediator.Send(new InstanceHandled()));
+                  Region("leased", static mediator => mediator.Send(new Leased()));
+                  Publishes("instance publish", static mediator => mediator.Publish(new Rong()));
+                  Publishes("leased publish", static mediator => mediator.Publish(new LeasedOut()));
+                  results["transient service"] = ScopeWindows.Measure("transient service", scopes, static services => services.GetRequiredService<Tenant>());
+                  results["transient disposable service"] = ScopeWindows.Measure("transient disposable service", scopes, static services => services.GetRequiredService<DisposableTenant>());
+                  return results;
+              }
+
+              private static int Sent(ValueTask<int> sent) =>
+                  sent.IsCompletedSuccessfully ? sent.Result : throw new InvalidOperationException("The send did not complete synchronously.");
+
+              private static int Published(ValueTask published) =>
+                  published.IsCompletedSuccessfully ? 0 : throw new InvalidOperationException("The publish did not complete synchronously.");
+          }
+          """;
+
+    [Test]
+    public async Task A_Disposable_Instance_Handler_Costs_Only_The_Scopes_That_Build_It_Its_Disposer(CancellationToken cancellationToken)
+    {
+        // Owner decision 79 (open-questions OQ-95): a host that composes a disposable instance handler class has a transient handler
+        // disposer, which a context resolves only when it builds such a handler, and the same scope state as a host without one. So a scope
+        // that uses any other context (a static handler's, a non-disposable instance handler's, a publish to one) or none allocates exactly
+        // what it does in the host without disposable handlers, and one that builds the disposable handler pays its disposer (three pointers:
+        // header, method table, the handler) and what Microsoft's container pays to track a disposable it resolves in a scope (its list of
+        // the scope's disposables), measured in the same probe as a transient disposable service against a transient one: 88 B on 64-bit, a
+        // List<object> (header, method table, items, size and version: 32 B) and its first array of four (header, method table, length and
+        // four references: 56 B). A publish context that builds one on first use also holds the scope's provider to resolve the disposer
+        // then (one pointer). The two hosts differ only in IDisposable on LeasedHandler and OnLeasedOut.
+        var plain = await CompileHostAsync(HandlerServices + LeaseSource(disposable: false) + ScopeWindows, cancellationToken);
+        var disposableResult = await HostBuilder.WithProjectName("DisposableHost")
+                                                .AddSources(Usings + HandlerServices + LeaseSource(disposable: true) + ScopeWindows)
+                                                .Build()
+                                                .GenerateAsync(cancellationToken);
+        disposableResult.AssertCompilationWasSuccessful();
+        var disposable = disposableResult.Assembly!;
+        await using var plainProvider = BuildProvider(plain, services => Call<object?>(plain, "Sample.LeaseRegistrations", "Required", services));
+        await using var disposableProvider = BuildProvider(disposable, services => Call<object?>(disposable, "Sample.LeaseRegistrations", "Required", services));
+
+        var before = new WindowSequences(Call<Dictionary<string, long[]>>(plain, "Sample.LeaseProbe", "Measure", plainProvider));
+        var after = new WindowSequences(Call<Dictionary<string, long[]>>(disposable, "Sample.LeaseProbe", "Measure", disposableProvider));
+
+        const long scopes = 1_000;
+        var tracking = after["transient disposable service"] - after["transient service"];
+        await Assert.That(tracking).IsGreaterThan(0).Because(after.Of("transient disposable service", "transient service"));
+        if (IntPtr.Size == 8)
+        {
+            await Assert.That(tracking).IsEqualTo(scopes * 88).Because(after.Of("transient disposable service", "transient service"));
+        }
+
+        foreach (var scenario in (string[])["ping", "handler service", "instance handler service", "instance publish"])
+        {
+            await Assert.That(after[scenario]).IsEqualTo(before[scenario]).Because($"{after.Of(scenario)}; before: {before.Of(scenario)}");
+        }
+
+        await Assert.That(after["leased"] - before["leased"])
+            .IsEqualTo(tracking + scopes * 3 * IntPtr.Size)
+            .Because($"{after.Of("leased", "transient disposable service", "transient service")}; before: {before.Of("leased")}");
+        await Assert.That(after["leased publish"] - before["leased publish"])
+            .IsEqualTo(tracking + scopes * 4 * IntPtr.Size)
+            .Because($"{after.Of("leased publish", "transient disposable service", "transient service")}; before: {before.Of("leased publish")}");
     }
 
     [Test]

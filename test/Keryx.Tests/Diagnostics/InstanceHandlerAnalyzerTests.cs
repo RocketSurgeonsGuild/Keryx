@@ -9,8 +9,8 @@ namespace Keryx.Tests.Diagnostics;
 ///     The rules of instance handler classes (owner decisions 72 to 80; ADR 0001, Instance handler classes): the candidates beside a request
 ///     and the targeted KRX003 instead of KRX001 (OQ-101), KRX002 for an instance method, KRX026, KRX007 on the constructor Keryx calls,
 ///     <c>required</c> members (OQ-102), positional records and abstract classes, KRX013, KRX016 and KRX018 on constructor parameters,
-///     KRX015 on inherited members, base classes, and KRX025, which still covers instance handler classes until disposal is implemented
-///     (open-questions OQ-106). Each rule with a positive and a negative case.
+///     KRX015 on inherited members, base classes, KRX025 lifted for instance handler classes (owner decision 79), and KRX027 on their
+///     mutable state (owner decision 77; OQ-104). Each rule with a positive and a negative case.
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class InstanceHandlerAnalyzerTests : AnalyzerTest
@@ -175,7 +175,8 @@ public class InstanceHandlerAnalyzerTests : AnalyzerTest
     {
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Services + "public sealed record Ping : IRequest<int>;\n" + source, cancellationToken);
 
-        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX007"]);
+        // A required field is also mutable state (KRX027, a warning), since it cannot be readonly.
+        await Assert.That(Ids(diagnostics).Where(static id => id != "KRX027")).IsEquivalentTo(["KRX007"]);
         await Assert.That(Messages(diagnostics, "KRX007")).IsEquivalentTo([message]);
     }
 
@@ -286,7 +287,7 @@ public class InstanceHandlerAnalyzerTests : AnalyzerTest
     public async Task KRX015_Not_Reported_For_A_Private_Inherited_Member(CancellationToken cancellationToken)
     {
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
-            "public sealed record Ping : IRequest<int>; public class Base { private int InvokeAsync; private int __keryx_count; public int Sum() => InvokeAsync + __keryx_count; } public partial class H : Base { private int Handle(Ping request) => 1; }",
+            "public sealed record Ping : IRequest<int>; public class Base { private readonly int InvokeAsync = 1; private readonly int __keryx_count = 2; public int Sum() => InvokeAsync + __keryx_count; } public partial class H : Base { private int Handle(Ping request) => 1; }",
             cancellationToken
         );
 
@@ -325,15 +326,39 @@ public class InstanceHandlerAnalyzerTests : AnalyzerTest
     }
 
     [Test]
-    public async Task KRX025_Still_Covers_A_Disposable_Instance_Handler_Class(CancellationToken cancellationToken)
+    [Arguments(false, "public sealed partial class H : IDisposable { public void Dispose() { } private int Handle(Ping request) => 1; }")]
+    [Arguments(false, "public sealed partial class H : IAsyncDisposable { public ValueTask DisposeAsync() => default; private int Handle(Ping request) => 1; }")]
+    [Arguments(
+        false,
+        "public sealed partial class H(IOrders orders) : IDisposable, IAsyncDisposable { public void Dispose() { } public ValueTask DisposeAsync() => default; private int Handle(Ping request) => orders is null ? 0 : 1; }"
+    )]
+    [Arguments(false, "public abstract class Resource : IDisposable { public void Dispose() { } } public sealed partial class H : Resource { private int Handle(Ping request) => 1; }")]
+    [Arguments(true, "public sealed partial class H : IDisposable { public void Dispose() { } private int Handle(Ping request) => 1; }")]
+    [Arguments(true, "public sealed partial class H : IAsyncDisposable { public ValueTask DisposeAsync() => default; private int Handle(Ping request) => 1; }")]
+    [Arguments(
+        true,
+        "public sealed partial class H(IOrders orders) : IDisposable, IAsyncDisposable { public void Dispose() { } public ValueTask DisposeAsync() => default; private int Handle(Ping request) => orders is null ? 0 : 1; }"
+    )]
+    [Arguments(true, "public abstract class Resource : IDisposable { public void Dispose() { } } public sealed partial class H : Resource { private int Handle(Ping request) => 1; }")]
+    [Arguments(true, "public sealed partial class H : IDisposable { internal H(IOrders orders) { } public void Dispose() { } private int Handle(Ping request) => 1; }")]
+    public async Task KRX025_Is_Not_Reported_For_A_Disposable_Instance_Handler_Class(bool host, string source, CancellationToken cancellationToken)
     {
-        // Open-questions OQ-106: until the disposable scope state of owner decision 79 is implemented, nothing would dispose it.
-        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
-            "public sealed record Ping : IRequest<int>; public sealed partial class H : IDisposable { public void Dispose() { } private int Handle(Ping request) => 1; }",
-            cancellationToken
-        );
+        // Owner decision 79 (closes OQ-106): an instance handler class may implement IDisposable or IAsyncDisposable, directly or through a
+        // base class, in a library and in a host (the last case with an internal constructor, which only a host allows); a host disposes each
+        // instance it builds with the scope. The handler generator generates it, and a host composes it and compiles.
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Services + "public sealed record Ping : IRequest<int>; " + source)
+                          .Build()
+                          .GenerateAsync(cancellationToken);
 
-        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX025"]);
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+        await Assert.That(result.Results.Values.SelectMany(static r => r.SyntaxTrees).Where(static t => t.ToString().Contains("partial class H", StringComparison.Ordinal))).IsNotEmpty();
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.ToString())).IsEmpty();
+        if (host)
+        {
+            await Assert.That(result.Results[typeof(HostGenerator)].SyntaxTrees.Any(static t => t.ToString().Contains("__KeryxHandlerDisposer", StringComparison.Ordinal))).IsTrue();
+        }
     }
 
     [Test]
@@ -434,6 +459,144 @@ public class InstanceHandlerAnalyzerTests : AnalyzerTest
                           .GenerateAsync(cancellationToken);
 
         await Assert.That(result.Results[typeof(HandlerGenerator)].SyntaxTrees.Select(static t => Path.GetFileName(t.FilePath))).IsEquivalentTo(["KeryxManifest.g.cs"]);
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.ToString())).IsEmpty();
+    }
+
+    private const string StateMessage =
+        "; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns";
+
+    [Test]
+    [Arguments("public sealed partial class H { private int _count; private int Handle(Ping request) => ++_count; }", "declares the non-readonly field '_count'", "_count")]
+    [Arguments("public sealed partial class H(IOrders orders) { public IOrders Orders { get; set; } = orders; private int Handle(Ping request) => 1; }", "declares the settable property 'Orders'", "Orders")]
+    [Arguments("public sealed partial class H { public int Calls { get; private set; } private int Handle(Ping request) => ++Calls; }", "declares the settable property 'Calls'", "Calls")]
+    [Arguments(
+        "public sealed partial class H(IOrders orders) { private int Handle(Ping request) { orders = null!; return 1; } }",
+        "writes its primary-constructor parameter 'orders' in a member, which makes it a field every call shares",
+        "orders"
+    )]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) => count += 1; }", "writes its primary-constructor parameter 'count' in a member, which makes it a field every call shares", "count")]
+    [Arguments("public sealed partial class H(string? name) { private int Handle(Ping request) => (name ??= \"x\").Length; }", "writes its primary-constructor parameter 'name' in a member, which makes it a field every call shares", "name")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) => count--; }", "writes its primary-constructor parameter 'count' in a member, which makes it a field every call shares", "count")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) => Interlocked.Increment(ref count); }", "writes its primary-constructor parameter 'count' in a member, which makes it a field every call shares", "count")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) => int.TryParse(\"1\", out count) ? count : 0; }", "writes its primary-constructor parameter 'count' in a member, which makes it a field every call shares", "count")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) { (count, _) = (1, 2); return count; } }", "writes its primary-constructor parameter 'count' in a member, which makes it a field every call shares", "count")]
+    [Arguments(
+        "public sealed partial class H(int count) { private readonly Func<int> _next = () => count++; private int Handle(Ping request) => _next(); }",
+        "writes its primary-constructor parameter 'count' in a member, which makes it a field every call shares",
+        "count"
+    )]
+    [Arguments("public sealed partial class H { public event EventHandler? Changed; private int Handle(Ping request) => Changed is null ? 0 : 1; }", "declares the field-like event 'Changed'", "Changed")]
+    public async Task KRX027_Mutable_State_Of_An_Instance_Handler_Class(string source, string what, string member, CancellationToken cancellationToken)
+    {
+        // Owner decision 77: one instance serves every call of its pipeline in a scope, concurrent calls included (a parameterless one, the
+        // first case, every call in the process). Reported on the member, or on the primary-constructor parameter; a warning, so the handler
+        // is generated as usual. A write in a lambda in a field initializer captures the parameter; a field-like event has a backing field.
+        var result = await Builder.WithAnalyzer<HandlerAnalyzer>()
+                                  .AddSources(Usings + Services + "public sealed record Ping : IRequest<int>; " + source)
+                                  .Build()
+                                  .GenerateAsync(cancellationToken);
+        var diagnostics = result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics;
+
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX027"]);
+        await Assert.That(Messages(diagnostics, "KRX027")).IsEquivalentTo([$"Instance handler class 'H' {what}{StateMessage}"]);
+        var diagnostic = diagnostics.Single();
+        await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Warning);
+        await Assert.That(diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan)).IsEqualTo(member);
+        await Assert.That(result.Results.Values.SelectMany(static r => r.SyntaxTrees).Where(static t => t.ToString().Contains("partial class H", StringComparison.Ordinal))).IsNotEmpty();
+    }
+
+    [Test]
+    [Arguments("public abstract class Base { protected int Seen; }", "inherits the non-readonly field 'Seen' from 'Base'")]
+    [Arguments("public abstract class Base { public string? Name { get; set; } }", "inherits the settable property 'Name' from 'Base'")]
+    [Arguments(
+        "public abstract class Base(int count) { protected int Next() => count++; }",
+        "inherits the state of 'Base', whose members write its primary-constructor parameter 'count'"
+    )]
+    public async Task KRX027_Mutable_State_Of_A_Base_Class_In_The_Same_Compilation(string declaration, string what, CancellationToken cancellationToken)
+    {
+        // Owner decision 80: the base class's members are state of the instance too. Reported on the handler class, naming the member.
+        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
+            $"public sealed record Ping : IRequest<int>; {declaration} public sealed partial class H() : Base{( declaration.Contains("(int count)", StringComparison.Ordinal) ? "(1)" : "" )} {{ private int Handle(Ping request) => 1; }}",
+            cancellationToken
+        );
+
+        await Assert.That(Messages(diagnostics, "KRX027")).IsEquivalentTo([$"Instance handler class 'H' {what}{StateMessage}"]);
+        var diagnostic = diagnostics.Single();
+        await Assert.That(diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan)).IsEqualTo("H");
+    }
+
+    [Test]
+    [Arguments("public sealed partial class H(IOrders orders) { public IOrders Orders { get; init; } = orders; private int Handle(Ping request) => 1; }")]
+    [Arguments("public sealed partial class H(IOrders orders) { private readonly IOrders _orders = orders; private int Handle(Ping request) => _orders is null ? 0 : 1; }")]
+    [Arguments("public sealed partial class H { private static int _calls; public static int Calls { get; set; } private int Handle(Ping request) => Interlocked.Increment(ref _calls) + Calls; }")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) => Read(in count) + count; private static int Read(in int value) => value; }")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) { var f = (int count) => count++; return f(count); } }")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) { var total = count; foreach (var count2 in new[] { 1 }) { total += count2; } return total; } private static int Local() { int count = 0; count++; return count; } }")]
+    [Arguments("public sealed class Box { public int count; } public sealed partial class H(int count) { private int Handle(Ping request) => new Box { count = count }.count; }")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) => count; public int Count => count; }")]
+    [Arguments("public partial class H { private int _count; private static int Handle(Ping request) => 1; }")]
+    [Arguments("public sealed partial class H(int count) { private readonly int _x = count++; private int Handle(Ping request) => _x; }")]
+    [Arguments("public sealed partial class H(int count) { public int First { get; } = count++; private int Handle(Ping request) => First; }")]
+    [Arguments("public sealed partial class H { public event EventHandler? Changed { add { } remove { } } private int Handle(Ping request) => 1; }")]
+    [Arguments("public sealed partial class H { public static event EventHandler? Changed; private int Handle(Ping request) => Changed is null ? 0 : 1; }")]
+    public async Task KRX027_Is_Not_Reported(string source, CancellationToken cancellationToken)
+    {
+        // An init property, a readonly field, static members (OQ-104), a parameter only read or passed as 'in', a lambda parameter or a local
+        // with the parameter's name, a member of another object in an initializer, a static handler's class (KRX027 is about instances a host
+        // shares; a static handler's class is not constructed by its own host), a parameter written only in a field or property initializer
+        // (which runs once, while the instance is constructed, and does not capture it), and an event with explicit accessors or a static one.
+        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Services + "public sealed record Ping : IRequest<int>; " + source, cancellationToken);
+
+        await Assert.That(Ids(diagnostics)).IsEmpty();
+    }
+
+    [Test]
+    public async Task KRX027_Is_Not_Reported_For_A_Base_Class_In_A_Referenced_Assembly(CancellationToken cancellationToken)
+    {
+        // Only a base declared in the same compilation, which its author can change there (ADR, KRX027).
+        var bases = await CompileLibraryAsync("Bases", "namespace Bases; public abstract class Base { protected int Seen; public int Count { get; set; } }", cancellationToken, kind: LibraryKind.Plain);
+        var result = await Builder.AddCompilationReferences(bases)
+                                  .WithAnalyzer<HandlerAnalyzer>()
+                                  .AddSources(Usings + "public sealed record Ping : IRequest<int>; public sealed partial class H : Bases.Base { private int Handle(Ping request) => 1; }")
+                                  .Build()
+                                  .GenerateAsync(cancellationToken);
+
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+    }
+
+    [Test]
+    public async Task KRX027_Names_A_Base_Member_That_Shadows_A_Primary_Constructor_Parameter(CancellationToken cancellationToken)
+    {
+        // CS9179: 'count' in the member binds to the base's field, not to the parameter, so KRX027 reports the inherited field (the state the
+        // member writes) and not the parameter.
+        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
+            "public sealed record Ping : IRequest<int>; public abstract class Base { protected int count; } public sealed partial class H(int count) : Base { private int Handle(Ping request) => count++; }",
+            cancellationToken
+        );
+
+        await Assert.That(Messages(diagnostics, "KRX027")).IsEquivalentTo([$"Instance handler class 'H' inherits the non-readonly field 'count' from 'Base'{StateMessage}"]);
+    }
+
+    [Test]
+    [Arguments("public sealed partial class H { private int _count; private int Handle(Ping request) => ++_count; }", "declares the non-readonly field '_count'")]
+    [Arguments("public sealed partial class H(int count) { private int Handle(Ping request) => count += 1; }", "writes its primary-constructor parameter 'count' in a member, which makes it a field every call shares")]
+    [Arguments("public sealed partial class H(IOrders orders) { internal int Calls { get; set; } private int Handle(Ping request) => orders is null ? 0 : ++Calls; }", "declares the settable property 'Calls'")]
+    [Arguments("public sealed partial class H { internal H(IOrders orders) { _orders = orders; } private readonly IOrders _orders; private int Handle(Ping request) => _orders is null ? 0 : 1; }", null)]
+    [Arguments("public sealed partial class H(int count) { private readonly int _x = count++; private int Handle(Ping request) => _x; }", null)]
+    public async Task KRX027_In_A_Host(string source, string? what, CancellationToken cancellationToken)
+    {
+        // The same rule in a host, which composes the handler (an internal constructor is allowed there): a warning, so the host still
+        // compiles.
+        var result = await Builder.WithGenerator<HostGenerator>()
+                                  .WithKeryxHost()
+                                  .WithAnalyzer<HandlerAnalyzer>()
+                                  .AddSources(Usings + Services + "public sealed record Ping : IRequest<int>; " + source)
+                                  .Build()
+                                  .GenerateAsync(cancellationToken);
+        var diagnostics = result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics;
+
+        await Assert.That(Messages(diagnostics, "KRX027")).IsEquivalentTo(what is null ? (string[])[] : [$"Instance handler class 'H' {what}{StateMessage}"]);
+        await Assert.That(Ids(diagnostics).Where(static id => id != "KRX027")).IsEmpty();
         await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.ToString())).IsEmpty();
     }
 }

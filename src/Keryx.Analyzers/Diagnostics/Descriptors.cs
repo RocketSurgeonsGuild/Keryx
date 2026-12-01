@@ -285,12 +285,12 @@ internal static class Descriptors
 
     public static readonly DiagnosticDescriptor DisposableHandlerClass = new(
         "KRX025",
-        "Handler class is disposable",
-        "Handler class '{0}' implements '{1}'; a handler class is stateless and is never disposed, so inject the disposable service instead",
+        "Static handler's class is disposable",
+        "Handler class '{0}' implements '{1}'; a static handler's class is stateless and is never disposed, so inject the disposable service instead, or make 'Handle' an instance method (an instance handler class may be disposable)",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx never disposes a handler object: a host calls its own handlers through a static entry without constructing them, and constructs a referenced handler with new in a pipeline context that nothing disposes. A handler class that implements IDisposable or IAsyncDisposable, directly or through a base type or interface, would leak what it holds. Inject the disposable service into the handler method instead; the container that created it disposes it.",
+        description: "Keryx never disposes the object of a static handler's class: a host calls its own static handlers through a static entry without constructing them, and constructs a referenced one with new in a pipeline context that does not dispose it. Such a class that implements IDisposable or IAsyncDisposable, directly or through a base type or interface, would leak what it holds. Inject the disposable service into the handler method instead; the container that created it disposes it. An instance handler class (an instance Handle with constructor injection) may be disposable: the host disposes each instance it builds with the scope.",
         helpLinkUri: HelpLinkBase + "krx025"
     );
 
@@ -303,6 +303,17 @@ internal static class Descriptors
         isEnabledByDefault: true,
         description: "An instance handler method takes only its request or notification and an optional CancellationToken. Its services are its class's constructor parameters: the pipeline context resolves them once per scope and constructs the class, and the generated InvokeAsync(request, cancellationToken), which referencing hosts and unit tests call, has no slot for method services. Move the parameter to the constructor, or make the handler static to inject it into the method.",
         helpLinkUri: HelpLinkBase + "krx026"
+    );
+
+    public static readonly DiagnosticDescriptor MutableInstanceHandlerState = new(
+        "KRX027",
+        "Instance handler class has mutable state",
+        "Instance handler class '{0}' {1}; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A host's pipeline context builds an instance handler class once per scope and pipeline and uses that instance for every call of the pipeline in the scope, concurrent calls included; one without constructor parameters is one instance for the whole process. Under concurrent first use its constructor can run twice. A non-readonly instance field, a field-like instance event, an instance property with a set accessor (init is fine) or a primary-constructor parameter that a member body writes (outside a field or property initializer) is state those calls share. Keep per-call state in locals of Handle, and make the class hold only what its constructor assigns. Static members are not reported.",
+        helpLinkUri: HelpLinkBase + "krx027"
     );
 
     public static readonly DiagnosticDescriptor UnhandledRequestInHost = new(
