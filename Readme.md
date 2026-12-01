@@ -485,8 +485,9 @@ order notifications and their handlers, and a global behavior) and [samples/host
 
 ## Diagnostics
 
-Every diagnostic links here. KRX001, KRX005 (within one assembly), KRX008 (within one assembly) and KRX022 need the whole compilation:
-the IDE shows them with full-solution analysis on, and every build reports them. KRX010 and KRX020 are retired.
+Every diagnostic links here. KRX005 (within one assembly), KRX008 (within one assembly) and KRX022 need the whole compilation: the IDE
+shows them with full-solution analysis on, and every build reports them. KRX001 is reported live, on the request, as you type. KRX010
+and KRX020 are retired.
 
 | ID                             | Severity | Meaning                                                                                                                                                        |
 | ------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

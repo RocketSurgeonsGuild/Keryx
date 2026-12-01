@@ -23,7 +23,45 @@ public class CompilationRuleTests : AnalyzerTest
         var diagnostics = await AnalyzeAsync<MissingHandlerAnalyzer>(source, cancellationToken, host: host);
 
         await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX001"]);
-        await Assert.That(diagnostics[0].Descriptor.CustomTags).Contains("CompilationEnd");
+        // Reported live: the IDE shows it without full-solution analysis.
+        await Assert.That(diagnostics[0].Descriptor.CustomTags).DoesNotContain(WellKnownDiagnosticTags.CompilationEnd);
+    }
+
+    [Test]
+    [Arguments("", true)]
+    [Arguments("public partial class Handlers { private static int Handle(Outer.Ping request) => 1; }", false)]
+    [Arguments("public partial class Handlers { private static ValueTask<int> HandleAsync(Outer.Ping request) => default; }", false)]
+    // A broken candidate (KRX002) still counts, so the request is not also KRX001.
+    [Arguments("public class Handlers { public int Handle(Outer.Ping request) => 1; }", false)]
+    // Handle methods that take something else do not count.
+    [Arguments("public partial class Handlers { private static int Handle(int request) => 1; }", true)]
+    public async Task KRX001_Is_Reported_From_The_Request_Document_Alone(string handlerSource, bool reported, CancellationToken cancellationToken)
+    {
+        // The IDE analyses one document at a time and runs no compilation-end action there: KRX001 must come from the request's document,
+        // whichever document holds the handler.
+        var requestTree = CSharpSyntaxTree.ParseText(
+            Usings + "public partial class Outer { public sealed record Ping : IRequest<int>; }",
+            new CSharpParseOptions(LanguageVersion.Latest),
+            "Request.cs",
+            cancellationToken: cancellationToken
+        );
+        var handlerTree = CSharpSyntaxTree.ParseText(Usings + handlerSource, new CSharpParseOptions(LanguageVersion.Latest), "Handler.cs", cancellationToken: cancellationToken);
+        var compilation = CSharpCompilation.Create(
+            "Sample",
+            [requestTree, handlerTree],
+            [
+                .. TestReferences.Framework,
+                TestReferences.ComponentModel,
+                MetadataReference.CreateFromFile(typeof(Unit).Assembly.Location),
+                MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute).Assembly.Location),
+            ],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)
+        );
+        var analyzers = compilation.WithAnalyzers([new MissingHandlerAnalyzer()]);
+
+        var diagnostics = await analyzers.GetAnalyzerSemanticDiagnosticsAsync(compilation.GetSemanticModel(requestTree), filterSpan: null, cancellationToken);
+
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(reported ? (string[])["KRX001"] : []);
     }
 
     [Test]
