@@ -22,7 +22,7 @@ using System.Threading;
 
 namespace Sample
 {
-    public partial class ListNamesHandler2
+    public static partial class ListNamesHandler2
     {
         private static IAsyncEnumerable<string> Handle(ListNames request, CancellationToken ct) => throw new NotImplementedException();
     }

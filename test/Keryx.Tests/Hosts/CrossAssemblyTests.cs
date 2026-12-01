@@ -195,6 +195,314 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Source(result, HostEmitter.ServiceCollectionExtensionsHintName)).DoesNotContain("CreateOrderHandler");
     }
 
+    /// <summary>
+    ///     <see cref="Orders" /> with its injecting handlers written as static containers (owner decisions 69 and 70): the request handler
+    ///     <c>CreateOrderHandler</c> and the polymorphic notification handler <c>AuditEvents</c> get a generated <c>Invoker</c>, which their
+    ///     manifest entries name.
+    /// </summary>
+    private static readonly string StaticOrders = Orders.Replace("public partial class CreateOrderHandler", "public static partial class CreateOrderHandler", StringComparison.Ordinal)
+                                                        .Replace("public partial class AuditEvents", "public static partial class AuditEvents", StringComparison.Ordinal);
+
+    [Test]
+    public async Task A_Referenced_Static_Container_Is_Composed_As_A_Referenced_Handler_Class_Is(CancellationToken cancellationToken)
+    {
+        // Owner decision 70: a host constructs a referenced static container's Invoker exactly as it constructs a referenced handler class.
+        // The host generated over the static containers is the one generated over the classes, but for the class it constructs, so the
+        // manifest and the host's referenced-handler path are unchanged and a host built before static containers composes them the same.
+        // Then the static containers run as the classes do.
+        await Assert.That(StaticOrders).Contains("public static partial class CreateOrderHandler");
+        await Assert.That(StaticOrders).Contains("public static partial class AuditEvents");
+        var contracts = await CompileLibraryAsync("Contracts", Contracts, cancellationToken);
+        var orders = await CompileLibraryAsync("Orders", StaticOrders, cancellationToken, references: [contracts]);
+        var classOrders = await CompileLibraryAsync("Orders", Orders, cancellationToken, references: [contracts], ownLoadContext: true);
+        var ordersAssembly = orders.Assembly!;
+        await Assert.That(ordersAssembly.GetType("Orders.CreateOrderHandler+Invoker")).IsNotNull();
+        await Assert.That(ordersAssembly.GetType("Orders.AuditEvents+Invoker")).IsNotNull();
+
+        var result = await HostBuilder.AddCompilationReferences(contracts, orders).AddSources(Usings + Host).Build().GenerateAsync(cancellationToken);
+        var classResult = await GenerateAsync(Host, [contracts, classOrders], cancellationToken, ownLoadContext: true);
+        result.AssertCompilationWasSuccessful();
+        classResult.AssertCompilationWasSuccessful();
+        await Assert.That(Diagnostics(result)).IsEquivalentTo(Diagnostics(classResult));
+        foreach (var hint in (string[])[HostEmitter.MediatorHintName, HostEmitter.ServiceCollectionExtensionsHintName])
+        {
+            var composed = Source(result, hint);
+            await Assert.That(composed.Replace("global::Orders.CreateOrderHandler.Invoker", "global::Orders.CreateOrderHandler", StringComparison.Ordinal)
+                                      .Replace("global::Orders.AuditEvents.Invoker", "global::Orders.AuditEvents", StringComparison.Ordinal))
+                        .IsEqualTo(Source(classResult, hint));
+        }
+
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("Handler = new global::Orders.CreateOrderHandler.Invoker(Service0);");
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("new global::Orders.AuditEvents.Invoker(");
+
+        var host = result.Assembly!;
+        var journal = Create(host, "Sample.Journal");
+        await using var provider = BuildProvider(host, services => services.AddScoped(ordersAssembly.GetType("Orders.IJournal", throwOnError: true)!, _ => journal));
+        await using var scope = provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var created = await mediator.Send((IRequest<int>)Create(ordersAssembly, "Orders.CreateOrder", "abc"), cancellationToken);
+        await mediator.Publish((INotification)Create(contracts.Assembly!, "Contracts.OrderPlaced", "o1"), cancellationToken);
+        await mediator.Publish((INotification)Create(host, "Sample.Shipped", "s1"), cancellationToken);
+
+        await Assert.That(created).IsEqualTo(6);
+        await Assert.That(Entries(journal))
+                    .IsEquivalentTo(
+                         ["before CreateOrder", "handle abc", "after CreateOrder", "host o1", "audit o1", "host s1", "audit s1"],
+                         TUnit.Assertions.Enums.CollectionOrdering.Matching
+                     );
+    }
+
+    /// <summary>
+    ///     Static containers' notification and request handlers, to test how a host names them (OQ-100): <c>A</c> also nests a handler class
+    ///     <c>A.Inner</c>, whose name sorts between <c>A</c> and <c>A.Invoker</c>.
+    /// </summary>
+    private const string NamingLibrary = """
+        using System.Threading.Tasks;
+        using Keryx;
+
+        namespace Lib;
+
+        public interface IJournal { void Write(string entry); }
+
+        public sealed record Rang : INotification;
+
+        public static partial class A
+        {
+            private static ValueTask Handle(Rang notification, IJournal journal)
+            {
+                journal.Write("A");
+                return default;
+            }
+
+            public partial class Inner
+            {
+                private static ValueTask Handle(Rang notification, IJournal journal)
+                {
+                    journal.Write("A.Inner");
+                    return default;
+                }
+            }
+        }
+
+        public static partial class B
+        {
+            private static ValueTask Handle(Rang notification, IJournal journal)
+            {
+                journal.Write("B");
+                return default;
+            }
+        }
+
+        public static partial class C
+        {
+            private static ValueTask Handle(Rang notification, IJournal journal)
+            {
+                journal.Write("C");
+                return default;
+            }
+        }
+
+        public static partial class Get
+        {
+            public sealed record Query : IRequest<string>;
+
+            private static string Handle(Query request, IJournal journal) => "get";
+        }
+
+        public static partial class Put
+        {
+            public sealed record Command : IRequest<string>;
+
+            private static string Handle(Command request, IJournal journal) => "put";
+        }
+        """;
+
+    [Test]
+    public async Task The_Handler_Order_Breaks_A_Tie_By_A_Static_Containers_Name(CancellationToken cancellationToken)
+    {
+        // OQ-100: handlers with the same [HandlerOrder] run in ordinal order of their fully qualified class names, and a referenced static
+        // container's handler sorts by its container, Lib.A, not by the Invoker its manifest names, Lib.A.Invoker, which would sort after
+        // Lib.A.Inner.
+        var library = await CompileLibraryAsync("Lib", NamingLibrary, cancellationToken);
+        var host = await CompileHostAsync(
+            "namespace Sample;\n\npublic sealed class Journal : Lib.IJournal { public List<string> Entries { get; } = new(); public void Write(string entry) => Entries.Add(entry); }\n",
+            cancellationToken,
+            library
+        );
+        var journal = Create(host, "Sample.Journal");
+        await using var provider = BuildProvider(host, services => services.AddScoped(library.Assembly!.GetType("Lib.IJournal", throwOnError: true)!, _ => journal));
+        await using var scope = provider.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<IMediator>().Publish((INotification)Create(library.Assembly!, "Lib.Rang"), cancellationToken);
+
+        await Assert.That(Entries(journal)).IsEquivalentTo(["A", "A.Inner", "B", "C"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task ExcludeHandler_Names_A_Referenced_Static_Containers_Handler_By_Its_Container_Or_Its_Invoker(CancellationToken cancellationToken)
+    {
+        // OQ-100: an ExcludeHandler naming a referenced static container or its generated Invoker matches the handler. A notification handler
+        // is excluded either way (no KRX036); a request handler is KRX039 either way and stays.
+        var library = await CompileLibraryAsync("Lib", NamingLibrary, cancellationToken);
+        var result = await GenerateAsync(
+            """
+            [assembly: ExcludeHandler(typeof(Lib.B))]
+            [assembly: ExcludeHandler(typeof(Lib.C.Invoker))]
+            [assembly: ExcludeHandler(typeof(Lib.Get))]
+            [assembly: ExcludeHandler(typeof(Lib.Put.Invoker))]
+
+            namespace Sample;
+            """,
+            [library],
+            cancellationToken
+        );
+
+        // KRX039 is the generator's error; the generated code itself compiles.
+        await Assert.That(result.FinalCompilation.GetDiagnostics(cancellationToken).Where(static d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+        await Assert.That(Diagnostics(result).Order(StringComparer.Ordinal))
+                    .IsEquivalentTo(
+                         [
+                             "KRX039: [assembly: ExcludeHandler(typeof(Get))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(Put.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                         ],
+                         TUnit.Assertions.Enums.CollectionOrdering.Matching
+                     );
+        var mediator = Source(result, HostEmitter.MediatorHintName);
+        await Assert.That(mediator).Contains("new global::Lib.A.Invoker(");
+        await Assert.That(mediator).Contains("global::Lib.A.Inner(");
+        await Assert.That(mediator).DoesNotContain("global::Lib.B.");
+        await Assert.That(mediator).DoesNotContain("global::Lib.C.");
+        await Assert.That(mediator).Contains("new global::Lib.Get.Invoker(");
+        await Assert.That(mediator).Contains("new global::Lib.Put.Invoker(");
+    }
+
+    [Test]
+    public async Task KRX039_For_A_Hosts_Own_Static_Container_Named_By_Its_Invoker(CancellationToken cancellationToken)
+    {
+        // OQ-100: the host's own static container's request handler is named by the container or by the Invoker generated in the host too;
+        // either way KRX039, and the handler stays.
+        var result = await GenerateAsync(
+            """
+            [assembly: ExcludeHandler(typeof(Sample.Own))]
+            [assembly: ExcludeHandler(typeof(Sample.OwnStream.Invoker))]
+
+            namespace Sample;
+
+            public interface IClock { }
+
+            public static partial class Own
+            {
+                public sealed record Query : IRequest<int>;
+
+                private static int Handle(Query request, IClock clock) => 1;
+            }
+
+            public static partial class OwnStream
+            {
+                public sealed record Query : IStreamRequest<int>;
+
+                private static IAsyncEnumerable<int> Handle(Query request, IClock clock) => null!;
+            }
+            """,
+            [],
+            cancellationToken
+        );
+
+        // KRX039 is the generator's error; the generated code itself compiles.
+        await Assert.That(result.FinalCompilation.GetDiagnostics(cancellationToken).Where(static d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+        await Assert.That(Diagnostics(result).Order(StringComparer.Ordinal))
+                    .IsEquivalentTo(
+                         [
+                             "KRX039: [assembly: ExcludeHandler(typeof(Own))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(OwnStream.Invoker))] names a stream request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                         ],
+                         TUnit.Assertions.Enums.CollectionOrdering.Matching
+                     );
+        var mediator = Source(result, HostEmitter.MediatorHintName);
+        await Assert.That(mediator).Contains("global::Sample.Own.__keryx_InvokeAsync(");
+        await Assert.That(mediator).Contains("global::Sample.OwnStream.__keryx_InvokeAsync(");
+    }
+
+    [Test]
+    public async Task KRX036_For_A_Hosts_Own_Static_Containers_Notification_Handler_Named_By_Its_Invoker(CancellationToken cancellationToken)
+    {
+        // OQ-105: naming the host's own static container's Invoker is naming the container. For a notification handler that is KRX036, as
+        // naming any of the host's own notification handlers is (OQ-45): the operand is still an error type while the host composes, its
+        // display is the source's, and the generated code compiles. The handler stays in its publish pipeline.
+        var result = await GenerateAsync(
+            """
+            [assembly: ExcludeHandler(typeof(Sample.OnRung.Invoker))]
+
+            namespace Sample;
+
+            public interface IClock { }
+
+            public sealed record Rung : INotification;
+
+            public static partial class OnRung
+            {
+                private static ValueTask Handle(Rung notification, IClock clock) => default;
+            }
+            """,
+            [],
+            cancellationToken
+        );
+
+        await Assert.That(result.FinalCompilation.GetDiagnostics(cancellationToken).Where(static d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+        await Assert.That(Diagnostics(result))
+                    .IsEquivalentTo(["KRX036: [assembly: ExcludeHandler(typeof(OnRung.Invoker))] has no effect, because 'OnRung.Invoker' is not part of any pipeline in this host"]);
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("global::Sample.OnRung.__keryx_InvokeAsync(");
+    }
+
+    [Test]
+    public async Task ExcludeHandler_Naming_A_Static_Containers_Handler_Both_Ways_Is_Not_KRX036(CancellationToken cancellationToken)
+    {
+        // OQ-100 and OQ-105: the container and its Invoker name the same handler, so when a host names it both ways, both exclusions are
+        // used and neither is KRX036. A referenced notification handler is excluded; a request handler, referenced or the host's own, gets
+        // KRX039 on each of the two exclusions and stays.
+        var library = await CompileLibraryAsync("Lib", NamingLibrary, cancellationToken);
+        var result = await GenerateAsync(
+            """
+            [assembly: ExcludeHandler(typeof(Lib.C))]
+            [assembly: ExcludeHandler(typeof(Lib.C.Invoker))]
+            [assembly: ExcludeHandler(typeof(Lib.Get))]
+            [assembly: ExcludeHandler(typeof(Lib.Get.Invoker))]
+            [assembly: ExcludeHandler(typeof(Sample.OwnGet))]
+            [assembly: ExcludeHandler(typeof(Sample.OwnGet.Invoker))]
+
+            namespace Sample;
+
+            public interface IClock { }
+
+            public static partial class OwnGet
+            {
+                public sealed record Query : IRequest<int>;
+
+                private static int Handle(Query request, IClock clock) => 1;
+            }
+            """,
+            [library],
+            cancellationToken
+        );
+
+        await Assert.That(result.FinalCompilation.GetDiagnostics(cancellationToken).Where(static d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+        await Assert.That(Diagnostics(result).Order(StringComparer.Ordinal))
+                    .IsEquivalentTo(
+                         [
+                             "KRX039: [assembly: ExcludeHandler(typeof(Get))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(Get.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(OwnGet))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(OwnGet.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                         ],
+                         TUnit.Assertions.Enums.CollectionOrdering.Matching
+                     );
+        var mediator = Source(result, HostEmitter.MediatorHintName);
+        await Assert.That(mediator).DoesNotContain("global::Lib.C.");
+        await Assert.That(mediator).Contains("new global::Lib.A.Invoker(");
+        await Assert.That(mediator).Contains("new global::Lib.Get.Invoker(");
+        await Assert.That(mediator).Contains("global::Sample.OwnGet.__keryx_InvokeAsync(");
+    }
+
     [Test]
     public async Task KRX035_Lists_The_Referenced_Global_Behaviors_And_Their_Assembly(CancellationToken cancellationToken)
     {
@@ -566,7 +874,11 @@ public class CrossAssemblyTests : HostTest
         await AssertWithoutLocationAsync(HostDiagnostics(result));
     }
 
-    /// <summary>An app host: one request whose handler is internal (no manifest entry), one whose handler is public.</summary>
+    /// <summary>
+    ///     An app host: one request whose handler is internal (no manifest entry), one whose handler is public, and a public static container
+    ///     whose handler injects a service, which has both the app host's static entry and the public generated <c>Invoker</c> (owner
+    ///     decision 70).
+    /// </summary>
     private const string AppHost = """
         using Keryx;
 
@@ -577,6 +889,15 @@ public class CrossAssemblyTests : HostTest
 
         public sealed record Visible : IRequest<int>;
         public static partial class VisibleHandler { private static int Handle(Visible request) => 2; }
+
+        public interface IAnswer { int Value { get; } }
+
+        public static partial class Answered
+        {
+            public sealed record Query : IRequest<int>;
+
+            private static int Handle(Query request, IAnswer answer) => answer.Value;
+        }
         """;
 
     [Test]
@@ -593,6 +914,39 @@ public class CrossAssemblyTests : HostTest
         var mediator = Source(result, HostEmitter.MediatorHintName);
         await Assert.That(mediator).Contains("Send(global::App.Visible request");
         await Assert.That(mediator).DoesNotContain("Hidden");
+    }
+
+    [Test]
+    public async Task A_Test_Host_Constructs_An_App_Hosts_Static_Container_Invoker(CancellationToken cancellationToken)
+    {
+        // Owner decision 70: the app host's own static container is called through its static entry there, and its Invoker, generated in
+        // every assembly and public, is what the app host's manifest names, so a test host that references the app host constructs the
+        // Invoker as it constructs any referenced handler, with the service it resolves. Hidden's handler is public here, so the test host
+        // has no KRX030 and compiles.
+        var app = await CompileLibraryAsync(
+            "App",
+            AppHost.Replace("internal static partial class HiddenHandler", "public static partial class HiddenHandler", StringComparison.Ordinal),
+            cancellationToken,
+            kind: LibraryKind.Host
+        );
+        await Assert.That(app.Assembly!.GetType("App.Answered+Invoker", throwOnError: true)!.IsNestedPublic).IsTrue();
+
+        var result = await HostBuilder.AddCompilationReferences(app)
+                                      .AddSources(Usings + "namespace Sample;\n\npublic sealed class Answer : App.IAnswer { public int Value => 42; }\n")
+                                      .Build()
+                                      .GenerateAsync(cancellationToken);
+        result.AssertCompilationWasSuccessful();
+
+        var mediator = Source(result, HostEmitter.MediatorHintName);
+        await Assert.That(mediator).Contains("new global::App.Answered.Invoker(");
+        await Assert.That(mediator).DoesNotContain("global::App.Answered.__keryx_InvokeAsync");
+
+        var host = result.Assembly!;
+        await using var provider = BuildProvider(host, services => services.AddSingleton(app.Assembly!.GetType("App.IAnswer", throwOnError: true)!, Create(host, "Sample.Answer")));
+        await using var scope = provider.CreateAsyncScope();
+        var answered = await scope.ServiceProvider.GetRequiredService<IMediator>().Send((IRequest<int>)Create(app.Assembly!, "App.Answered+Query"), cancellationToken);
+
+        await Assert.That(answered).IsEqualTo(42);
     }
 
     [Test]
@@ -1145,6 +1499,53 @@ public class CrossAssemblyTests : HostTest
     }
 
     [Test]
+    public async Task KRX009_Names_A_Referenced_Static_Containers_Handler_By_Its_Container(CancellationToken cancellationToken)
+    {
+        // OQ-100: the manifest names a static container's generated Invoker (owner decision 70), and the host names the handler by its
+        // container, as the library's own KRX009 would: 'NameHandler.Handle', not 'NameHandler.Invoker.Handle'.
+        var contractsV1 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface ITagged { } public abstract class Base : ITagged { }", cancellationToken);
+        var contractsV2 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface ITagged { } public abstract class Base { }", cancellationToken, ownLoadContext: true);
+        var library = await CompileLibraryAsync(
+            "Lib",
+            """
+            using System;
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Keryx;
+
+            namespace Lib;
+
+            [RequestBehavior]
+            public static class Tagged
+            {
+                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                    where TRequest : IRequest<TResponse>, Contracts.ITagged
+                    where TNext : struct, INext<TResponse> =>
+                    next.InvokeAsync(cancellationToken);
+            }
+
+            public sealed class GetName : Contracts.Base, IRequest<string>;
+
+            public static partial class NameHandler
+            {
+                [Behavior(typeof(Tagged))]
+                private static string Handle(GetName request, IServiceProvider services) => "name";
+            }
+            """,
+            cancellationToken,
+            references: [contractsV1]
+        );
+        await Assert.That(library.Assembly!.GetType("Lib.NameHandler+Invoker")).IsNotNull();
+
+        var result = await HostBuilder.AddCompilationReferences(contractsV2, library).AddSources(Usings + "namespace Sample;").Build().GenerateAsync(cancellationToken);
+
+        var diagnostics = HostDiagnostics(result).ToArray();
+        await Assert.That(diagnostics.Select(static d => d.GetMessage(CultureInfo.InvariantCulture)))
+                    .IsEquivalentTo(["Behavior 'Tagged' does not fit 'NameHandler.Handle': 'GetName' does not satisfy the constraint 'TRequest : ITagged'"]);
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("new global::Lib.NameHandler.Invoker(");
+    }
+
+    [Test]
     public async Task KRX009_For_A_Behavior_On_A_Referenced_Notification_Type_That_No_Longer_Fits(CancellationToken cancellationToken)
     {
         // OQ-55: Contracts was built against a Behaviors assembly whose Tagged fit every notification; the Behaviors assembly the host
@@ -1422,7 +1823,10 @@ public class CrossAssemblyTests : HostTest
         var model = new ReferencedAssemblyModel(
             "Lib",
             1,
-            Array(new ReferencedHandlerModel(reference, ping, Analyzers.Handlers.HandlerKind.Notification, Array(audit), 3, true)),
+            Array(
+                new ReferencedHandlerModel(reference, ping, Analyzers.Handlers.HandlerKind.Notification, Array(audit), 3, true),
+                new ReferencedHandlerModel(ping with { MetadataName = "Lib.Audit+Invoker" }, ping, Analyzers.Handlers.HandlerKind.Notification, Array<KeryxTypeReference>(), 0, false, ping with { MetadataName = "Lib.Audit" })
+            ),
             Array(audit),
             Array(ping),
             Array(audit)

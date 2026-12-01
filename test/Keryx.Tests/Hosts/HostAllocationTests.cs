@@ -39,6 +39,7 @@ public class HostAllocationTests : HostTest
                 var add = new Add(1, 2);
                 var echo = new Echo("echo");
                 var count = new Count(1);
+                var staticCount = new StaticCount(1);
                 var tick = new Tick(1);
                 var name = new Name(1);
                 var touch = new Touch();
@@ -54,6 +55,7 @@ public class HostAllocationTests : HostTest
                     ["typed class, value response, static handler"] = Region(() => mediator.Send(add)),
                     ["typed class, reference response, injected handler"] = Region(() => mediator.Send(echo)),
                     ["typed class, value response, injected handler"] = Region(() => mediator.Send(count)),
+                    ["typed class, value response, injected static container"] = Region(() => mediator.Send(staticCount)),
                     ["typed struct, value response, injected handler"] = Region(() => mediator.Send(tick)),
                     ["typed struct, reference response, static handler"] = Region(() => mediator.Send(name)),
                     ["typed IRequest, void handler"] = Region(() => mediator.Send(touch)),
@@ -62,6 +64,7 @@ public class HostAllocationTests : HostTest
                     ["generic class, value response, static handler"] = Region(() => sender.Send(add)),
                     ["generic class, reference response, injected handler"] = Region(() => sender.Send(echo)),
                     ["generic class, value response, injected handler"] = Region(() => sender.Send(count)),
+                    ["generic class, value response, injected static container"] = Region(() => sender.Send(staticCount)),
                     ["generic IRequest, void handler"] = Region(() => sender.Send(touch)),
                     ["generic IRequest, completed ValueTask handler"] = Region(() => sender.Send(done)),
                     ["typed sealed case of an abstract request base"] = Region(() => mediator.Send((Case)@case)),
@@ -119,6 +122,10 @@ public class HostAllocationTests : HostTest
         public sealed record Count(int Value) : IRequest<int>;
         public partial class CountHandler { private static int Handle(Count request, Clock clock) => request.Value + 1; }
 
+        /// <summary>A static container whose handler injects a service (owner decision 69): the host calls its static entry.</summary>
+        public sealed record StaticCount(int Value) : IRequest<int>;
+        public static partial class StaticCountHandler { private static int Handle(StaticCount request, Clock clock) => request.Value + 1; }
+
         public readonly record struct Tick(int Value) : IRequest<int>;
         public partial class TickHandler { private static int Handle(Tick request, Clock clock) => request.Value + 1; }
 
@@ -154,7 +161,7 @@ public class HostAllocationTests : HostTest
 
         var allocated = Call<Dictionary<string, long>>(host, "Sample.Probe", "Measure", scope.ServiceProvider);
 
-        await Assert.That(allocated.Count).IsEqualTo(19);
+        await Assert.That(allocated.Count).IsEqualTo(21);
         foreach (var (scenario, bytes) in allocated)
         {
             await Assert.That(bytes).IsEqualTo(0L).Because(scenario);
@@ -376,7 +383,7 @@ public class HostAllocationTests : HostTest
 
     /// <summary>
     ///     Requests whose contexts each hold one scoped <c>Clock</c>: <c>Handled</c>'s for its handler (the host's own, called through its
-    ///     static entry), <c>Behaved</c>'s for its behavior, <c>Both</c>'s for its handler and its behavior, which share it (owner decision
+    ///     static entry), <c>StaticHandled</c>'s for its static container's handler (also through its static entry), <c>Behaved</c>'s for its behavior, <c>Both</c>'s for its handler and its behavior, which share it (owner decision
     ///     43); and notifications whose contexts hold one: <c>Rung</c>'s for its one handler, <c>Rang</c>'s for its two handlers, which
     ///     share it. A ping without a context is the baseline of a scope that resolves the mediator and sends.
     /// </summary>
@@ -390,6 +397,9 @@ public class HostAllocationTests : HostTest
 
         public sealed record Handled : IRequest<int>;
         public partial class HandledHandler { private static int Handle(Handled request, Clock clock) => 1; }
+
+        public sealed record StaticHandled : IRequest<int>;
+        public static partial class StaticHandledHandler { private static int Handle(StaticHandled request, Clock clock) => 1; }
 
         public sealed record Behaved : IRequest<int>;
         public static partial class BehavedHandler { [Behavior(typeof(Clocked))] private static int Handle(Behaved request) => 1; }
@@ -438,6 +448,7 @@ public class HostAllocationTests : HostTest
 
                 Region("ping", static mediator => mediator.Send(new Ping()));
                 Region("handler service", static mediator => mediator.Send(new Handled()));
+                Region("static container service", static mediator => mediator.Send(new StaticHandled()));
                 Region("behavior service", static mediator => mediator.Send(new Behaved()));
                 Region("shared by handler and behavior", static mediator => mediator.Send(new Both()));
                 Region("one handler", static mediator => Completed(mediator.Publish(new Rung())));
@@ -466,6 +477,25 @@ public class HostAllocationTests : HostTest
 
         await Assert.That(allocated["handler service"]).IsEqualTo(allocated["behavior service"]).Because(allocated.Of("handler service", "behavior service"));
         await Assert.That(allocated["handler service"]).IsGreaterThan(allocated["ping"]).Because(allocated.Of("handler service", "ping"));
+    }
+
+    [Test]
+    public async Task An_Own_Static_Container_With_Services_Costs_A_Scope_What_A_Behavior_With_Them_Costs(CancellationToken cancellationToken)
+    {
+        // Owner decision 70: the host's own static container is called through its static entry, like a non-static handler class (decision
+        // 44), so its generated Invoker is never constructed: a scope that sends it allocates exactly what one that sends a request whose
+        // handler class or behavior injects the Clock does.
+        var host = await CompileHostAsync(HandlerServices + ScopeWindows, cancellationToken);
+        await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
+
+        var allocated = new WindowSequences(Call<Dictionary<string, long[]>>(host, "Sample.HandlerProbe", "Measure", provider));
+
+        await Assert.That(allocated["static container service"])
+            .IsEqualTo(allocated["handler service"])
+            .Because(allocated.Of("static container service", "handler service"));
+        await Assert.That(allocated["static container service"])
+            .IsEqualTo(allocated["behavior service"])
+            .Because(allocated.Of("static container service", "behavior service"));
     }
 
     [Test]

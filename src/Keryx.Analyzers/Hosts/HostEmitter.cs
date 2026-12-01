@@ -1288,7 +1288,8 @@ internal sealed record HostComposition(
     /// <summary>
     ///     One pipeline per concrete notification type the host knows (declared in its source, or delivered to one of its handlers), ordered
     ///     by type: its notification behaviors sorted, and every handler that receives it (exact-type and polymorphic), ordered by
-    ///     <c>[HandlerOrder]</c>, then by the ordinal fully qualified handler class name (ADR 0001, Handler order).
+    ///     <c>[HandlerOrder]</c>, then by the ordinal fully qualified handler class name, a referenced static container's <c>Invoker</c> by
+    ///     its container's (ADR 0001, Handler order; OQ-100).
     /// </summary>
     private static ImmutableArray<NotificationPipeline> NotificationPipelines(
         HostHandlerModel[] all,
@@ -1307,7 +1308,7 @@ internal sealed record HostComposition(
         }
 
         var received = new Dictionary<string, List<NotificationHandlerPipeline>>(StringComparer.Ordinal);
-        foreach (var handler in handlers.OrderBy(static h => h.Order).ThenBy(static h => h.HandlerClass, StringComparer.Ordinal))
+        foreach (var handler in handlers.OrderBy(static h => h.Order).ThenBy(static h => h.SortName ?? h.HandlerClass, StringComparer.Ordinal))
         {
             foreach (var delivery in handler.Deliveries)
             {

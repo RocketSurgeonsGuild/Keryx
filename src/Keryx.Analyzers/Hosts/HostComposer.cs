@@ -118,16 +118,29 @@ internal static class HostComposer
 
             foreach (var handler in assembly.Handlers)
             {
-                if (handlerExclusions.FirstOrDefault(e => e.Class.Equals(handler.HandlerClass)) is { Model: { } excluded })
+                // A static container's handler is named by the container or by its generated Invoker, which the manifest names (OQ-100).
+                // Every exclusion that names the handler is used, so naming it both ways is not KRX036.
+                var request = handler.Kind is HandlerKind.Request or HandlerKind.Stream;
+                var excluded = false;
+                foreach (var (exclusion, excludedClass, _) in handlerExclusions)
                 {
-                    usedHandlerExclusions.Add(excluded.Operand);
-                    if (handler.Kind is not ( HandlerKind.Request or HandlerKind.Stream ))
+                    if (!excludedClass.Equals(handler.HandlerClass) && !excludedClass.Equals(handler.Container))
                     {
                         continue;
                     }
 
-                    // KRX039: the handler is composed as if the exclusion were not there.
-                    context.Report(Descriptors.ExcludedRequestHandler, excluded.Location, excluded.Display, handler.Kind == HandlerKind.Request ? "request" : "stream request");
+                    // KRX039 once per operand (a repeated identical operand is neither reported again nor unused): the handler is composed
+                    // as if the exclusion were not there (OQ-105).
+                    excluded = true;
+                    if (usedHandlerExclusions.Add(exclusion.Operand) && request)
+                    {
+                        context.Report(Descriptors.ExcludedRequestHandler, exclusion.Location, exclusion.Display, handler.Kind == HandlerKind.Request ? "request" : "stream request");
+                    }
+                }
+
+                if (excluded && !request)
+                {
+                    continue;
                 }
 
                 if (context.Resolve(handler, assembly.Name, out var target) is { } resolved)
@@ -187,20 +200,20 @@ internal static class HostComposer
 
             foreach (var (exclusion, _, type) in handlerExclusions)
             {
-                if (!SymbolEqualityComparer.Default.Equals(type, method.ContainingType))
+                // The class of the handler, or a static container's generated Invoker (OQ-100). The host's compilation does not hold the
+                // generated sources, so the host's own Invoker is still an error type here, named Invoker inside the container.
+                if (!SymbolEqualityComparer.Default.Equals(type, method.ContainingType) && !NamesOwnInvoker(type, method.ContainingType))
                 {
                     continue;
                 }
 
-                // Every entry naming this class has the same operand, so the first one decides (a repeated one is neither reported
-                // here nor as unused).
+                // KRX039 once per operand: the container and its Invoker each get it, and a repeated identical operand is neither
+                // reported again nor unused (OQ-105).
                 if (usedHandlerExclusions.Add(exclusion.Operand))
                 {
                     var stream = method.Parameters.Any(p => MessageType.Classify(p.Type, symbols).IsStream);
                     context.Report(Descriptors.ExcludedRequestHandler, exclusion.Location, exclusion.Display, stream ? "stream request" : "request");
                 }
-
-                break;
             }
         }
 
@@ -244,14 +257,17 @@ internal static class HostComposer
             }
 
             // KRX009 for the pairs that involve referenced behaviors: an attached behavior that does not fit the target as the host resolves
-            // it would otherwise drop out of the pipeline silently.
+            // it would otherwise drop out of the pipeline silently. It names a static container's handler by the container (OQ-100).
+            var target = HandlerAnalysis.IsStaticContainerInvoker(handler.Class)
+                ? handler.Class.ContainingType.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)
+                : display;
             foreach (var (behavior, reason) in HostModelFactory.UnfitAttachedBehaviors(handler.Behaviors, handler.Target, handler.Kind, catalog))
             {
                 context.Report(
                     Descriptors.BehaviorDoesNotFit,
                     null,
                     behavior.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat),
-                    display + ".Handle",
+                    target + ".Handle",
                     reason
                 );
             }
@@ -321,6 +337,17 @@ internal static class HostComposer
             context.Diagnostics.ToImmutableArray()
         );
     }
+
+    /// <summary>
+    ///     Whether an <c>ExcludeHandler</c> operand names the generated <c>Invoker</c> of one of the host's own static containers (OQ-100):
+    ///     a type named <c>Invoker</c> directly in the static handler class, an error type while the host composes (the handler generator's
+    ///     output is not in the host's compilation) or Keryx's generated class.
+    /// </summary>
+    private static bool NamesOwnInvoker(ITypeSymbol type, INamedTypeSymbol handlerClass) =>
+        handlerClass.IsStatic
+     && type is INamedTypeSymbol { Name: HandlerAnalysis.InvokerClassName } named
+     && SymbolEqualityComparer.Default.Equals(named.ContainingType ?? named.ContainingSymbol as INamedTypeSymbol, handlerClass)
+     && ( named.TypeKind == TypeKind.Error || HandlerAnalysis.IsStaticContainerInvoker(named) );
 
     /// <summary>
     ///     The concrete notification type one of the host's own handlers takes, when the host keeps the handler (it breaks no rule that stops

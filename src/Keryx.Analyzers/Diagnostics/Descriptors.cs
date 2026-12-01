@@ -171,16 +171,8 @@ internal static class Descriptors
         helpLinkUri: HelpLinkBase + "krx013"
     );
 
-    public static readonly DiagnosticDescriptor StaticHandlerClassWithDependencies = new(
-        "KRX014",
-        "Static handler class has injected parameters",
-        "'{0}' is static, but its handler injects {1}; remove 'static' so Keryx can generate a constructor",
-        Category,
-        DiagnosticSeverity.Error,
-        isEnabledByDefault: true,
-        description: "A static handler class is allowed only when the handler has no injected parameters, because the injected services are passed to a generated constructor.",
-        helpLinkUri: HelpLinkBase + "krx014"
-    );
+    // KRX014 ("static handler class has injected parameters") is retired: a static container may hold a handler that injects services,
+    // and the handler generator gives it a nested Invoker (owner decision 69).
 
     public static readonly DiagnosticDescriptor ReservedHandlerMember = new(
         "KRX015",
@@ -189,7 +181,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type.",
+        description: "Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type. In a static container whose handler injects services, Keryx generates a nested class named Invoker, so such a container declares no member named Invoker and is not named Invoker itself.",
         helpLinkUri: HelpLinkBase + "krx015"
     );
 

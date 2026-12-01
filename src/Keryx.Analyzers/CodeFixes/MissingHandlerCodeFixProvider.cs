@@ -15,8 +15,8 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 namespace Keryx.Analyzers.CodeFixes;
 
 /// <summary>
-///     KRX001 (ADR 0001, Code fixes): add a handler stub, next to a nested request, or in a new <c>{RequestName}Handler</c> class and file for
-///     a top-level one.
+///     KRX001 (ADR 0001, Code fixes): add a handler stub, next to a nested request, or in a new <c>{RequestName}Handler</c> static container
+///     (a <c>static partial</c> class, which may inject services through its handler, owner decisions 69 to 71) and file for a top-level one.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(MissingHandlerCodeFixProvider))]
 [Shared]
@@ -131,7 +131,7 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
         var name = UniqueName(request.Name + "Handler", ns, compilation, document.Project);
 
         var handlerClass = ClassDeclaration(name)
-                          .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.PartialKeyword)))
+                          .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword), Token(SyntaxKind.PartialKeyword)))
                           .WithMembers(List<MemberDeclarationSyntax>([stub]));
 
         MemberDeclarationSyntax member = handlerClass;

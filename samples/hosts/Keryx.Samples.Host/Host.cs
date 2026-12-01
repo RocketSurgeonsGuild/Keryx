@@ -20,8 +20,11 @@ public static partial class Ping
 /// <summary>A notification type of the host: the library's polymorphic <c>AuditOrderEvents</c> receives it too.</summary>
 public sealed record OrderShipped(int Number) : IOrderEvent;
 
-/// <summary>The host's own handler of a library notification type.</summary>
-public partial class PrintPlacedOrder
+/// <summary>
+///     The host's own handler of a library notification type, in a static container: the host's pipelines call it through its generated
+///     static entry with the services they resolved, and never construct its <c>Invoker</c>.
+/// </summary>
+public static partial class PrintPlacedOrder
 {
     private static ValueTask Handle(OrderPlaced notification, IActivityLog log)
     {

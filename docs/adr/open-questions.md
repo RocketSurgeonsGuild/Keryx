@@ -13,11 +13,12 @@ state the decision directly. Where the two disagree, the Decision line and the A
 The entries decided during the v1 work, up to the v0.1.0 tag (OQ-1 to OQ-92 and the owner decisions recorded without an OQ number,
 up to and including PR #3), are archived in [open-questions-v1.md](open-questions-v1.md), unchanged and with their numbers; a
 reference to OQ-1 to OQ-92, or to one of those entries' headings, is to an entry there, and references elsewhere name that file as
-"open-questions-v1". This file keeps the **Open** section and the entries decided after v0.1.0, and numbering continues here: the
-next new entry is OQ-93. They were split on 2026-12-01, when this file outgrew the 500 KB limit of the pre-commit large-files check.
+"open-questions-v1". This file keeps the **Open** section and the entries decided after v0.1.0, and numbering continues here, from
+OQ-93. They were split on 2026-12-01, when this file outgrew the 500 KB limit of the pre-commit large-files check.
 
 "Static containers and instance handler classes" (owner decisions 69 to 81, 2026-12-01) is the first entry decided after
-v0.1.0; OQ-93 to OQ-104 were raised while writing those decisions into the ADR (Open, below).
+v0.1.0; OQ-93 to OQ-104 were raised while writing those decisions into the ADR, and OQ-105 while implementing static containers (Open,
+below).
 
 ## Open
 
@@ -116,8 +117,12 @@ member cannot be named like its enclosing type).
   handler error. A static container whose handler injects nothing gets no `Invoker`, so the name is free there, and in a non-static
   handler class, which keeps its generated members on itself (decision 71). The `Invoker`'s own members are all generated
   (`__keryx_p_` fields, the constructor, `InvokeAsync`), so nothing inside it can collide; its constructor's parameters keep the handler
-  method's names and assign through `this.` as decision 50 does. Not reported: code in the container that names an outer type called
-  `Invoker` without qualification binds to the generated nested class instead and fails to compile there; the fix is to qualify it.
+  method's names and assign through `this.` as decision 50 does. A generic nested type named `Invoker` (`Invoker<T>`) is not reported:
+  it has another arity, so it coexists with the generated non-generic class (a generic method `Invoker<T>()` still collides and is
+  reported). Keryx's own generated `Invoker` is skipped by its `[GeneratedCode]` (a build's analyzer sees it; Roslyn would also drop a
+  report there, since the analyzer does not report in generated code). Not reported: code in the container that names an outer type
+  called `Invoker` without qualification binds to the generated nested class instead and fails to compile there; the fix is to qualify
+  it. Tests: `HandlerAnalyzerTests.KRX015_*Invoker*`.
 - **Proposal:** confirm. Alternatives: a reserved name (`__keryx_Invoker`), which no user code could collide with but which unit tests
   would have to spell; or a name derived from the container (`CreateOrderInvoker`), which can collide just the same.
 
@@ -190,7 +195,8 @@ A static container's `[KeryxHandler]` is on its generated `Invoker` (owner decis
   inside a static class, as that static class's handler: `ExcludeHandler` matches either the container or the `Invoker`
   (`typeof(AuditOrders)` or `typeof(AuditOrders.Invoker)`), KRX009 names `AuditOrders.Handle`, and the handler-order tie break uses the
   container's name, so moving a handler between a non-static class and a static container of the same name keeps its order. An own
-  static container's handler is named by the container already.
+  static container's handler is named by the container already. A host that names one handler both ways uses both exclusions, so
+  neither is KRX036 (KRX039 for a request handler: OQ-105).
 - **Proposal:** confirm. Alternative: name the `Invoker` everywhere, which needs no recognition rule but makes users write a generated
   type's name in `ExcludeHandler` and shows it in diagnostics.
 
@@ -261,6 +267,28 @@ code in the process, whatever the handler's lifetime.
   `init` property, a parameter only read or passed as `in`, a `readonly` field and a static mutable field not reported.
 - **Proposal:** confirm. Alternative: report static mutable members of an instance handler class too, with their own message.
 
+### OQ-105: `ExcludeHandler` naming a host's own static container's `Invoker` (2026-12-01)
+
+OQ-100 lets `ExcludeHandler` name a referenced static container's handler by the container or by its generated `Invoker`, and says the
+host's own static container is "named by the container already". A host's own static container whose handler injects services also
+gets an `Invoker` (owner decision 70: it is generated in every assembly, so a host that references this host can construct it), so
+`[assembly: ExcludeHandler(typeof(Own.Invoker))]` compiles in the host. The host composes from its compilation without the handler
+generator's output, so while it composes, `Own.Invoker` is an error type (the generated class does not exist yet).
+
+- **Interim:** naming the host's own static container's `Invoker` is the same as naming the container: a request or stream request
+  handler is KRX039 ("names a stream request handler, which a host cannot exclude"), and the handler stays; a notification handler is
+  KRX036, as naming any of the host's own notification handlers is (OQ-45). The host recognizes the operand by name: a type named
+  `Invoker` directly inside the static class of one of its own handlers, which is either the error type (while composing) or Keryx's
+  generated class. Naming one request or stream request handler both ways (the container and its `Invoker`, referenced or the host's
+  own) reports KRX039 once per attribute, on each, and neither is KRX036; a repeated identical operand is reported once, as before.
+  Tests: `CrossAssemblyTests.KRX039_For_A_Hosts_Own_Static_Container_Named_By_Its_Invoker`,
+  `KRX036_For_A_Hosts_Own_Static_Containers_Notification_Handler_Named_By_Its_Invoker` and
+  `ExcludeHandler_Naming_A_Static_Containers_Handler_Both_Ways_Is_Not_KRX036`.
+- **Proposal:** confirm. Alternative: report the `Invoker` operand as KRX036 ("not part of any pipeline"), since the host never
+  composes its own `Invoker`; that reads as if the exclusion of a request handler were merely ineffective, where KRX039 says why. For a
+  handler named both ways: KRX039 once in total (on the first attribute) and the other attribute counted as used, which reports less
+  but leaves an attribute that names a request handler without its own error.
+
 ## Decided
 
 ### Static containers and instance handler classes (2026-12-01)
@@ -326,3 +354,12 @@ transient resolved per call 32 B per `Send`; a class built per call 32 B per `Se
   and handoff.md. The sub-decisions the decisions leave open are OQ-93 (DI registration, the follow-up decision 73 asks for) to OQ-104,
   Open, each with the interim the implementation follows. `FormatVersion` stays 1 (ADR, Versioning). No code, test or snapshot changed;
   the implementation follows in later steps of the same run (whats-left.md).
+- **Static containers** (decisions 69 to 71; implemented 2026-12-01): KRX014 retired with its code fix; the generated nested `Invoker`
+  (fields, constructor, instance `InvokeAsync`, `[KeryxHandler]`, type-level `[GeneratedCode]`) in every assembly and the static entry
+  on the container in a host; KRX015 for a member or container named `Invoker` (OQ-96's interim); the host names a referenced `Invoker`
+  by its container in `ExcludeHandler`, KRX009 and the handler order (OQ-100's interim), and the host's own `Invoker` in
+  `ExcludeHandler` like its container (OQ-105, raised); a host that names one handler by both the container and its `Invoker` uses both
+  exclusions (no KRX036; KRX039 on each for a request handler, OQ-105), and a generic nested `Invoker<T>` is not KRX015 (OQ-96). A host composes a referenced `Invoker` through its unchanged referenced-handler
+  path: the host generator of `main` (7c600e7, v0.1.0's) composed the new sample library and generated the same mediator. Non-static
+  handler classes generate the same text (decision 71). The KRX001 code fix writes a static container for a top-level request. The
+  samples use static containers and keep one non-static class. Details in whats-left.md (step 2).

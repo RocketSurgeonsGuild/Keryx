@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 
 namespace Sample.Orders;
 
-public partial class DeleteOrderHandler
+public static partial class DeleteOrderHandler
 {
     private static ValueTask Handle(DeleteOrder request, CancellationToken ct) => throw new NotImplementedException();
 }

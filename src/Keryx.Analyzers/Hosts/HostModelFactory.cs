@@ -313,7 +313,8 @@ internal static class HostModelFactory
             deliveries,
             contextServices,
             contextServiceProvider,
-            serviceSlots
+            serviceSlots,
+            HandlerAnalysis.IsStaticContainerInvoker(handlerClass) ? CSharpText.Type(handlerClass.ContainingType) : null
         );
     }
 

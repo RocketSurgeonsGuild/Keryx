@@ -17,8 +17,7 @@ KRX009  | Keryx    | Error    | BehaviorAnalyzer and HostGenerator, attached beh
 KRX011  | Keryx    | Error    | MessageTypeAnalyzer, conflicting request or notification interfaces
 KRX012  | Keryx    | Error    | MessageTypeAnalyzer and HandlerAnalyzer, generic or ref struct request, generic handler class
 KRX013  | Keryx    | Error    | HandlerAnalyzer and BehaviorAnalyzer, ref/in/out/params handler or behavior method parameter, ref struct or pointer service, or second CancellationToken
-KRX014  | Keryx    | Error    | HandlerAnalyzer, static handler class with injected parameters
-KRX015  | Keryx    | Error    | HandlerAnalyzer, reserved member name in a handler class, or a handler class named like a generated member
+KRX015  | Keryx    | Error    | HandlerAnalyzer, reserved member name in a handler class (Invoker in a static container whose handler injects services), or a handler class named like a generated member
 KRX016  | Keryx    | Error    | MessageTypeAnalyzer, HandlerAnalyzer and BehaviorAnalyzer, type, behavior class or behavior method a pipeline needs is not public outside a host, or narrower than internal in a host
 KRX017  | Keryx    | Warning  | HandlerAnalyzer, response type differs only in nullability
 KRX018  | Keryx    | Error    | HandlerAnalyzer and BehaviorAnalyzer, keyed service key is not a constant

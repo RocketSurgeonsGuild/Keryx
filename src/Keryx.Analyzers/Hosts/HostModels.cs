@@ -54,6 +54,11 @@ namespace Keryx.Analyzers.Hosts;
 ///     <c>IServiceProvider</c>. Empty for a notification handler (its slots are its publish context's,
 ///     <see cref="NotificationHandlerPipeline.ServiceSlots" />) and for a static invoker.
 /// </param>
+/// <param name="SortName">
+///     The name the handler order's tie break uses when it is not <paramref name="HandlerClass" />: for a referenced static container's
+///     generated <c>Invoker</c>, the container, fully qualified with <c>global::</c> (OQ-100), so moving a handler between a non-static class
+///     and a static container of the same name keeps its order. <see langword="null" /> otherwise.
+/// </param>
 internal sealed record HostHandlerModel(
     string HandlerClass,
     HandlerKind Kind,
@@ -69,7 +74,8 @@ internal sealed record HostHandlerModel(
     EquatableArray<HostNotificationModel> Deliveries = default,
     EquatableArray<ContextServiceModel> ContextServices = default,
     bool ContextServiceProvider = false,
-    EquatableArray<int> ServiceSlots = default
+    EquatableArray<int> ServiceSlots = default,
+    string? SortName = null
 );
 
 /// <summary>

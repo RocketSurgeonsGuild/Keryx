@@ -74,7 +74,7 @@ using Keryx;
 
 namespace MyApp;
 
-public partial class CreateOrder
+public static partial class CreateOrder
 {
     public sealed record Command(string Sku, int Quantity) : IRequest<Guid>;
 
@@ -87,12 +87,13 @@ public partial class CreateOrder
 }
 ```
 
-The generator writes the other half of `CreateOrder`: a constructor that takes `IOrderRepository`, a public `InvokeAsync` that runs the
-handler, and the metadata a host reads. In the host it writes `KeryxMediator` (with a typed `Send(CreateOrder.Command)` overload),
+`CreateOrder` is a **static container**: a `static partial` class that groups the request with its handler. The generator writes its
+other half: a nested `CreateOrder.Invoker` class with a constructor that takes `IOrderRepository` and a public `InvokeAsync` that runs
+the handler, and the metadata a host reads. In the host it writes `KeryxMediator` (with a typed `Send(CreateOrder.Command)` overload),
 `AddKeryx()`, which registers the mediator, and an interceptor that sends the `mediator.Send(...)` call above through that typed overload
 ([Hosts](#calls-through-imediator-isender-and-ipublisher)). Neither handlers nor behaviors are registered: the mediator's pipeline contexts
-resolve the services a handler injects and call it (in the host, through a generated static entry, so the mediator never constructs the
-class), and behaviors are static methods.
+resolve the services a handler injects and call it (in the host, through a generated static entry on `CreateOrder`, so the mediator
+never constructs the `Invoker`), and behaviors are static methods.
 
 ## Requests and handlers
 
@@ -122,24 +123,28 @@ A **handler** is a method named `Handle` (or `HandleAsync`) with the request as 
   or `params` parameters ([KRX013](#krx013)). Every other parameter is **injected** from the container.
 
 The **handler class** contains exactly one handler ([KRX006](#krx006)), is `partial` all the way out, and is `public` outside a host
-([KRX004](#krx004), with a code fix). It declares no instance constructor and derives from `object` directly, though it may implement
-interfaces ([KRX007](#krx007)); Keryx generates the constructor for the injected parameters, with a field `__keryx_p_<parameterName>`
-for each, so an injected parameter may take any name. Members named `InvokeAsync` or starting with `__keryx_` are Keryx's, so the class
-declares none and is not named like one itself ([KRX015](#krx015)). A `static partial` class is fine when nothing is injected
-([KRX014](#krx014)). A handler class must not implement `IDisposable` or `IAsyncDisposable` ([KRX025](#krx025)): handlers are
-stateless and Keryx never disposes one, so inject the disposable service instead. Group handlers with nested classes:
+([KRX004](#krx004), with a code fix). Write it as a **static container**, a `static partial` class: Keryx generates a nested
+`Invoker` class in it with a constructor for the injected parameters, a field `__keryx_p_<parameterName>` for each (so an injected
+parameter may take any name) and `InvokeAsync`. A static container whose handler injects nothing gets a `static InvokeAsync` instead and
+no `Invoker`. Because Keryx generates the `Invoker`, a static container whose handler injects services declares no member named
+`Invoker` and is not named `Invoker` itself ([KRX015](#krx015)). A non-static handler class, the shape before static containers, still
+works and keeps the generated constructor, fields and `InvokeAsync` on itself; it declares no instance constructor and derives from
+`object` directly, though it may implement interfaces ([KRX007](#krx007)). Members named `InvokeAsync` or starting with `__keryx_` are
+Keryx's, so no handler class declares one or is named like one itself ([KRX015](#krx015)). A handler class must not implement
+`IDisposable` or `IAsyncDisposable` ([KRX025](#krx025)): handlers are stateless and Keryx never disposes one, so inject the disposable
+service instead. Group handlers with nested classes:
 
 ```csharp
 public static partial class Orders
 {
-    public partial class Create
+    public static partial class Create
     {
         public sealed record Command(string Sku, int Quantity) : IRequest<Guid>;
 
         private static ValueTask<Guid> Handle(Command request, IOrderRepository orders, CancellationToken ct) => orders.Create(request, ct);
     }
 
-    public partial class Cancel
+    public static partial class Cancel
     {
         public sealed record Command(Guid Id) : IRequest;
 
@@ -165,15 +170,17 @@ request declared in another assembly is [KRX023](#krx023). Notifications may be 
 
 ## Testing handlers
 
-Every handler class gets a public **invoker**, `InvokeAsync`, which runs the handler and nothing else: no behaviors, no container.
-Unit tests construct the class with fakes and call it:
+Every handler gets a public **invoker**, `InvokeAsync`, which runs the handler and nothing else: no behaviors, no container. For a
+static container whose handler injects services it is on the generated `Invoker`; unit tests construct the `Invoker` with fakes and call
+it:
 
 ```csharp
-var handler = new CreateOrder(new FakeOrderRepository());
-var id = await handler.InvokeAsync(new CreateOrder.Command("apple", 3), CancellationToken.None);
+var invoker = new CreateOrder.Invoker(new FakeOrderRepository());
+var id = await invoker.InvokeAsync(new CreateOrder.Command("apple", 3), CancellationToken.None);
 ```
 
-A handler with nothing injected gets a `static InvokeAsync`. To test whole pipelines (behaviors, notification fan-out), reference Keryx
+A non-static handler class carries the constructor and `InvokeAsync` itself (`new CreateOrder(new FakeOrderRepository())`), and a
+handler with nothing injected gets a `static InvokeAsync`. To test whole pipelines (behaviors, notification fan-out), reference Keryx
 from the test project, which makes it a host (a test project that targets `net10.0` or later is one by default), call `AddKeryx()` on a
 `ServiceCollection` and send through the mediator. A test host can reference the app host.
 
@@ -420,10 +427,10 @@ namespace:
   `ISender` and `IPublisher` as transient factories that each create a mediator (`sp => new KeryxMediator(sp)`), a scoped state that
   holds the scope's pipeline contexts, with generated factories and `TryAdd`. It registers no handler class (owner decision 42) and no
   behavior: a pipeline context resolves the services the host's own handler injects and calls the handler's generated
-  `internal static __keryx_InvokeAsync` (owner decision 44), so the mediator never constructs the host's handler classes; it constructs
-  a referenced (library) handler with `new`, once per scope and pipeline. Each pipeline context resolves a service once for all its
-  behaviors and handlers (owner decision 43). A polymorphic notification handler gets one instance (or one set of services) per publish
-  pipeline.
+  `internal static __keryx_InvokeAsync` (owner decision 44), so the mediator never constructs the host's handler classes or their
+  `Invoker`s; it constructs a referenced (library) handler with `new` (a static container's generated `Invoker`, or a non-static handler
+  class), once per scope and pipeline. Each pipeline context resolves a service once for all its behaviors and handlers (owner decision
+  43). A polymorphic notification handler gets one instance (or one set of services) per publish pipeline.
 
 The mediator is **transient and small** (owner decision 46): it holds the scope's provider and, from its first call that needs a
 pipeline context, the **scope state**, which every mediator resolved in the scope shares. So each resolve is a new mediator, but the
@@ -486,8 +493,9 @@ OQ-71).
 ## Contracts and handler libraries
 
 Requests, notifications and handlers can live in any project that references `Keryx`, including `netstandard2.0` libraries. Each such
-assembly carries a **manifest** in its metadata (`[assembly: KeryxManifest]` and one `[KeryxHandler]` attribute per public handler class),
-which every host that references it reads, whether the reference is a project or a package.
+assembly carries a **manifest** in its metadata (`[assembly: KeryxManifest]` and one `[KeryxHandler]` attribute per public handler class,
+or, for a static container whose handler injects services, on its generated `Invoker`), which every host that references it reads,
+whether the reference is a project or a package.
 
 - A request or stream request is declared in the same assembly as its handler. KRX001 checks that every request has one there, in
   libraries and hosts alike, and a handler of a request from another assembly is [KRX023](#krx023).
@@ -510,12 +518,12 @@ order notifications and their handlers, and a global behavior) and [samples/host
 ## Diagnostics
 
 Every diagnostic links here. KRX005 (within one assembly), KRX008 (within one assembly) and KRX022 need the whole compilation: the IDE
-shows them with full-solution analysis on, and every build reports them. KRX001 is reported live, on the request, as you type. KRX010
-and KRX020 are retired.
+shows them with full-solution analysis on, and every build reports them. KRX001 is reported live, on the request, as you type. KRX010,
+KRX014 (a `static` handler class with injected parameters, allowed since static containers) and KRX020 are retired.
 
 | ID                             | Severity | Meaning                                                                                                                                                        |
 | ------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <a id="krx001"></a>KRX001      | Error    | A request or stream request has no handler in its assembly (in every assembly, hosts included). Code fix: add a handler stub.                                                               |
+| <a id="krx001"></a>KRX001      | Error    | A request or stream request has no handler in its assembly (in every assembly, hosts included). Code fix: add a handler stub (next to a nested request, or in a new static container for a top-level one). |
 | <a id="krx002"></a>KRX002      | Error    | A handler is not `private static`, or returns a type its request kind does not allow (including `async void`). Code fix: make it `private static`.           |
 | <a id="krx003"></a>KRX003      | Error    | A handler has no request or notification parameter, more than one, or a request parameter typed as `IRequest<T>`, an abstract or closed request base or an interface. |
 | <a id="krx004"></a>KRX004      | Error    | A handler class or a containing type is not `partial`, is file-local, is not `public` outside a host (narrower than `internal` in a host), or is not a class. Code fix: add `partial` (and `public`). |
@@ -527,8 +535,7 @@ and KRX020 are retired.
 | <a id="krx011"></a>KRX011      | Error    | A type implements more than one request closing, both request kinds, or a request interface and `INotification`.                                              |
 | <a id="krx012"></a>KRX012      | Error    | A request, stream request or notification is generic, nested in a generic type or a `ref struct`; or a handler class is generic.                             |
 | <a id="krx013"></a>KRX013      | Error    | A handler or behavior method parameter is `ref`, `in`, `out` or `params`, an injected parameter is a ref struct or a pointer, or there is more than one `CancellationToken`. |
-| <a id="krx014"></a>KRX014      | Error    | A `static` handler class has injected parameters. Code fix: remove `static`.                                                                                  |
-| <a id="krx015"></a>KRX015      | Error    | A handler class declares a member named `InvokeAsync` or starting with `__keryx_` (the generated fields, `__keryx_p_<parameter>`, and static entry use it), or is itself named `InvokeAsync` or `__keryx_...`. |
+| <a id="krx015"></a>KRX015      | Error    | A handler class declares a member named `InvokeAsync` or starting with `__keryx_` (the generated fields, `__keryx_p_<parameter>`, and static entry use it), or is itself named `InvokeAsync` or `__keryx_...`; or a static container whose handler injects services declares a member named `Invoker` or is named `Invoker` (Keryx generates a nested `Invoker` there). |
 | <a id="krx016"></a>KRX016      | Error    | Outside a host, a type a pipeline needs (request, response, notification, injected parameter type) or a behavior class or method is not public. In a host, one is narrower than `internal` or file-local. |
 | <a id="krx017"></a>KRX017      | Warning  | A handler's response type differs from the request's only in nullability.                                                                                     |
 | <a id="krx018"></a>KRX018      | Error    | A `[FromKeyedServices]` key on a handler or behavior method parameter is not a compile-time constant, or uses the parameterless form. |

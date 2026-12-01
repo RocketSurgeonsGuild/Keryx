@@ -65,6 +65,107 @@ public class HandlerGeneratorTests : GeneratorTest
         await Verify(result);
     }
 
+    /// <summary>
+    ///     A static container whose handler injects services (owner decisions 69 and 70): the fields, the constructor and the instance
+    ///     <c>InvokeAsync</c> go on a nested generated <c>Invoker</c>, which carries <c>[KeryxHandler]</c> (with the attached behaviors,
+    ///     keys, defaults and <c>[HandlerOrder]</c> the other shapes copy) and <c>[GeneratedCode]</c> at type level; the container's own
+    ///     partial gets nothing outside a host. Request, stream request and notification handlers alike; a parameter named <c>Invoker</c>
+    ///     takes the constructor parameter's name and the field <c>__keryx_p_Invoker</c>.
+    /// </summary>
+    [Test]
+    public async Task Should_Generate_An_Invoker_For_A_Static_Container_With_Injected_Parameters(CancellationToken cancellationToken)
+    {
+        var result = await Generate(StaticContainers, cancellationToken);
+
+        await Verify(result);
+    }
+
+    /// <summary>
+    ///     The same static containers in a host: the <c>Invoker</c> is generated as in a library (a host referencing this one constructs it)
+    ///     and the container also gets the static entry <c>__keryx_InvokeAsync</c>, which the host's own pipelines call (owner decision 70).
+    ///     A host's internal container gets no <c>[KeryxHandler]</c>; a container whose signature mentions an internal type gets an
+    ///     <c>internal</c> <c>Invoker</c> with internal members, and no <c>[KeryxHandler]</c>.
+    /// </summary>
+    [Test]
+    public async Task Should_Generate_An_Invoker_And_The_Static_Entry_For_A_Static_Container_In_A_Host(CancellationToken cancellationToken)
+    {
+        var result = await Generate(
+            StaticContainers
+          + """
+
+            internal interface IInternalClock { }
+
+            public static partial class Stamp
+            {
+                public sealed record Command : IRequest<int>;
+
+                private static int Handle(Command request, IInternalClock clock) => 1;
+            }
+
+            internal static partial class Hidden
+            {
+                public sealed record Command : IRequest<int>;
+
+                private static int Handle(Command request, IOrderRepository orders) => 1;
+            }
+            """,
+            cancellationToken,
+            host: true
+        );
+
+        await Verify(result);
+    }
+
+    /// <summary>The static containers of the two tests above.</summary>
+    private const string StaticContainers = """
+        namespace Sample;
+
+        public interface IOrderRepository { }
+        public interface IClock { }
+
+        [RequestBehavior]
+        public static class Audit
+        {
+            public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                where TRequest : IRequest<TResponse>
+                where TNext : struct, INext<TResponse> => next.InvokeAsync(cancellationToken);
+        }
+
+        public static partial class CreateOrder
+        {
+            public sealed record Command(string Sku, int Quantity) : IRequest<Guid>;
+
+            [Behavior(typeof(Audit))]
+            private static async ValueTask<Guid> Handle(Command request, IOrderRepository orders, [FromKeyedServices("utc")] IClock Invoker, CancellationToken ct, int retries = 3)
+            {
+                await Task.Yield();
+                return Guid.Empty;
+            }
+        }
+
+        public static partial class Orders
+        {
+            public static partial class List
+            {
+                public sealed record Query(int Count) : IStreamRequest<int>;
+
+                private static async IAsyncEnumerable<int> Handle(Query request, IOrderRepository orders, [EnumeratorCancellation] CancellationToken cancellationToken)
+                {
+                    await Task.Yield();
+                    yield return request.Count;
+                }
+            }
+        }
+
+        public sealed record OrderPlaced(Guid Id) : INotification;
+
+        public static partial class AuditOrders
+        {
+            [HandlerOrder(2)]
+            private static Task Handle(OrderPlaced notification, IOrderRepository orders) => Task.CompletedTask;
+        }
+        """;
+
     [Test]
     public async Task Should_Generate_Static_Invoker_For_Static_Handler_Class(CancellationToken cancellationToken)
     {
@@ -590,7 +691,7 @@ public class HandlerGeneratorTests : GeneratorTest
                 private static int HandleAsync(Pong request) => 1;
             }
             public partial class WithConstructor { public WithConstructor() { } private static int Handle(Ping request) => 1; }
-            public static partial class StaticWithService { private static int Handle(Ping request, IService service) => 1; }
+            public static partial class InvokerTaken { public static int Invoker; private static int Handle(Ping request, IService service) => 1; }
             public static partial class RefParameter { private static int Handle(Ping request, ref int value) => 1; }
             public static partial class ReservedMember { public static void InvokeAsync() { } private static int Handle(Ping request) => 1; }
             public partial struct StructHandler { private static int Handle(Ping request) => 1; }
@@ -671,6 +772,13 @@ public class HandlerGeneratorTests : GeneratorTest
 
                     private static int Handle(Command request, IService service) => 1;
                 }
+
+                public static partial class Cancel
+                {
+                    public sealed record Command : IRequest<int>;
+
+                    private static int Handle(Command request, IService service) => 1;
+                }
             }
             """,
             cancellationToken
@@ -681,13 +789,24 @@ public class HandlerGeneratorTests : GeneratorTest
         foreach (var tree in trees)
         {
             var root = await tree.GetRootAsync(cancellationToken);
-            var typeAttributes = root.DescendantNodes()
-                                     .OfType<TypeDeclarationSyntax>()
-                                     .SelectMany(static t => t.AttributeLists.SelectMany(static l => l.Attributes))
-                                     .Select(static a => a.Name.ToString());
+            // A static container's Invoker is a type Keryx owns outright, not a partial declaration of a user type, so it carries
+            // [GeneratedCode] at type level, and its members are generated code through it (owner decision 70).
+            var types = root.DescendantNodes().OfType<TypeDeclarationSyntax>().ToArray();
+            var typeAttributes = types.Where(static t => t.Modifiers.Any(SyntaxKind.PartialKeyword))
+                                      .SelectMany(static t => t.AttributeLists.SelectMany(static l => l.Attributes))
+                                      .Select(static a => a.Name.ToString());
             await Assert.That(typeAttributes).DoesNotContain(static name => name.Contains("GeneratedCode", StringComparison.Ordinal));
+            foreach (var owned in types.Where(static t => !t.Modifiers.Any(SyntaxKind.PartialKeyword)))
+            {
+                await Assert.That(owned.Identifier.ValueText).IsEqualTo("Invoker");
+                await Assert.That(owned.AttributeLists.SelectMany(static l => l.Attributes).Select(static a => a.Name.ToString()))
+                            .Contains(static name => name.Contains("GeneratedCode", StringComparison.Ordinal));
+            }
 
-            var members = root.DescendantNodes().OfType<MemberDeclarationSyntax>().Where(static m => m is FieldDeclarationSyntax or ConstructorDeclarationSyntax or MethodDeclarationSyntax);
+            var members = root.DescendantNodes()
+                              .OfType<MemberDeclarationSyntax>()
+                              .Where(static m => m is FieldDeclarationSyntax or ConstructorDeclarationSyntax or MethodDeclarationSyntax
+                                              && m.Parent is TypeDeclarationSyntax { Identifier.ValueText: not "Invoker" });
             foreach (var member in members)
             {
                 await Assert.That(member.AttributeLists.SelectMany(static l => l.Attributes).Select(static a => a.Name.ToString()))

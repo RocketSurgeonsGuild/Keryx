@@ -53,13 +53,18 @@ internal sealed record ReferencedAssemblyModel(
 /// </param>
 /// <param name="Order"><c>KeryxHandler.Order</c>: the <c>[HandlerOrder]</c> of a notification handler.</param>
 /// <param name="StaticInvoker"><c>KeryxHandler.StaticInvoker</c>: the handler has no injected parameters.</param>
+/// <param name="Container">
+///     For a static container's generated <c>Invoker</c> (owner decision 70), the static container, which the host names the handler by in
+///     <c>ExcludeHandler</c>, KRX009 and the handler order (OQ-100); otherwise <see langword="null" />.
+/// </param>
 internal sealed record ReferencedHandlerModel(
     KeryxTypeReference HandlerClass,
     KeryxTypeReference? TargetType,
     HandlerKind Kind,
     EquatableArray<KeryxTypeReference> Behaviors,
     int Order,
-    bool StaticInvoker
+    bool StaticInvoker,
+    KeryxTypeReference? Container = null
 );
 
 /// <summary>
@@ -137,6 +142,7 @@ internal sealed class HandlerProjection
     public List<TypeReferenceProjection> Behaviors { get; set; } = [];
     public int Order { get; set; }
     public bool StaticInvoker { get; set; }
+    public TypeReferenceProjection? Container { get; set; }
 
     public static HandlerProjection From(ReferencedHandlerModel model) =>
         new()
@@ -147,6 +153,7 @@ internal sealed class HandlerProjection
             Behaviors = [.. model.Behaviors.Select(TypeReferenceProjection.From)],
             Order = model.Order,
             StaticInvoker = model.StaticInvoker,
+            Container = model.Container is { } container ? TypeReferenceProjection.From(container) : null,
         };
 
     public ReferencedHandlerModel ToModel() =>
@@ -156,7 +163,8 @@ internal sealed class HandlerProjection
             (HandlerKind)Kind,
             Behaviors.Select(static b => b.ToModel()).ToImmutableArray(),
             Order,
-            StaticInvoker
+            StaticInvoker,
+            Container?.ToModel()
         );
 }
 

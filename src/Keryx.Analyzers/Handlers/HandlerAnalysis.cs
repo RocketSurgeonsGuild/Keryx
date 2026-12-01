@@ -49,7 +49,7 @@ internal enum ParameterRole
 
     /// <summary>
     ///     A parameter that can be neither passed nor injected (KRX013: <c>ref</c>/<c>in</c>/<c>out</c>/<c>params</c>, a ref struct or a
-    ///     pointer). It does not count as an injected service, so it never also reports KRX014 or KRX007.
+    ///     pointer). It does not count as an injected service, so it never also reports KRX007 or reserves the <c>Invoker</c> name (KRX015).
     /// </summary>
     Invalid,
 }
@@ -89,6 +89,12 @@ internal static class HandlerAnalysis
     public const string HandleName = "Handle";
     public const string HandleAsyncName = "HandleAsync";
     public const string InvokerName = "InvokeAsync";
+
+    /// <summary>
+    ///     The nested class the handler generator adds to a static container whose handler injects services (owner decision 70): it holds
+    ///     the fields, the constructor and the instance <see cref="InvokerName" />. KRX015 reserves the name in such a container (OQ-96).
+    /// </summary>
+    public const string InvokerClassName = "Invoker";
 
     /// <summary>
     ///     The prefix KRX015 reserves in handler classes: every name the handler generator adds to a handler class other than
@@ -378,8 +384,8 @@ internal static class HandlerAnalysis
     }
 
     /// <summary>
-    ///     The class-level rules for a type with handler candidates: KRX004 (not a class), KRX006, KRX007, KRX012 (handler class), KRX014,
-    ///     KRX015, KRX025.
+    ///     The class-level rules for a type with handler candidates: KRX004 (not a class), KRX006, KRX007, KRX012 (handler class), KRX015,
+    ///     KRX025. A static class may hold a handler with injected parameters (a static container, owner decision 69; KRX014 is retired).
     /// </summary>
     public static void AnalyzeClass(INamedTypeSymbol type, IReadOnlyList<HandlerSignature> handlers, IssueCollector issues)
     {
@@ -412,10 +418,6 @@ internal static class HandlerAnalysis
         }
 
         var injected = handlers.SelectMany(static h => h.InjectedParameters).ToArray();
-        if (type.IsStatic && injected.Length > 0)
-        {
-            issues.Add(Descriptors.StaticHandlerClassWithDependencies, typeLocation, typeName, string.Join(", ", injected.Select(static p => $"'{p.Name}'")));
-        }
 
         foreach (var constructor in type.InstanceConstructors)
         {
@@ -501,7 +503,42 @@ internal static class HandlerAnalysis
 
             issues.Add(Descriptors.ReservedHandlerMember, member.Locations.FirstOrDefault() ?? typeLocation, typeName, $"declares '{member.Name}', a name Keryx generates in handler classes");
         }
+
+        // OQ-96: a static container whose handler injects services gets a generated nested Invoker class (owner decision 70), so a member
+        // named Invoker would collide with it (CS0102), and a container named Invoker could not hold it (CS0542). Elsewhere the name is free.
+        if (type.IsStatic && injected.Length > 0)
+        {
+            if (type.Name == InvokerClassName)
+            {
+                issues.Add(Descriptors.ReservedHandlerMember, typeLocation, typeName, $"is named '{InvokerClassName}', the name of the class Keryx generates in a static container whose handler injects services; rename it");
+            }
+
+            foreach (var member in type.GetMembers(InvokerClassName))
+            {
+                // A generic nested type (Invoker<T>) has another arity, so it coexists with the generated non-generic class; methods of any
+                // arity, fields, properties, events and non-generic nested types collide.
+                if (member.IsImplicitlyDeclared || KeryxSymbols.IsKeryxGenerated(member) || member is INamedTypeSymbol { Arity: > 0 })
+                {
+                    continue;
+                }
+
+                issues.Add(
+                    Descriptors.ReservedHandlerMember,
+                    member.Locations.FirstOrDefault() ?? typeLocation,
+                    typeName,
+                    $"declares '{InvokerClassName}', the name of the class Keryx generates in a static container whose handler injects services; rename it"
+                );
+            }
+        }
     }
+
+    /// <summary>
+    ///     Whether a type is the <c>Invoker</c> the handler generator adds to a static container (owner decision 70): a nested class named
+    ///     <see cref="InvokerClassName" /> with Keryx's type-level <c>[GeneratedCode]</c>, inside a static class. A host names such a handler
+    ///     by its container (OQ-100).
+    /// </summary>
+    public static bool IsStaticContainerInvoker(INamedTypeSymbol type) =>
+        type is { Name: InvokerClassName, ContainingType.IsStatic: true } && KeryxSymbols.IsKeryxGenerated(type);
 
     /// <summary>
     ///     Whether a name is one KRX015 reserves in a handler class: <see cref="InvokerName" /> or one that starts with

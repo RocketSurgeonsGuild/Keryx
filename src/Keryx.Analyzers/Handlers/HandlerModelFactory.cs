@@ -123,7 +123,7 @@ internal static class HandlerModelFactory
             _ => "class",
         };
 
-        return new(string.Join(" ", modifiers), keyword, CSharpText.Identifier(type.Name));
+        return new(string.Join(" ", modifiers), keyword, CSharpText.Identifier(type.Name), type.IsStatic);
     }
 
     /// <summary>The <c>[FromKeyedServices(key)]</c> key of a parameter as a C# expression, or <see langword="null" />.</summary>

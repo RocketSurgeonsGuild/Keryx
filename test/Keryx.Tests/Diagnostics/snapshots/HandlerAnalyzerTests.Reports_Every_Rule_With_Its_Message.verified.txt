@@ -41,7 +41,7 @@
     Severity: Error,
     WarningLevel: 0,
     Location: Input0.cs: (19,20)-(19,31),
-    Description: Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type.,
+    Description: Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type. In a static container whose handler injects services, Keryx generates a nested class named Invoker, so such a container declares no member named Invoker and is not named Invoker itself.,
     HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx015,
     MessageFormat: '{0}' {1},
     Message: 'NotPartial.Handler' declares 'InvokeAsync', a name Keryx generates in handler classes,
@@ -93,18 +93,6 @@
     HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx018,
     MessageFormat: Parameter '{0}' {1},
     Message: Parameter 'service' uses [FromKeyedServices] without a key; give the key as a compile-time constant,
-    Category: Keryx
-  },
-  {
-    Id: KRX014,
-    Title: Static handler class has injected parameters,
-    Severity: Error,
-    WarningLevel: 0,
-    Location: Input0.cs: (24,28)-(24,33),
-    Description: A static handler class is allowed only when the handler has no injected parameters, because the injected services are passed to a generated constructor.,
-    HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx014,
-    MessageFormat: '{0}' is static, but its handler injects {1}; remove 'static' so Keryx can generate a constructor,
-    Message: 'Twice' is static, but its handler injects 'service'; remove 'static' so Keryx can generate a constructor,
     Category: Keryx
   },
   {
@@ -209,10 +197,34 @@
     Severity: Error,
     WarningLevel: 0,
     Location: Input0.cs: (39,21)-(39,32),
-    Description: Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type.,
+    Description: Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type. In a static container whose handler injects services, Keryx generates a nested class named Invoker, so such a container declares no member named Invoker and is not named Invoker itself.,
     HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx015,
     MessageFormat: '{0}' {1},
     Message: 'InvokeAsync' is named like a member Keryx generates in handler classes; rename it,
+    Category: Keryx
+  },
+  {
+    Id: KRX015,
+    Title: Handler class declares a member name Keryx generates, or is named like one,
+    Severity: Error,
+    WarningLevel: 0,
+    Location: Input0.cs: (44,28)-(44,35),
+    Description: Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type. In a static container whose handler injects services, Keryx generates a nested class named Invoker, so such a container declares no member named Invoker and is not named Invoker itself.,
+    HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx015,
+    MessageFormat: '{0}' {1},
+    Message: 'Invoker' is named 'Invoker', the name of the class Keryx generates in a static container whose handler injects services; rename it,
+    Category: Keryx
+  },
+  {
+    Id: KRX015,
+    Title: Handler class declares a member name Keryx generates, or is named like one,
+    Severity: Error,
+    WarningLevel: 0,
+    Location: Input0.cs: (51,22)-(51,29),
+    Description: Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type. In a static container whose handler injects services, Keryx generates a nested class named Invoker, so such a container declares no member named Invoker and is not named Invoker itself.,
+    HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx015,
+    MessageFormat: '{0}' {1},
+    Message: 'Reserved' declares 'Invoker', the name of the class Keryx generates in a static container whose handler injects services; rename it,
     Category: Keryx
   }
 ]

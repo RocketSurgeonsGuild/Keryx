@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 
 namespace Sample;
 
-public partial class GetNameHandler
+public static partial class GetNameHandler
 {
     private static ValueTask<string> Handle(GetName request, CancellationToken ct) => throw new NotImplementedException();
 }

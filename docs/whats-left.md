@@ -35,7 +35,8 @@ recommendation; OQ-90 stays open); updated for owner decision 66 (2026-11-30: OQ
 `PublishAot` variant; comments and docs only); updated for owner decision 65 (2026-11-30: the interceptors inline, their fallback in a
 non-inlined helper; OQ-91 decided, OQ-92 raised); updated for owner decision 67 (2026-11-30: OQ-92 decided, the NativeAOT gap between
 an intercepted `Send` and the typed overload accepted; docs only); updated for owner decisions 69 to 81 (2026-12-01: static containers
-and instance handler classes written into the ADR; OQ-93 to OQ-104 raised; the implementation is planned below).
+and instance handler classes written into the ADR; OQ-93 to OQ-104 raised; the implementation is planned below); updated for the
+static containers step (2026-12-01: decisions 69 to 71 implemented; OQ-105 raised).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -755,10 +756,33 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
 1. **Spec** (done, docs only): the ADR, open-questions.md (the Decided entry, OQ-93 to OQ-104 Open with their interim choices),
    CONTEXT.md (static container, `Invoker`, instance handler class; handler, handler class, invoker, pipeline context, scope state),
    this section and handoff.md. No code, test or snapshot changed.
-2. **Static containers** (decisions 69 to 71): KRX014 retired, the generated `Invoker` (fields, constructor, `InvokeAsync`,
-   `[KeryxHandler]`) in every assembly and the static entry on the container in a host; KRX015 for a member or container named
-   `Invoker` (OQ-96); the host's naming of a referenced `Invoker` in `ExcludeHandler`, KRX009 and the handler order (OQ-100); existing
-   non-static classes unchanged; snapshots, HostRuntimeTests (a referencing host constructs the `Invoker`), a sample.
+2. **Static containers** (decisions 69 to 71; done, 2026-12-01): KRX014 retired (descriptor, `HandlerAnalysis`, the release notes' entry,
+   its _Remove `static`_ fix and that fix's test and snapshot); `HandlerEmitter.WriteInvokerClass` writes the nested `public sealed class
+   Invoker` (`internal` with internal members when the signature is not effectively public) with `[GeneratedCode]` at type level, the
+   `__keryx_p_` fields, the constructor with keys and defaults and `this.` assignments, the instance `InvokeAsync` and the `[KeryxHandler]`
+   entry, in every assembly, and the static entry on the container in a host (`HandlerModel.HasInvokerClass`); KRX015 for a member named
+   `Invoker` (field, property, method or non-generic nested type) or a container named `Invoker` in a static container whose handler
+   injects services (OQ-96), not where no `Invoker` is generated nor for a generic nested `Invoker<T>`; the host names a referenced
+   `Invoker` by its container (OQ-100): the scan records the container (`ReferencedHandlerModel.Container`, `ProjectionDataVersion` 4),
+   `ExcludeHandler` matches either, KRX009 names `Container.Handle`, the handler order's tie break uses `HostHandlerModel.SortName`;
+   `ExcludeHandler` naming the host's own `Invoker` is KRX039 like naming the container (OQ-105, raised), and a handler named by both the
+   container and its `Invoker` uses both exclusions (no KRX036; KRX039 on each for a request handler). The KRX001 code fix's new file for a
+   top-level request holds a `public static partial class` (from step 6, since it needs nothing else). Non-static handler classes generate
+   the same text as before (every existing handler snapshot unchanged). Tests: two handler-generator snapshots (library; host with internal
+   cases), analyzer tests (a static container may inject; KRX015 `Invoker` positive and negative, a generic nested `Invoker<T>`, and the
+   generated `Invoker` seen by the analyzer; `Reports_Every_Rule_With_Its_Message`), incremental tests (a static container's `Invoker`
+   output Modified only by its own signature edit, Cached or Unchanged on a body edit), `HandlerRuntimeTests` (every return shape and the
+   compiled `[KeryxHandler]` and constructor metadata on an `Invoker`), `HostAllocationTests` (0 B per call and the per-scope bytes of the
+   host's own static container with a service), `HostRuntimeTests` (own containers through the static entry and referenced ones through
+   their `Invoker`, per scope, in two scopes; unit tests constructing `Invoker`s in C#; the OQ-79 odd parameter names as static containers,
+   one named `Invoker`) and `CrossAssemblyTests` (a referenced static container composes to the same host text as the non-static class, but
+   for the class it constructs, and runs the same; KRX009, the handler order and `ExcludeHandler` by container, `Invoker` or both,
+   referenced and own; a test host constructing an app host's `Invoker`). Samples: the order operations and `RecordPlacedOrder` are static
+   containers, `AuditOrderEvents` keeps the non-static shape, the host's `PrintPlacedOrder` is a static container, and `Ping` a static
+   container without services. The host of `main` (7c600e7, whose host generator is v0.1.0's) was built against the new
+   `Keryx.Samples.Orders` and passed its scenario, generating the same `KeryxMediator` as this branch. Build, 1,858 tests, `--verify` (JIT
+   373, NativeAOT 334 and 39 n/a), both generators' `--check`, the samples' build and runs and their NativeAOT publish and runs pass.
+   Nothing measured.
 3. **Instance handler rules and partials** (decisions 72, 74, 75, 77, 80): candidates beside the request, not on message types (a
    nested request record's own instance `Handle()` gets no diagnostic), with the targeted KRX003 instead of KRX001 (OQ-101: every
    unhandled request the container nests counts as handled; the static clause unchanged); KRX002 (`private`, static or instance);
@@ -778,10 +802,10 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
 5. **Disposal** (decision 79): the disposable scope state only in hosts with a disposable instance handler (OQ-95), a disposable
    parameterless handler per scope (OQ-94), tests for sync and async disposal and for a host without disposable handlers, and the
    per-scope bytes of a scope that builds no disposable handler in a host that has one (OQ-95's open trade-off).
-6. **Code fixes** (decisions 71, 72 and 75): KRX001 writes a static container and offers _Add handler class_ (a `Handler` nested beside
-   a nested request; for a top-level request, a new `{RequestName}Handler` static container nesting `Handler`), KRX002 keeps static or
-   instance, KRX026 _Move to the constructor_ (an ordinary constructor and a field for a `record class` with no constructor); code-fix
-   tests, that record case included.
+6. **Code fixes** (decisions 71, 72 and 75): KRX001 writes a static container (done in step 2) and offers _Add handler class_ (a `Handler`
+   nested beside a nested request; for a top-level request, a new `{RequestName}Handler` static container nesting `Handler`), KRX002 keeps
+   static or instance, KRX026 _Move to the constructor_ (an ordinary constructor and a field for a `record class` with no constructor);
+   code-fix tests, that record case included.
 7. **Benchmarks and allocation pins** (decision 81): instance and async variants of `TypicalPing`, `TypicalPinged1`/`5`,
    `RealWorldBehaviors` and `RealWorldPublish` per request scope in `Keryx.Benchmarks.KeryxHost`, measured under the JIT and NativeAOT
    with `--verify`; `[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync`/`__SendN` tried under NativeAOT and kept only if it
@@ -791,19 +815,21 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
 
 ## Decisions for the owner
 
-OQ-93 to OQ-104 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81 into the ADR; each
-has an interim choice that the implementation steps above follow: OQ-93 (handlers registered in DI, a documented follow-up; interim:
-not registered), OQ-94 (a disposable parameterless instance handler; interim: built per scope and disposed with it), OQ-95 (when the
-scope state is disposable and how it disposes; interim: both interfaces, only in hosts with a disposable instance handler, every handler
-disposed, failures aggregated, race losers disposed with the scope; open trade-off: in such a host every scope that uses a context pays
-for the disposable state), OQ-96 (the `Invoker` name; interim: KRX015 for a member or container named `Invoker`), OQ-97 (the shared
-instance's holder; interim: one generated holder class per handler class, with an explicit static constructor), OQ-98 (the services of
-lazily built notification handlers; interim: resolved with the context, held in fields), OQ-99 (recognizing a referenced instance
-handler; interim: not a static invoker and no Keryx `[GeneratedCode]` on its constructor or class), OQ-100 (naming a static container's
-handler; interim: the container, in `ExcludeHandler` (or its `Invoker`), KRX009 and handler order), OQ-101 (which requests a malformed
-class beside them covers; interim: KRX003 only, every unhandled request its container nests counted as handled, the static clause
-unchanged), OQ-102 (`required` members; interim: declared or inherited, KRX007 even with `[SetsRequiredMembers]`), OQ-103 (the manifest
-entry of a non-public constructor; interim: no `[KeryxHandler]`) and OQ-104 (KRX027 and static members; interim: not reported).
+OQ-93 to OQ-105 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81 into the ADR (OQ-105
+while implementing static containers); each has an interim choice that the implementation steps above follow: OQ-93 (handlers registered in
+DI, a documented follow-up; interim: not registered), OQ-94 (a disposable parameterless instance handler; interim: built per scope and
+disposed with it), OQ-95 (when the scope state is disposable and how it disposes; interim: both interfaces, only in hosts with a disposable
+instance handler, every handler disposed, failures aggregated, race losers disposed with the scope; open trade-off: in such a host every
+scope that uses a context pays for the disposable state), OQ-96 (the `Invoker` name; interim: KRX015 for a member or container named
+`Invoker`), OQ-97 (the shared instance's holder; interim: one generated holder class per handler class, with an explicit static
+constructor), OQ-98 (the services of lazily built notification handlers; interim: resolved with the context, held in fields), OQ-99
+(recognizing a referenced instance handler; interim: not a static invoker and no Keryx `[GeneratedCode]` on its constructor or class),
+OQ-100 (naming a static container's handler; interim: the container, in `ExcludeHandler` (or its `Invoker`), KRX009 and handler order),
+OQ-101 (which requests a malformed class beside them covers; interim: KRX003 only, every unhandled request its container nests counted as
+handled, the static clause unchanged), OQ-102 (`required` members; interim: declared or inherited, KRX007 even with
+`[SetsRequiredMembers]`), OQ-103 (the manifest entry of a non-public constructor; interim: no `[KeryxHandler]`), OQ-104 (KRX027 and static
+members; interim: not reported) and OQ-105 (`ExcludeHandler` naming the host's own static container's `Invoker`; interim: as naming the
+container, KRX039 for a request or stream request handler, on each attribute when the container and its `Invoker` both name it).
 
 Decision 67 (OQ-92 decided: the NativeAOT gap accepted) is done (above).
 Decision 65 (OQ-91 decided: the interceptors inline, their fallback in a helper) is done (above).

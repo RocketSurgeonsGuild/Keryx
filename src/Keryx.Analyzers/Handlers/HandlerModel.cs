@@ -8,7 +8,8 @@ namespace Keryx.Analyzers.Handlers;
 /// <param name="Modifiers">The modifiers to repeat on the partial declaration (accessibility, <c>static</c>, <c>readonly</c>, <c>ref</c>).</param>
 /// <param name="Keyword"><c>class</c>, <c>record</c>, <c>struct</c>, <c>record struct</c> or <c>interface</c>.</param>
 /// <param name="Name">The type name, escaped when it is a keyword.</param>
-internal sealed record TypeDeclarationModel(string Modifiers, string Keyword, string Name);
+/// <param name="IsStatic">Whether the type is declared <c>static</c>.</param>
+internal sealed record TypeDeclarationModel(string Modifiers, string Keyword, string Name, bool IsStatic);
 
 /// <summary>
 ///     One parameter of the handler method.
@@ -61,6 +62,13 @@ internal sealed record HandlerModel(
 {
     /// <summary>Whether the handler has no injected parameters, so its invoker is static and it has no generated constructor.</summary>
     public bool StaticInvoker => Parameters.All(static p => p.Role != ParameterRole.Injected);
+
+    /// <summary>
+    ///     Whether the handler class is a static container (a <c>static partial</c> class) whose handler injects services, so the fields,
+    ///     constructor and instance <c>InvokeAsync</c> go on a generated nested <c>Invoker</c> class, which carries <c>[KeryxHandler]</c>
+    ///     (owner decisions 69 and 70).
+    /// </summary>
+    public bool HasInvokerClass => !StaticInvoker && Types[^1].IsStatic;
 }
 
 /// <summary>
