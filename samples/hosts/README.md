@@ -11,9 +11,9 @@ to `true`) that compose the sample libraries (ADR 0001, Cross-assembly discovery
   Its calls through `IMediator` whose argument is a composed type (`PlaceOrder`, `ListOrders`, `OrderShipped`, one `Ping`) are
   intercepted and routed to the typed overloads (`KeryxInterceptCalls`, on by default); the calls whose argument is cast to the
   interface (`GetOrder`, the second `ListOrders` stream, the `IOrderEvent` publish and one `Ping`) take generic dispatch. Under the JIT
-  it checks, from the `Ping` handler's call stack, that the intercepted `Ping` went through the generated interceptor to the typed
-  overload and the cast one through generic dispatch (Native AOT may inline the interceptor's frame, so the native binary skips that
-  check).
+  it checks, from the `Ping` handler's call stack, that the intercepted `Ping` reached the typed `Send(Ping)` and not generic
+  `Send<TResponse>`, and that the cast one went through generic dispatch (the interceptor is `AggressiveInlining`, which a stack trace's
+  text leaves out, so its own frame is not checked; Native AOT may inline the frames away, so the native binary skips the check).
 
 Run it with `dotnet run --project samples/hosts/Keryx.Samples.Host -f net10.0`. The Native AOT check (`.github/workflows/aot.yml`)
 publishes every host here for `net10.0` and `net11.0`, fails on any IL2xxx/IL3xxx warning, and runs the native binary. A host sets

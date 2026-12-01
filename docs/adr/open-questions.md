@@ -52,29 +52,34 @@ same day (where Keryx's generic `Send` spends its time in the dispatch-scaling b
 `Stream` changed), follows them; decision 64's check of generic `Publish`'s null check (2026-11-30, no change) is an update at its
 end. OQ-89 and OQ-90 were raised by the review of decision 58's step (2026-11-29); OQ-89, decided by the
 owner the same day (decision 62: the benchmark builds drop the verification probe's calls), comes at the end.
-"Hosts intercept their own calls" (owner decision 61, 2026-11-29) comes after OQ-89; OQ-91 was raised while implementing it (open).
-OQ-90, re-measured for owner decision 63 and decided by the owner on 2026-11-30 (decision 66: the arms stay, on both runtimes), comes
-last.
+"Hosts intercept their own calls" (owner decision 61, 2026-11-29) comes after OQ-89; OQ-91 was raised while implementing it.
+OQ-90, re-measured for owner decision 63 and decided by the owner on 2026-11-30 (decision 66: the arms stay, on both runtimes), follows,
+and OQ-91, decided by the owner the same day (decision 65: the interceptors inline, their fallback in a helper), comes last; OQ-92 was
+raised while implementing it (open).
 
 ## Open
 
-### OQ-91: ILC calls the interceptor instead of inlining it (2026-11-30)
+### OQ-92: The inlined interceptor still builds its result on the stack under NativeAOT (2026-11-30)
 
-Raised while implementing owner decision 61 ("Hosts intercept their own calls", Decided). The intercepted benchmark row,
-`SendSyncDepth0.Keryx_Intercepted`, measured under NativeAOT 1.92 and 1.91 ns, against the typed overload's 0.52 and 0.59 ns and
-generic `Send`'s 2.65 and 2.98 ns in the same runs (under the JIT 0.32 to 0.38 ns, against 0.00 and 2.46 to 2.49 ns).
+Raised while implementing owner decision 65 (OQ-91, Decided). With the fallback in a non-inlined helper, ILC inlines the interceptor into
+`SendSyncDepth0.Keryx_Intercepted` with no saved registers, and the intercepted `Send` measured 1.49 and 1.51 ns under NativeAOT, against
+1.90 and 1.89 ns before, but the typed overload measured 0.51 ns in the same runs, so about 1 ns is left (under the JIT 0.31 and 0.32 ns
+against 0.00 ns, as before the change).
 
-- **Why** (llvm-objdump of the object ILC wrote for a NativeAOT publish of the changed copy with `KeryxBenchmarksProbe=false`; the session
-  scratchpad's `intercept.noindex/aotdisasm/intercepted-excerpt.s`). ILC inlines the `AggressiveInlining` wrapper into the benchmark and
-  then tail-calls the interceptor (`b ...KeryxInterceptors__Send0`). The interceptor inlines the typed path to the handler's body (`ldr`,
-  `lsl`, build the `ValueTask<int>`), but its interface-call fallback, a generic virtual call, makes it keep a 64-byte frame that saves
-  three register pairs on every call, the fast path included. So an intercepted `Send` under NativeAOT is a call, a frame and a
-  method-table compare more than the typed overload, and still one call and the generic dispatch less than `IMediator.Send`.
-- **Interim:** the interceptors as decided: no inlining attribute, the fallback in the interceptor's body. Nothing else changes.
-- **Proposal:** move the fallback into a non-inlined `file` helper (`return __Send0Fallback(sender, request, cancellationToken);`, the
-  same interface call) so the interceptor's fast path needs no saved registers, and mark the interceptor `AggressiveInlining`, then
-  measure `Keryx_Intercepted` again under both runtimes as before/after pairs. No behavior, diagnostic or public API changes (the
-  fallback still makes the original interface call with the same arguments); the interceptor snapshot changes.
+- **What is left** (ILC's object code; the session scratchpad's `oq91.noindex/disasm/bdn-aot-excerpt.s`). Beyond the typed path's code,
+  the inlined fast path has a `null` check of the receiver and its method-table compare, and it builds the handler's `ValueTask<int>` on
+  the stack: `str xzr, [sp]` twice, `str w0, [sp, #0x8]`, `strh wzr, [sp, #0xc]`, `strb w0, [sp, #0xe]`, then `ldp x0, x1, [sp]`, where
+  the typed overload's code (and the JIT's code of the same interceptor) stores and reloads only the 32-bit result at the same width
+  (`str w0, [sp, #0xc]` and `ldr w1, [sp, #0xc]` under ILC, `str w0, [fp, #0x1C]` and `ldr w1, [fp, #0x1C]` in the JIT's Tier 1 code;
+  `disasm/after-jit-Keryx_Intercepted.s`) before `orr x1, x1, #0x1000000000000`. The `x1` half of the inlined path's `ldp` spans the
+  three narrower stores and cannot be forwarded from them, which is a likely cause of most of the nanosecond; that is not verified.
+  Writing the interceptor as one conditional expression, or with the fallback first (`if (sender is not KeryxMediator mediator) return
+  ...Fallback(...)`), gives ILC's identical code (`oq91.noindex/expA.patch`, `expB.patch`, `disasm/expA-intercepted.s`,
+  `disasm/expB-intercepted.s`; neither was kept), so no shape of the generated interceptor tried changes it.
+- **Interim:** the interceptors as decision 65 made them. Nothing changes.
+- **Proposal:** accept the gap: an intercepted `Send` costs 1.0 ns more than the typed overload under NativeAOT and 1.1 to 1.2 ns less
+  than `IMediator.Send`, and nothing more is generated per call. If it matters, look at ILC's handling of a struct result merged from an
+  inlined callee and a tail call (a runtime question, not a generator one) before changing the generated code again.
 
 ## Decided
 
@@ -4413,7 +4418,8 @@ default with an opt-out.
       call 0.00 to 0.02 ns on both. **Intercepted 0.32, 0.38 and 0.38 ns**.
     - **NativeAOT** (two rounds): typed 0.51 → 0.59 and 0.51 → 0.52 ns; `IMediator` 2.65 → 2.65 and 2.67 → 2.98 ns; the direct call
       0.59 → 0.59 and 0.59 → 0.60 ns. **Intercepted 1.92 and 1.91 ns**: ILC tail-calls the interceptor, whose fallback keeps a frame
-      (OQ-91, open).
+      (OQ-91; that listing was of a plain publish, and in BenchmarkDotNet's build ILC had inlined the interceptor with one saved register
+      pair, as OQ-91's correction says; decided by owner decision 65, 1.49 and 1.51 ns since).
     - 0 B in every case.
       The review fixes leave the benchmark host's generated interceptors byte for byte the same (its `KeryxInterceptors.Keryx.g.cs` compared
       before and after them), and the benchmark's own code is unchanged, so these measurements stand. The README's JIT cell is the median of
@@ -4533,3 +4539,85 @@ JIT's numbers. Measured under NativeAOT too after the review, they help there:
   points, the inline-sections sentence; Alternatives considered, "Inline `Unsafe.BitCast` sections"), the `<remarks>` of
   `WriteDispatchArm` in `src/Keryx.Analyzers/Hosts/HostEmitter.cs`, the README (the dispatch-scaling note "One more call under NativeAOT,
   gone since"), handoff.md, whats-left.md and OQ-88 (a line). No term changes (CONTEXT.md has no dispatch-arm term).
+
+### OQ-91: ILC calls the interceptor instead of inlining it (2026-11-30)
+
+Raised while implementing owner decision 61 ("Hosts intercept their own calls", Decided). The intercepted benchmark row,
+`SendSyncDepth0.Keryx_Intercepted`, measured under NativeAOT 1.92 and 1.91 ns, against the typed overload's 0.52 and 0.59 ns and
+generic `Send`'s 2.65 and 2.98 ns in the same runs (under the JIT 0.32 to 0.38 ns, against 0.00 and 2.46 to 2.49 ns).
+
+- **Why** (llvm-objdump of the object ILC wrote for a NativeAOT publish of the changed copy with `KeryxBenchmarksProbe=false`; the session
+  scratchpad's `intercept.noindex/aotdisasm/intercepted-excerpt.s`). ILC inlines the `AggressiveInlining` wrapper into the benchmark and
+  then tail-calls the interceptor (`b ...KeryxInterceptors__Send0`). The interceptor inlines the typed path to the handler's body (`ldr`,
+  `lsl`, build the `ValueTask<int>`), but its interface-call fallback, a generic virtual call, makes it keep a 64-byte frame that saves
+  three register pairs on every call, the fast path included. So an intercepted `Send` under NativeAOT is a call, a frame and a
+  method-table compare more than the typed overload, and still one call and the generic dispatch less than `IMediator.Send`.
+- **Correction** (2026-11-30, while implementing decision 65): the listing above is of a plain NativeAOT publish of `Keryx.Benchmarks`,
+  with ILC's default optimization preference. The project BenchmarkDotNet generates for its NativeAOT job sets
+  `IlcOptimizationPreference` to `Speed` (and `IlcInstructionSet` to `native`), and there ILC had already inlined the interceptor into the
+  benchmark, keeping a 48-byte frame that saved one register pair (`x19`, `x20`) for the inlined fallback; the measured 1.92 and 1.91 ns
+  are of that code. The JIT's Tier 1 code was the same shape (inlined, `x19` and `x20` saved). Both listings are in the session
+  scratchpad's `oq91.noindex/disasm/` (`bdn-aot-excerpt.s`, `publish-aot-excerpt.s`, `jit-excerpt.s`, the before sides).
+- **Interim** (until 2026-11-30): the interceptors as decided: no inlining attribute, the fallback in the interceptor's body. Nothing else
+  changes.
+- **Proposal:** move the fallback into a non-inlined `file` helper (`return __Send0Fallback(sender, request, cancellationToken);`, the
+  same interface call) so the interceptor's fast path needs no saved registers, and mark the interceptor `AggressiveInlining`, then
+  measure `Keryx_Intercepted` again under both runtimes as before/after pairs. No behavior, diagnostic or public API changes (the
+  fallback still makes the original interface call with the same arguments); the interceptor snapshot changes.
+- **Decision** (owner decision 65, 2026-11-30: "Helper + inline"): the proposal. Each interceptor is
+  `[MethodImpl(MethodImplOptions.AggressiveInlining)]` and ends with `return __Send0Fallback(sender, request, cancellationToken);` (the
+  name follows the interceptor's: `__Stream0Fallback`, `__Publish0Fallback(publisher, notification, cancellationToken)`, and so on), a
+  `[MethodImpl(MethodImplOptions.NoInlining)]` private static method of the same `file static class` whose body is the interface call the
+  interceptor made before, with the same arguments and the same (inferred) type argument. No behavior, diagnostic or public API changes:
+  the same results and exceptions (a `null` receiver is still the interface call's `NullReferenceException`, now thrown in the helper), and
+  a test double still receives the generic interface method. `src/Keryx.Analyzers/Hosts/HostEmitter.Interceptors.cs` (`WriteInterceptor`
+  and the summary of `Interceptors`).
+- **Object code** (llvm-objdump of ILC's object file; `oq91.noindex/disasm.sh`, a BenchmarkDotNet NativeAOT `--job Dry` run with
+  `--keepFiles`, Program.cs setting `KeryxBenchmarksProbe=false`; and `publish.sh`, a plain NativeAOT publish with the property, as the
+  listing above was made). After the change, in both builds, `SendSyncDepth0.Keryx_Intercepted` holds the whole fast path: `sub sp, sp,
+  #0x20` and `stp x29, x30` (the frame record only, the typed overload's own prolog), the receiver's `null` check and method-table
+  compare, the request's `null` check, the handler's `ldr`/`lsl`, and `ret`; another receiver tail-branches (`b`) to `__Send0Fallback`,
+  which alone keeps the 64-byte frame and three saved pairs. No callee-saved register is saved on the fast path, against one pair before
+  (BenchmarkDotNet's build) or a tail call to the interceptor and three pairs (the plain publish). The JIT's Tier 1 code
+  (`DOTNET_JitDisasm` through BenchmarkDotNet's `--envVars`, `jitdisasm.sh`) is the same: before, `stp x19, x20` and the fallback's
+  generic-virtual-method lookup inlined; after, `stp fp, lr` only and `br` to the helper.
+- **Measured** (2026-11-30, the README's job, `SendSyncDepth0`'s `Baseline`, `Keryx_Typed`, `Keryx_Generic` and `Keryx_Intercepted`;
+  before = a210ba5, after = a210ba5 with the change, two `git worktree` copies under the session scratchpad's `oq91.noindex/`, `pair.sh`
+  (copied from OQ-90's), `cases.py`, `tables.py`, `aot-pairs.txt`, `jit-pairs.txt`, `runs/`). Each attempt started after four samples
+  10 s apart with no developer process outside the run's tree over 20% CPU or 40% in sum, no other process over 50% and the 5-minute load
+  average under 6; ps was sampled every 3 s while it ran; MSBuild node reuse, the MSBuild server and shared compilation were off. A round
+  is one attempt of each side back to back (the side that goes first alternating), and each case's before and after numbers come from
+  one such attempt pair in which nothing overlapped that case's BenchmarkDotNet process on either side; otherwise the pair ran again
+  (Spotlight's indexer was busy: under NativeAOT, round 1's `Baseline` overlapped in pairs 1 to 3 and comes from pair 4, the other cases
+  from pair 1; under the JIT, round 1's `Keryx_Intercepted` comes from pair 2, the others from pair 1; round 2 from pair 1 on both
+  runtimes). Before → after:
+    - **NativeAOT** (two rounds): **intercepted 1.90 → 1.49 and 1.89 → 1.51 ns**; typed 0.56 → 0.51 ns in both; `Keryx_Generic` 2.72 →
+      2.68 and 2.72 → 2.62 ns; the direct call 0.50 → 0.61 ns in both (its code is the same on both sides, so 0.1 ns is code placement).
+    - **JIT** (two rounds): **intercepted 0.33 → 0.31 and 0.32 → 0.32 ns**; typed 0.00 ns; `Keryx_Generic` 3.00 → 2.45 and 2.47 → 2.48 ns
+      (the same generated mediator on both sides); the direct call 0.01 to 0.04 ns.
+    - 0 B in every case.
+      So the change takes 0.4 ns off the intercepted `Send` under NativeAOT and leaves the JIT's as it was, which had inlined the interceptor
+      already. The gap to the typed overload does not close: about 1.0 ns stays under NativeAOT, where the inlined fast path builds its
+      `ValueTask<int>` on the stack (OQ-92, open), and 0.3 ns under the JIT (the receiver's type check).
+- **Tests:** the interceptor snapshot (`Hosts/snapshots/InterceptorTests.Should_Generate_Interceptors.verified.txt`) changes only by the
+  attribute on each of the eight interceptors, the fallback call in each and the eight helpers.
+  `The_Host_Mediator_Gives_The_Results_Of_The_Generic_Path` no longer looks for the interceptor's frame on the handler's stack: the
+  runtime's stack-trace text leaves out a method marked `AggressiveInlining` even where it is still a frame (Tier 0; checked with a probe
+  whose `StackTrace.GetFrames()` lists the method while `ToString()` omits it), and optimized code inlines it. It checks the call site's
+  frame (`Calls.SendThroughSender(ISender sender, Ping request)`) under
+  the typed `Send(Ping request)` and no `Send[TResponse]`. The sample host's check changed the same way (`KeryxMediator.Send(Ping` and no
+  `Send[TResponse]`), and `--verify`'s interception check finds the fallback helper's frame, which is never inlined. After the step's
+  review, `Another_Receiver_Gets_The_Interface_Call` also checks, with a `StackRecorder` double, that each of its ten intercepted calls
+  reaches another receiver from a `KeryxInterceptors.__...Fallback` frame and that the same receiver called without interception
+  (`ISender.Send` and generic `Publish` through reflection) has no frame of the interceptors' class, and
+  `Another_Receiver_Throws_Through_The_Interceptors_What_It_Throws` checks that a receiver's own exception (a `Thrower` double, through
+  `Send`, the struct `Send`, `Stream` and two `Publish` calls) comes out as the same instance, synchronously, and that a `null` argument
+  reaches the `Recorder` (its own `NullReferenceException`, not the typed overload's `ArgumentNullException`); the two doubles are in a
+  source of their own, so the snapshot's sources are unchanged. Build, 1,772 tests (886 per target framework), `--verify` (373 under
+  the JIT on net10.0 and net11.0; 334 and 39 n/a in the NativeAOT publish) and both generators' `--check` pass.
+- **Folded** into the ADR (status, a thirty-fifth amendment; Mediator, the interceptors paragraph and its measured sentence; Benchmarks,
+  the intercepted row), the README (the synchronous `Send` tables' intercepted row under the JIT and NativeAOT and their notes),
+  handoff.md, whats-left.md, the summary of `HostEmitter.Interceptors`, the `CheckInterceptionAsync` comment in
+  `test/Keryx.Benchmarks/Comparison/Verification.cs`, the sample host's comment and `samples/hosts/README.md`, and the decision 61 entry
+  (a line). No term changes
+  (CONTEXT.md's **interceptor** still holds).

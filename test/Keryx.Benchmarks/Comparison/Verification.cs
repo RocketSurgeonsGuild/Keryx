@@ -160,9 +160,10 @@ internal static class Verification
     ///     (owner decision 61), and its hits are those of generic dispatch, so a build whose <c>InterceptorsNamespaces</c> lost
     ///     <c>Keryx.Generated</c> (or whose <c>KeryxInterceptCalls</c> is false) would measure generic dispatch unnoticed. This calls the same
     ///     call site with a receiver that is not the host's mediator, which the interceptor gives the interface call, and checks that the
-    ///     interceptor is on the receiver's call stack. It runs before any benchmark, so the call site is still unoptimized and keeps its
-    ///     frames, and under the JIT only: ILC may inline the interceptor's frame away, and whether the call is intercepted is decided when the
-    ///     host compiles, the same for both runtimes.
+    ///     interceptors' class is on the receiver's call stack. It finds it only through the non-inlined fallback helper
+    ///     (<c>__Send0Fallback</c>, owner decision 65) that makes that call: the interceptor is <c>AggressiveInlining</c>, which optimized
+    ///     code inlines and a stack trace's text leaves out even at Tier 0, where it is still a frame. Under the JIT only: whether the call is
+    ///     intercepted is decided when the host compiles, the same for both runtimes.
     /// </summary>
     private static async Task<string?> CheckInterceptionAsync()
     {

@@ -32,7 +32,8 @@ decision 58 (2026-11-28: where Keryx's generic `Send` spends its time in the dis
 updated for decision 64 (2026-11-30: generic `Publish`'s null check checked for decision 58's prolog cost and unaffected, no change;
 recorded in OQ-88); updated for decision 63 (2026-11-30: the inline dispatch sections re-measured under NativeAOT and the JIT, with a
 recommendation; OQ-90 stays open); updated for owner decision 66 (2026-11-30: OQ-90 decided, the arms kept on both runtimes with no
-`PublishAot` variant; comments and docs only).
+`PublishAot` variant; comments and docs only); updated for owner decision 65 (2026-11-30: the interceptors inline, their fallback in a
+non-inlined helper; OQ-91 decided, OQ-92 raised).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
@@ -678,7 +679,8 @@ the typed overload. `SendSyncDepth0.Keryx_Intercepted` calls an `AggressiveInlin
 `mediator.Send` the host intercepts; `--verify` fails under the JIT unless that call site is intercepted. Measured as before/after pairs
 (1c6b9f4 and 1c6b9f4 with the change, two `git worktree` copies, per-case overlap rule): under the JIT 0.32 to 0.38 ns (the README shows
 the median, 0.38) against the typed overload's 0.00 and `IMediator`'s 2.46 to 2.49 ns; under NativeAOT 1.91 and 1.92 ns against 0.52 to
-0.59 and 2.65 to 2.98 ns, since ILC tail-calls the interceptor, whose fallback keeps a frame (OQ-91, open). The README's synchronous
+0.59 and 2.65 to 2.98 ns, since ILC tail-calls the interceptor, whose fallback keeps a frame (OQ-91; in BenchmarkDotNet's build ILC had
+inlined it with a saved register pair; decided by owner decision 65, below). The README's synchronous
 `Send` tables have the intercepted row (depth 0). The review fixes leave the benchmark host's generated interceptors byte for byte the
 same, so the measurements stand. Build, 1,770 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
 publish) and both generators' `--check` pass. Details: open-questions, "Hosts intercept their own calls" (at the end).
@@ -710,15 +712,38 @@ a thirty-fourth amendment), Generic entry points and Alternatives considered, th
 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT publish) and both generators' `--check`
 pass. Details: open-questions, OQ-90 (at the end).
 
+## Done: the interceptors inline (owner decision 65, OQ-91, 2026-11-30)
+
+Each generated interceptor is `[MethodImpl(MethodImplOptions.AggressiveInlining)]` and makes its interface-call fallback through a
+non-inlined private helper of the same `file static class` (`__Send0Fallback(sender, request, cancellationToken)`, `__Stream0Fallback`,
+`__Publish0Fallback(publisher, notification, cancellationToken)`), the same call with the same arguments and type argument
+(`HostEmitter.Interceptors.cs`). No behavior, diagnostic or public API change. ILC's object code (a BenchmarkDotNet NativeAOT Dry build
+with `--keepFiles`, and a plain NativeAOT publish) and the JIT's Tier 1 code show the fast path inlined into
+`SendSyncDepth0.Keryx_Intercepted` with no saved registers; only the helper saves callee-saved registers. The listing OQ-91 was raised
+on was of a plain publish; in BenchmarkDotNet's build (`IlcOptimizationPreference=Speed`) ILC had already inlined the interceptor, with
+one saved pair. Measured as adjacent before/after pairs (a210ba5 and a210ba5 with the change, two `git worktree` copies, the README's job,
+two rounds per runtime, each case's two sides from one attempt pair nothing overlapped): under NativeAOT 1.90 → 1.49 and 1.89 → 1.51 ns, the
+typed overload 0.51 ns; under the JIT 0.33 → 0.31 and 0.32 → 0.32 ns, the typed overload 0.00 ns; 0 B. The gap to the typed overload does
+not close under NativeAOT: about 1 ns stays, where ILC builds the inlined fast path's `ValueTask<int>` on the stack with narrow stores and
+one 16-byte load (OQ-92, open). The interceptor snapshot changed only by the attributes, the fallback calls and the helpers; the
+intercepting host's test, the sample host and `--verify` no longer depend on the interceptor's own frame (a stack trace's text leaves out an
+`AggressiveInlining` method), and two tests check another receiver's path: that each intercepted call reaches it from the fallback helper,
+and that its exceptions and a `null` argument come through unchanged and synchronously. The README's intercepted rows and notes are the new
+numbers. Build, 1,772 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT publish) and both
+generators' `--check` pass. Details: open-questions, OQ-91 (at the end).
+
 ## Decisions for the owner
 
 One question is open ([open-questions.md](adr/open-questions.md)):
 
-- **OQ-91** (raised while implementing decision 61, 2026-11-30): under NativeAOT an intercepted `Send` measures 1.91 ns against the typed
-  overload's 0.52 to 0.59 ns, because ILC tail-calls the interceptor and the interceptor saves three register pairs for its interface-call
-  fallback. Proposal: the fallback in a non-inlined helper and the interceptor `AggressiveInlining`, then measure again. Interim: the
-  interceptors as decided.
+- **OQ-92** (raised while implementing decision 65, 2026-11-30): under NativeAOT the inlined intercepted `Send` measures 1.49 and 1.51 ns
+  against the typed overload's 0.51 ns, likely because ILC builds its `ValueTask<int>` on the stack (`str xzr` twice, `str w0`, `strh` and
+  `strb`, then `ldp x0, x1, [sp]`, whose `x1` half spans the three narrower stores) where the typed path stores and reloads only the 32-bit
+  result at the same width (`str w0`/`ldr w1`); two other shapes of the interceptor give the same code. Proposal: accept the gap (1.1
+  to 1.2 ns faster than `IMediator.Send`), and treat any further work as an ILC question. Interim: the interceptors as decision 65 made
+  them.
 
+Decision 65 (OQ-91 decided: the interceptors inline, their fallback in a helper) is done (above).
 Decision 66 (OQ-90 decided: the dispatch arms kept on both runtimes) and decision 63 (the inline dispatch sections re-measured) are
 done (above).
 Decision 64 (generic `Publish`'s null check checked, unaffected, no change) is done (above).

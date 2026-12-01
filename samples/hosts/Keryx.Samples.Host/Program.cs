@@ -50,13 +50,15 @@ await mediator.Publish(new OrderShipped(apples));
 await mediator.Publish((IOrderEvent)new OrderShipped(pears));
 Check(await typed.Send(new Ping("hello")) == "pong: hello", "Ping");
 
-// An intercepted call reaches the typed overload, not generic dispatch, which the handler's call stack shows. Checked under the JIT only:
-// Native AOT may inline the interceptor's frame away, and the interception is decided at compile time, the same for both.
+// An intercepted call reaches the typed overload, not generic dispatch, which the handler's call stack shows: a call written against
+// IMediator under the typed Send(Ping). The interceptor itself is AggressiveInlining: optimized code inlines it, and a stack trace's text
+// leaves it out even at Tier 0, so its frame is not checked. Checked under the JIT only: Native AOT may inline the frames away, and the
+// interception is decided at compile time, the same for both.
 Check(await mediator.Send(new Ping("intercepted")) == "pong: intercepted", "intercepted Ping");
 if (RuntimeFeature.IsDynamicCodeSupported)
 {
     var stack = PingHandler.LastStack ?? "";
-    Check(stack.Contains("KeryxInterceptors", StringComparison.Ordinal) && !stack.Contains("Send[TResponse]", StringComparison.Ordinal), "intercepted Ping stack:" + Environment.NewLine + stack);
+    Check(stack.Contains("KeryxMediator.Send(Ping", StringComparison.Ordinal) && !stack.Contains("Send[TResponse]", StringComparison.Ordinal), "intercepted Ping stack:" + Environment.NewLine + stack);
 }
 
 Check(await mediator.Send((IRequest<string>)new Ping("generic")) == "pong: generic", "generic Ping");

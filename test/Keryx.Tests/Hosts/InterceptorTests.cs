@@ -206,6 +206,59 @@ public class InterceptorTests : HostTest
         }
         """;
 
+    /// <summary>
+    ///     Two more test doubles of <c>IMediator</c> for the run tests, kept out of <see cref="Messages" /> so the interceptor snapshot's
+    ///     sources stay the same.
+    /// </summary>
+    private const string Receivers = """
+
+        /// <summary>An <c>IMediator</c> that keeps the call stack of each call it receives.</summary>
+        public sealed class StackRecorder : IMediator
+        {
+            public readonly List<string> Stacks = new();
+
+            public ValueTask<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+            {
+                Stacks.Add(new System.Diagnostics.StackTrace().ToString());
+                return new(default(TResponse)!);
+            }
+
+            public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default)
+            {
+                Stacks.Add(new System.Diagnostics.StackTrace().ToString());
+                return Empty<TItem>();
+            }
+
+            public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
+                where TNotification : INotification
+            {
+                Stacks.Add(new System.Diagnostics.StackTrace().ToString());
+                return default;
+            }
+
+            private static async IAsyncEnumerable<TItem> Empty<TItem>()
+            {
+                await Task.CompletedTask;
+                yield break;
+            }
+        }
+
+        /// <summary>An <c>IMediator</c> whose every method throws <see cref="Error" /> synchronously, as a failing decorator would.</summary>
+        public sealed class Thrower : IMediator
+        {
+            public static readonly InvalidOperationException Error = new("thrown by the receiver");
+
+            public ValueTask<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) => throw Error;
+
+            public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default) => throw Error;
+
+            public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
+                where TNotification : INotification =>
+                throw Error;
+        }
+
+        """;
+
     /// <summary>A host with the interceptors namespace in its parse options, as <c>build/Keryx.targets</c> gives a host.</summary>
     private GeneratorTestContextBuilder InterceptingHost => HostBuilder.WithFeature("InterceptorsNamespaces", InterceptedCalls.Namespace);
 
@@ -490,9 +543,11 @@ public class InterceptorTests : HostTest
     }
 
     /// <summary>
-    ///     The host's mediator returns through the interceptors what generic dispatch returns, and the typed overload ran (the handler's stack
-    ///     has the interceptor and the typed <c>Send</c>, not generic <c>Send&lt;TResponse&gt;</c>); the not-sealed notification is still
-    ///     dispatched by its runtime type, and <c>Publish&lt;INotification&gt;</c> reaches the same handlers.
+    ///     The host's mediator returns through the interceptors what generic dispatch returns, and the typed overload ran: the handler's stack,
+    ///     under a call written against <c>ISender</c>, has the typed <c>Send</c> and not generic <c>Send&lt;TResponse&gt;</c>. The interceptor
+    ///     is <c>AggressiveInlining</c> (owner decision 65), and a stack trace's text leaves out a method with that flag even where it was not
+    ///     inlined, so its own frame is not checked. The not-sealed notification is still dispatched by its runtime type, and
+    ///     <c>Publish&lt;INotification&gt;</c> reaches the same handlers.
     /// </summary>
     [Test]
     public async Task The_Host_Mediator_Gives_The_Results_Of_The_Generic_Path(CancellationToken cancellationToken)
@@ -508,7 +563,7 @@ public class InterceptorTests : HostTest
         await Assert.That(await Invoke<ValueTask<string>>(host, "SendThroughSender", mediator, ping)).IsEqualTo(generic);
         var interceptedStack = Stack(host);
         await Assert.That(generic).IsEqualTo("ping 7");
-        await Assert.That(interceptedStack).Contains("KeryxInterceptors");
+        await Assert.That(interceptedStack).Contains("Calls.SendThroughSender(ISender sender, Ping request)");
         await Assert.That(interceptedStack).Contains("KeryxMediator.Send(Ping request");
         await Assert.That(interceptedStack).DoesNotContain("Send[TResponse]");
         await Assert.That(genericStack).DoesNotContain("KeryxInterceptors");
@@ -595,24 +650,15 @@ public class InterceptorTests : HostTest
 
     /// <summary>
     ///     Any other receiver (a test double, a decorator) gets the original interface call, with the same type argument: the recorder sees
-    ///     every intercepted call as the generic method, <c>Publish&lt;INotification&gt;</c> included.
+    ///     every intercepted call as the generic method, <c>Publish&lt;INotification&gt;</c> included, and receives each one from the
+    ///     interceptors' non-inlined fallback helper (owner decision 65), whose frame a call that is not intercepted does not have.
     /// </summary>
     [Test]
     public async Task Another_Receiver_Gets_The_Interface_Call(CancellationToken cancellationToken)
     {
         var host = await CompileInterceptingHostAsync(cancellationToken);
         var recorder = Create(host, "Sample.Recorder");
-
-        _ = await Invoke<ValueTask<string>>(host, "SendThroughSender", recorder, Create(host, "Sample.Ping", 1));
-        _ = await Invoke<ValueTask<string>>(host, "SendThroughMediator", recorder, Create(host, "Sample.Ping", 2), cancellationToken);
-        _ = await Invoke<ValueTask<string?>>(host, "SendNullable", recorder, Create(host, "Sample.Find", 3));
-        _ = await Invoke<ValueTask<int>>(host, "SendStruct", recorder, Create(host, "Sample.Tick", 4));
-        await foreach (var _ in Invoke<IAsyncEnumerable<int>>(host, "Stream", recorder, Create(host, "Sample.Count", 1))) { }
-        await Invoke<ValueTask>(host, "PublishSealed", recorder, Create(host, "Sample.Placed", 5));
-        await Invoke<ValueTask>(host, "PublishUnsealed", recorder, Create(host, "Sample.MovedFar", 6));
-        await Invoke<ValueTask>(host, "PublishAsInterface", recorder, Create(host, "Sample.Placed", 7));
-        await Invoke<ValueTask>(host, "PublishStruct", recorder, Create(host, "Sample.Beeped", 8));
-        await Invoke<ValueTask>(host, "PublishStructAsInterface", recorder, Create(host, "Sample.Beeped", 9));
+        await CallEachInterceptorAsync(host, recorder, cancellationToken);
 
         var calls = (List<string>)recorder.GetType().GetField("Calls")!.GetValue(recorder)!;
         await Assert.That(string.Join(" | ", calls))
@@ -620,6 +666,64 @@ public class InterceptorTests : HostTest
                          "Send Ping String | Send Ping String | Send Find String | Send Tick Int32 | Stream Count Int32 | Publish Placed Placed"
                        + " | Publish MovedFar Moved | Publish Placed INotification | Publish Beeped Beeped | Publish Beeped INotification"
                      );
+
+        var stackRecorder = Create(host, "Sample.StackRecorder");
+        var stacks = (List<string>)stackRecorder.GetType().GetField("Stacks")!.GetValue(stackRecorder)!;
+        await CallEachInterceptorAsync(host, stackRecorder, cancellationToken);
+        await Assert.That(stacks.Count).IsEqualTo(calls.Count);
+        foreach (var (call, stack) in calls.Zip(stacks))
+        {
+            await Assert.That(stack).Contains("KeryxInterceptors.__").Because(call);
+            await Assert.That(stack).Contains("Fallback(").Because(call);
+        }
+
+        // The generic path's control: the same receiver called without interception has no frame of the interceptors' class.
+        stacks.Clear();
+        _ = await ( (ISender)stackRecorder ).Send((IRequest<string>)Create(host, "Sample.Ping", 10), cancellationToken);
+        await PublishGeneric(host, (IPublisher)stackRecorder, "Sample.Placed", Create(host, "Sample.Placed", 11));
+        await Assert.That(stacks.Count).IsEqualTo(2);
+        foreach (var stack in stacks)
+        {
+            await Assert.That(stack).DoesNotContain("KeryxInterceptors");
+        }
+    }
+
+    /// <summary>
+    ///     Any other receiver's exceptions come out of the interceptors unchanged and synchronously, as from the interface call: the receiver's
+    ///     own exception instance, and a <see langword="null" /> argument reaches the receiver as it is (the recorder's own
+    ///     <c>NullReferenceException</c>, not the typed overload's <c>ArgumentNullException</c>).
+    /// </summary>
+    [Test]
+    public async Task Another_Receiver_Throws_Through_The_Interceptors_What_It_Throws(CancellationToken cancellationToken)
+    {
+        var host = await CompileInterceptingHostAsync(cancellationToken);
+        var thrower = Create(host, "Sample.Thrower");
+        var error = (Exception)host.GetType("Sample.Thrower", throwOnError: true)!.GetField("Error")!.GetValue(null)!;
+
+        var thrown = new Exception[]
+        {
+            Throws<InvalidOperationException>(() => Ignore(Invoke<ValueTask<string>>(host, "SendThroughSender", thrower, Create(host, "Sample.Ping", 1)))),
+            Throws<InvalidOperationException>(() => Ignore(Invoke<ValueTask<int>>(host, "SendStruct", thrower, Create(host, "Sample.Tick", 2)))),
+            Throws<InvalidOperationException>(() => _ = Invoke<IAsyncEnumerable<int>>(host, "Stream", thrower, Create(host, "Sample.Count", 1))),
+            Throws<InvalidOperationException>(() => Ignore(Invoke<ValueTask>(host, "PublishSealed", thrower, Create(host, "Sample.Placed", 3)))),
+            Throws<InvalidOperationException>(() => Ignore(Invoke<ValueTask>(host, "PublishStruct", thrower, Create(host, "Sample.Beeped", 4)))),
+        };
+        foreach (var exception in thrown)
+        {
+            await Assert.That(exception).IsSameReferenceAs(error);
+        }
+
+        var recorder = Create(host, "Sample.Recorder");
+        var nulls = new Exception[]
+        {
+            Throws<NullReferenceException>(() => Ignore(Invoke<ValueTask<string>>(host, "SendThroughSender", recorder, null))),
+            Throws<NullReferenceException>(() => _ = Invoke<IAsyncEnumerable<int>>(host, "Stream", recorder, null)),
+            Throws<NullReferenceException>(() => Ignore(Invoke<ValueTask>(host, "PublishSealed", recorder, null))),
+        };
+        foreach (var exception in nulls)
+        {
+            await Assert.That(exception.StackTrace).Contains("Recorder.");
+        }
     }
 
     /// <summary>KRX021 still reports the boxing of a struct request at an intercepted call: the analyzer sees the call as written.</summary>
@@ -635,9 +739,24 @@ public class InterceptorTests : HostTest
         await Assert.That(boxed[0].Location.SourceTree!.GetText(cancellationToken).ToString(boxed[0].Location.SourceSpan)).IsEqualTo("request");
     }
 
+    /// <summary>Each intercepted call of <c>Calls</c> through <paramref name="receiver" />, the struct ones and the stream included.</summary>
+    private static async Task CallEachInterceptorAsync(Assembly host, object receiver, CancellationToken cancellationToken)
+    {
+        _ = await Invoke<ValueTask<string>>(host, "SendThroughSender", receiver, Create(host, "Sample.Ping", 1));
+        _ = await Invoke<ValueTask<string>>(host, "SendThroughMediator", receiver, Create(host, "Sample.Ping", 2), cancellationToken);
+        _ = await Invoke<ValueTask<string?>>(host, "SendNullable", receiver, Create(host, "Sample.Find", 3));
+        _ = await Invoke<ValueTask<int>>(host, "SendStruct", receiver, Create(host, "Sample.Tick", 4));
+        await foreach (var _ in Invoke<IAsyncEnumerable<int>>(host, "Stream", receiver, Create(host, "Sample.Count", 1))) { }
+        await Invoke<ValueTask>(host, "PublishSealed", receiver, Create(host, "Sample.Placed", 5));
+        await Invoke<ValueTask>(host, "PublishUnsealed", receiver, Create(host, "Sample.MovedFar", 6));
+        await Invoke<ValueTask>(host, "PublishAsInterface", receiver, Create(host, "Sample.Placed", 7));
+        await Invoke<ValueTask>(host, "PublishStruct", receiver, Create(host, "Sample.Beeped", 8));
+        await Invoke<ValueTask>(host, "PublishStructAsInterface", receiver, Create(host, "Sample.Beeped", 9));
+    }
+
     private async Task<Assembly> CompileInterceptingHostAsync(CancellationToken cancellationToken)
     {
-        var result = await InterceptingHost.AddSources(Usings + Messages + Calls).Build().GenerateAsync(cancellationToken);
+        var result = await InterceptingHost.AddSources(Usings + Messages + Calls + Receivers).Build().GenerateAsync(cancellationToken);
         result.AssertCompilationWasSuccessful();
         await Assert.That(InterceptedLines(result).Length).IsEqualTo(12);
         return result.Assembly!;

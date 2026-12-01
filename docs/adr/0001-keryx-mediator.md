@@ -184,6 +184,13 @@ zeroes on every call (4.84 against 4.46 and 4.49 ns at 20 types; 5.60 to 5.65 ag
 at 20 types under the JIT; decision 58's 10.1 ns against 4.4 ns was measured with the first version of the null check. A switch on
 `PublishAot` would also not reach a host compiled as a library whose application sets it (Generic entry points; Alternatives considered;
 open-questions, OQ-90).
+Amended a thirty-fifth time 2026-11-30 (owner decision 65, OQ-91), with no behavior, diagnostic or public API change: each interceptor
+is `AggressiveInlining` and makes its interface-call fallback through a non-inlined `file` helper (`__Send0Fallback(sender, request,
+cancellationToken)` and the `Stream` and `Publish` equivalents), the same call with the same arguments and type argument, so its fast
+path, inlined into the caller, saves no callee-saved registers (the JIT and BenchmarkDotNet's ILC build had inlined it before, saving a
+register pair for the inlined fallback), and ILC also inlines it in a plain NativeAOT publish, which tail-called it before. Under
+NativeAOT the intercepted `Send` measured 1.49 and 1.51 ns against 1.90 and 1.89 ns before, still about 1 ns above the typed overload
+(OQ-92, open); under the JIT 0.31 and 0.32 ns, as before (Mediator; Benchmarks; open-questions, OQ-91).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -1332,16 +1339,21 @@ internal sealed partial class KeryxMediator : IMediator
   warnings off (a call in an oblivious context has an oblivious type argument). When the receiver `is KeryxMediator`, the interceptor
   calls the typed overload with the argument as its own type: `Unsafe.As<X>(request)` for a class (the argument's static type proves it,
   and a request type is sealed, so it is the exact type), an unbox for a struct (boxed by the call's conversion to the interface). Any
-  other receiver (a test double, a decorator, another host's mediator) gets the original interface call, with the same type argument.
+  other receiver (a test double, a decorator, another host's mediator) gets the original interface call, with the same arguments and
+  type argument, made by a non-inlined `file` helper next to the interceptor (`__Send0Fallback(sender, request, cancellationToken)`),
+  while the interceptor itself is `[MethodImpl(MethodImplOptions.AggressiveInlining)]`: without the generic virtual call in its body, its
+  fast path inlined into the caller saves no callee-saved registers, and ILC also inlines it in a plain NativeAOT publish, which
+  tail-called it before (owner decision 65, OQ-91).
   Nothing observable changes: the typed overloads check for `null` as generic dispatch does (the same `ArgumentNullException`, parameter
   and message), a typed overload of a notification class that is not sealed dispatches on the runtime type, a `null` receiver is the
   interface call's `NullReferenceException`, and analyzers see the call as written (KRX021 still reports a struct request's box, which
   the call still makes). `KeryxInterceptCalls` set to `false` turns interception off (Opting in). The generator also emits none when the
   parse options' `InterceptorsNamespaces` feature lists neither `Keryx.Generated` nor a parent of it (the older
   `InterceptorsPreviewNamespaces` alone does not count: the compiler reports CS9137 with only that one), so a project that replaces the
-  property after the package's targets gets no interceptors instead of CS9137. Under the JIT an intercepted `Send` measured 0.32 to 0.38
-  ns against the typed overload's 0.00 and generic `Send`'s 2.46 to 2.49 ns; under NativeAOT 1.91 ns against 0.52 to 0.59 and 2.65 to
-  2.98 ns, because ILC calls the interceptor instead of inlining it (Benchmarks; open-questions OQ-91).
+  property after the package's targets gets no interceptors instead of CS9137. Under the JIT an intercepted `Send` measured 0.31 and
+  0.32 ns against the typed overload's 0.00 and generic `Send`'s 2.45 and 2.48 ns; under NativeAOT 1.49 and 1.51 ns against 0.51 and 2.62
+  to 2.68 ns: inlined, but with the result built on the stack by mixed-width stores and one 16-byte load (Benchmarks; open-questions
+  OQ-91 and OQ-92).
 
 ### Generic entry points
 
@@ -1976,16 +1988,22 @@ bisect found the same generated and Tier-1 code at every commit of the rework (o
 The comparison call sites are compiled in `Keryx.Benchmarks`, which is not a host, so every existing Keryx `IMediator` row stays a
 generic call (owner decision 61). `SendSyncDepth0.Keryx_Intercepted` measures the interceptors: it calls
 `Keryx.Benchmarks.KeryxHost.Intercepted.Send(IMediator, Ping0)`, an `AggressiveInlining` method in the Keryx host whose body,
-`mediator.Send(request)`, the host intercepts, on the same `IMediator` as `Keryx_Generic`. The JIT folds the wrapper into the benchmark;
-ILC folds it too and then tail-calls the interceptor (OQ-91). It is in `--verify` and the scenario list with the class, and `--verify`
-under the JIT also fails unless that call site is intercepted: it calls it once, before any benchmark, with a receiver that is not the
-host's mediator and looks for the interceptor on that receiver's call stack, since the hit counts are the same on the generic path and a
-build that lost the interceptors namespace would otherwise measure generic dispatch unnoticed. Measured as
+`mediator.Send(request)`, the host intercepts, on the same `IMediator` as `Keryx_Generic`. The JIT and ILC fold the wrapper and the
+interceptor into the benchmark, so the measured path is the receiver's type check and the typed overload; before owner decision 65 the
+inlined interceptor saved a register pair for its fallback, since then none (a plain NativeAOT publish also tail-called it before; OQ-91).
+It is in `--verify` and the scenario list with the class, and `--verify` under the JIT also fails unless that call site is intercepted:
+it calls it once, before any benchmark, with a receiver that is not the host's mediator and looks for the interceptors' class (the
+fallback helper's frame) on that receiver's call stack, since the hit counts are the same on the generic path and a build that lost the
+interceptors namespace would otherwise measure generic dispatch unnoticed. Measured as
 before/after pairs (2026-11-30, 1c6b9f4 and 1c6b9f4 with the change, two `git worktree` copies, the README's job, three JIT rounds and two
 NativeAOT rounds, each case's measurement from a BenchmarkDotNet process nothing overlapped): under the JIT 0.32, 0.38 and 0.38 ns against
 the typed overload's 0.00 ns and `Keryx_Generic`'s 2.46 to 2.49 ns (2.43 to 3.03 ns on the copy without the change, the same generated
 mediator); under NativeAOT 1.92 and 1.91 ns against 0.52 and 0.59 ns and 2.65 and 2.98 ns (2.65 and 2.67 ns without the change); 0 B
-everywhere (open-questions, "Hosts intercept their own calls").
+everywhere (open-questions, "Hosts intercept their own calls"). With the fallback helper and `AggressiveInlining` (owner decision 65,
+2026-11-30, a210ba5 against a210ba5 with the change, two rounds per runtime, each case's two sides from one attempt pair nothing
+overlapped): under NativeAOT 1.90 → 1.49 and 1.89 → 1.51 ns, the typed overload 0.56 → 0.51 ns in both and `Keryx_Generic` 2.72 → 2.68 and
+2.72 → 2.62 ns; under the JIT 0.33 → 0.31 and 0.32 → 0.32 ns, the typed overload 0.00 ns; 0 B everywhere (open-questions, OQ-91). The
+remaining NativeAOT gap to the typed overload is OQ-92 (open).
 
 ## AOT verification
 

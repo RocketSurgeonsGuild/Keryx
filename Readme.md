@@ -614,7 +614,7 @@ How to read them:
 | Hand-written direct call | 0.03 ns · 0 B | 0.03 ns · 0 B | 0.02 ns · 0 B | 0.03 ns · 0 B |
 | **Keryx**, typed overload | 0.00 ns · 0 B | 0.00 ns · 0 B | 0.00 ns · 0 B | 0.44 ns · 0 B |
 | **Keryx**, `IMediator` | 2.44 ns · 0 B | 2.68 ns · 0 B | 2.68 ns · 0 B | 2.68 ns · 0 B |
-| **Keryx**, `IMediator` intercepted in the host | 0.38 ns · 0 B | — | — | — |
+| **Keryx**, `IMediator` intercepted in the host | 0.31 ns · 0 B | — | — | — |
 | Mediator 3.0.2 scoped, `Mediator` class | 25.4 ns · 64 B | 43.6 ns · 160 B | 63.7 ns · 352 B | 123 ns · 832 B |
 | Mediator 3.0.2 scoped, `IMediator` | 27.4 ns · 64 B | 44.3 ns · 160 B | 66.3 ns · 352 B | 119 ns · 832 B |
 | Mediator 3.0.2 singleton, `Mediator` class | 0.37 ns · 0 B | 1.42 ns · 0 B | 5.39 ns · 0 B | 13.8 ns · 0 B |
@@ -630,9 +630,11 @@ of 2026-11-26, before the type patterns (at this scale a nanosecond moves betwee
 
 The intercepted row (owner decision 61) is `IMediator.Send` on the same mediator as the `IMediator` row, from a call site compiled in
 the Keryx host, which the host routes to the typed overload ([Hosts](#calls-through-imediator-isender-and-ipublisher)); it is measured
-with no behaviors only. It comes from three interleaved rounds on 2026-11-30 (at `1c6b9f4` with the change, against `1c6b9f4`, each
-measurement from a benchmark process nothing overlapped): 0.32, 0.38 and 0.38 ns, against the typed overload's 0.00 ns and the
-`IMediator` row's 2.46 to 2.49 ns in the same runs; the table shows the median (open-questions, "Hosts intercept their own calls").
+with no behaviors only. It comes from two interleaved rounds on 2026-11-30 with the interceptors' fallback in a non-inlined helper (owner
+decision 65, at `a210ba5` with the change, against `a210ba5`; each case's two sides from one attempt pair in which nothing overlapped
+either benchmark process): 0.31 and 0.32 ns, against 0.33 and 0.32 ns before the change, the typed overload's 0.00 ns and the `IMediator`
+row's 2.45 and 2.48 ns in the same rounds; the table shows the first round (decision 61's three rounds measured 0.32 to 0.38 ns;
+open-questions, OQ-91).
 
 ### Send, handler awaits `Task.Yield()`
 
@@ -1139,7 +1141,7 @@ Send, synchronous handler:
 | Hand-written direct call | 0.03 ns → 0.49 ns · 0 B | 0.03 ns → 0.50 ns · 0 B | 0.02 ns → 0.50 ns · 0 B | 0.03 ns → 0.49 ns · 0 B |
 | **Keryx**, typed overload | 0.00 ns → 0.56 ns · 0 B | 0.00 ns → 0.56 ns · 0 B | 0.00 ns → 0.56 ns · 0 B | 0.44 ns → 1.45 ns · 0 B |
 | **Keryx**, `IMediator` | 2.44 ns → 2.73 ns · 0 B | 2.68 ns → 2.77 ns · 0 B | 2.68 ns → 2.81 ns · 0 B | 2.68 ns → 2.86 ns · 0 B |
-| **Keryx**, `IMediator` intercepted in the host | 0.38 ns → 1.92 ns · 0 B | — | — | — |
+| **Keryx**, `IMediator` intercepted in the host | 0.31 ns → 1.49 ns · 0 B | — | — | — |
 | Mediator 3.0.2 scoped, `Mediator` class | 25.4 ns · 64 B → 53.5 ns · 48 B | 43.6 ns · 160 B → 80.1 ns · 128 B | 63.7 ns · 352 B → 98.3 ns · 288 B | 123 ns · 832 B → 158 ns · 688 B |
 | Mediator 3.0.2 scoped, `IMediator` | 27.4 ns · 64 B → 55.8 ns · 48 B | 44.3 ns · 160 B → 82.6 ns · 128 B | 66.3 ns · 352 B → 102 ns · 288 B | 119 ns · 832 B → 160 ns · 688 B |
 | Mediator 3.0.2 singleton, `Mediator` class | 0.37 ns → 2.01 ns · 0 B | 1.42 ns → 2.93 ns · 0 B | 5.39 ns → 5.69 ns · 0 B | 13.8 ns → 17.9 ns · 0 B |
@@ -1149,10 +1151,12 @@ Send, synchronous handler:
 | ZeroAlloc.Mediator 7.0.1, static `Mediator` | 10.7 ns → 18.3 ns · 0 B | 9.18 ns → 18.6 ns · 0 B | 8.37 ns → 20.3 ns · 0 B | 13.5 ns → 25.8 ns · 0 B |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` | 21.6 ns → 39.2 ns · 24 B | 22.0 ns → 41.4 ns · 24 B | 21.6 ns → 43.8 ns · 24 B | 24.0 ns → 48.8 ns · 24 B |
 
-The intercepted row is from its own interleaved runs (owner decision 61, 2026-11-30; the JIT cell is the median of three rounds, as
-above; under NativeAOT two rounds, 1.92 and 1.91 ns, the table showing the first, against the typed overload's 0.52 and 0.59 ns and the
-`IMediator` row's 2.65 and 2.98 ns in the same runs). ILC tail-calls the interceptor rather than inlining it, and the interceptor keeps a
-frame for its interface-call fallback (open-questions OQ-91, open).
+The intercepted row is from its own interleaved runs (owner decision 65, 2026-11-30, as above; under NativeAOT two rounds, 1.49 and
+1.51 ns, the table showing the first, against 1.90 and 1.89 ns before the change, the typed overload's 0.51 ns and the `IMediator` row's
+2.68 and 2.62 ns in the same runs). With its fallback in a non-inlined helper the inlined interceptor saves no registers, but ILC still
+builds the fast path's `ValueTask<int>` on the stack with two 8-byte zero stores and three narrower stores, then one 16-byte load, where
+the typed overload's code stores and reloads only the 32-bit result; that is likely why about 1 ns stays between them (open-questions
+OQ-91, decided, and OQ-92, open).
 
 Send, handler awaits `Task.Yield()` (the time is the thread-pool hop under both runtimes; compare the allocations):
 

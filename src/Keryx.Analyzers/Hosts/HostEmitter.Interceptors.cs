@@ -20,7 +20,10 @@ internal static partial class HostEmitter
     ///     receiver type). When the receiver is this host's <c>KeryxMediator</c> it calls the typed overload with the argument as its own type:
     ///     <c>Unsafe.As</c> for a class (the argument's static type proves it is one, and a request's is sealed, so it is its exact type), an
     ///     unbox for a struct (boxed by the call's conversion to the parameter type). Any other receiver (a test double, a decorator) gets the
-    ///     original interface call. The typed overload checks for <see langword="null" /> as generic dispatch does, so the exceptions are the
+    ///     original interface call, with the same arguments and type argument, from a non-inlined helper (<c>__Send0Fallback</c> for
+    ///     <c>Send0</c>). The interceptor is <c>AggressiveInlining</c>: without the generic virtual call in its body, its fast path inlined
+    ///     into the caller saves no callee-saved registers, and ILC inlines it in a plain publish too, where it tail-called it before (owner
+    ///     decision 65, OQ-91). The typed overload checks for <see langword="null" /> as generic dispatch does, so the exceptions are the
     ///     same. Nullable warnings are off: a call in an oblivious context has an oblivious type argument, which the typed overload's annotated
     ///     return type does not convert to without a warning.
     /// </summary>
@@ -104,16 +107,27 @@ internal static partial class HostEmitter
             writer.Line($"[{InterceptsLocationAttribute}({location.Version}, {CodeWriter.Literal(location.Data)})]");
         }
 
-        writer.Line(
-            $"public static {returnType} {interceptor.Method}{index}(this {receiverType} {receiver}, {parameterType} {parameter}, {TokenParameter})"
-        );
+        var name = $"{interceptor.Method}{index}";
+        var fallback = $"__{name}Fallback";
+        writer.Line(CodeWriter.AggressiveInliningAttribute);
+        writer.Line($"public static {returnType} {name}(this {receiverType} {receiver}, {parameterType} {parameter}, {TokenParameter})");
         writer.Open();
         writer.Line($"if ({receiver} is {mediator} mediator)");
         writer.Open();
         writer.Line($"return mediator.{interceptor.Method}({argument}, cancellationToken);");
         writer.CloseStatement();
-        writer.Line($"return {receiver}.{interceptor.Method}({parameter}, cancellationToken);");
+        writer.Line($"return {fallback}({receiver}, {parameter}, cancellationToken);");
         writer.Close();
+
+        writer.Member();
+        writer.Documentation(
+            $"<summary>The interface call of <see cref=\"{name}\" /> for any other receiver, not inlined so the interceptor saves no registers.</summary>"
+        );
+        writer.Line(CodeWriter.NoInliningAttribute);
+        writer.Arrow(
+            $"private static {returnType} {fallback}({receiverType} {receiver}, {parameterType} {parameter}, {TokenParameter})",
+            $"{receiver}.{interceptor.Method}({parameter}, cancellationToken)"
+        );
     }
 
     /// <summary>
