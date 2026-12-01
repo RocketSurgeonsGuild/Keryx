@@ -84,7 +84,7 @@ Directory.Packages.props        CPM, every package pinned exactly
 NuGet.config, GitVersion.yml, GitReleaseManager.yaml, .editorconfig, LICENSE, Readme.md
 .config/mise.toml, .config/hk.pkl
 build/Build.cs                  ModularPipelines file-based build, `mise run build`
-.github/workflows/              hand-written (build, lint, release-drafting, aot, benchmarks), modelled on Specular's
+.github/workflows/              hand-written (build, lint, samples, release-drafting, aot, benchmarks), modelled on Specular's
 Keryx.slnx
 src/Keryx/                      Keryx.dll + packaging; packs Keryx.Analyzers (its GetKeryxPackageFiles target) into analyzers/dotnet/cs
 src/Keryx/build/Keryx.props      LangVersion default (latest), CompilerVisibleProperty KeryxHost;KeryxInterceptCalls;RootNamespace;

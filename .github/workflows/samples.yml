@@ -1,0 +1,82 @@
+name: Samples
+
+# Builds every sample project (samples/**/*.csproj) in Release and runs every sample host (samples/hosts/*/*.csproj) under the JIT
+# for each target framework; a host exits non-zero when its scenario fails. Native AOT (aot.yml) publishes the same hosts and runs
+# the native binary, which skips the host's interception check: that check reads the Ping handler's call stack, which Native AOT
+# may inline away, so it only runs under the JIT, here. One job and no matrix, so the check is "samples", which main requires.
+on:
+    push:
+        branches:
+            - main
+            - next
+    pull_request:
+        branches:
+            - main
+            - next
+    merge_group:
+        branches:
+            - main
+            - next
+
+permissions:
+    contents: read
+
+concurrency:
+    group: samples-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    samples:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: '0'
+            - name: 🛠️ Setup mise
+              uses: jdx/mise-action@v5
+              env:
+                  MISE_JOBS: '1'
+              with:
+                  install: true
+                  install_args: dotnet
+                  cache: true
+                  cache_save: false
+                  experimental: true
+                  github_token: ${{ secrets.GITHUB_TOKEN }}
+            - name: 🏗️ Build samples
+              run: |
+                  set -euo pipefail
+                  shopt -s globstar nullglob
+                  projects=(samples/**/*.csproj)
+                  if [ ${#projects[@]} -eq 0 ]; then
+                      echo "::error title=Samples::No sample projects found (samples/**/*.csproj)."
+                      exit 1
+                  fi
+                  for project in "${projects[@]}"; do
+                      echo "::group::Build $project"
+                      dotnet build "$project" -c Release --disable-build-servers
+                      echo "::endgroup::"
+                  done
+            - name: ▶️ Run sample hosts (JIT)
+              run: |
+                  set -euo pipefail
+                  shopt -s nullglob
+                  hosts=(samples/hosts/*/*.csproj)
+                  if [ ${#hosts[@]} -eq 0 ]; then
+                      echo "::error title=Samples::No sample hosts found (samples/hosts/*/*.csproj)."
+                      exit 1
+                  fi
+                  for host in "${hosts[@]}"; do
+                      name="$(basename "$host" .csproj)"
+                      for framework in net10.0 net11.0; do
+                          echo "::group::Run $name ($framework)"
+                          status=0
+                          dotnet run --no-build -c Release -f "$framework" --project "$host" || status=$?
+                          echo "::endgroup::"
+                          if [ "$status" -ne 0 ]; then
+                              echo "::error title=Samples::$name ($framework) exited with code $status."
+                              exit "$status"
+                          fi
+                      done
+                  done

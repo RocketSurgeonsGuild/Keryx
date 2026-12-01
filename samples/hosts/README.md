@@ -15,6 +15,8 @@ to `true`) that compose the sample libraries (ADR 0001, Cross-assembly discovery
   `Send<TResponse>`, and that the cast one went through generic dispatch (the interceptor is `AggressiveInlining`, which a stack trace's
   text leaves out, so its own frame is not checked; Native AOT may inline the frames away, so the native binary skips the check).
 
-Run it with `dotnet run --project samples/hosts/Keryx.Samples.Host -f net10.0`. The Native AOT check (`.github/workflows/aot.yml`)
-publishes every host here for `net10.0` and `net11.0`, fails on any IL2xxx/IL3xxx warning, and runs the native binary. A host sets
+Run it with `dotnet run --project samples/hosts/Keryx.Samples.Host -f net10.0`. Two CI checks run the hosts here, each for `net10.0`
+and `net11.0`. The `samples` check (`.github/workflows/samples.yml`, required on `main`) builds every sample project in Release and
+runs every host under the JIT, the only run that makes the interception stack check. The Native AOT check (`.github/workflows/aot.yml`)
+publishes every host, fails on any IL2xxx/IL3xxx warning, and runs the native binary, which skips the stack check. A host sets
 `PublishAot` in its project file: as a global property it would also reach the `netstandard2.0` contracts library (NETSDK1207).
