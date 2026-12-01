@@ -17,17 +17,17 @@ var typed = scope.ServiceProvider.GetRequiredService<KeryxMediator>();
 
 var failures = new List<string>();
 
-var apples = await mediator.Send(new PlaceOrder("apple", 3));
-var pears = await typed.Send(new PlaceOrder("pear", 1));
+var apples = await mediator.Send(new PlaceOrder.Command("apple", 3));
+var pears = await typed.Send(new PlaceOrder.Command("pear", 1));
 Check(pears == apples + 1, $"order numbers {apples} and {pears}");
 
-var found = await mediator.Send(new GetOrder(apples));
+var found = await mediator.Send(new GetOrder.Query(apples));
 Check(found is { Sku: "apple", Quantity: 3 }, $"GetOrder returned {found}");
-Check(await typed.Send(new GetOrder(-1)) is null, "GetOrder of an unknown number");
+Check(await typed.Send(new GetOrder.Query(-1)) is null, "GetOrder of an unknown number");
 
-await typed.Send(new CancelOrder(pears));
+await typed.Send(new CancelOrder.Command(pears));
 var open = new List<OrderSummary>();
-await foreach (var order in mediator.Stream(new ListOrders()))
+await foreach (var order in mediator.Stream(new ListOrders.Query()))
 {
     open.Add(order);
 }
@@ -35,11 +35,11 @@ await foreach (var order in mediator.Stream(new ListOrders()))
 Check(open.Count == 1 && open[0].Number == apples, $"open orders: {string.Join(", ", open.Select(static order => order.ToString()))}");
 
 await mediator.Publish(new OrderShipped(apples));
-Check(await typed.Send(new Ping("hello")) == "pong: hello", "Ping");
+Check(await typed.Send(new Ping.Query("hello")) == "pong: hello", "Ping");
 
 try
 {
-    _ = await mediator.Send(new PlaceOrder("nothing", 0));
+    _ = await mediator.Send(new PlaceOrder.Command("nothing", 0));
     failures.Add("an order of 0 items was accepted");
 }
 catch (ArgumentOutOfRangeException)
@@ -49,27 +49,27 @@ catch (ArgumentOutOfRangeException)
 
 string[] expected =
 [
-    "-> PlaceOrder",
+    "-> PlaceOrder.Command",
     $"host saw #{apples}",
     $"audit OrderPlaced #{apples}",
     $"placed #{apples} (apple)",
-    "<- PlaceOrder",
-    "-> PlaceOrder",
+    "<- PlaceOrder.Command",
+    "-> PlaceOrder.Command",
     $"host saw #{pears}",
     $"audit OrderPlaced #{pears}",
     $"placed #{pears} (pear)",
-    "<- PlaceOrder",
-    "-> GetOrder",
-    "<- GetOrder",
-    "-> GetOrder",
-    "<- GetOrder",
-    "-> CancelOrder",
+    "<- PlaceOrder.Command",
+    "-> GetOrder.Query",
+    "<- GetOrder.Query",
+    "-> GetOrder.Query",
+    "<- GetOrder.Query",
+    "-> CancelOrder.Command",
     $"audit OrderCancelled #{pears}",
-    "<- CancelOrder",
+    "<- CancelOrder.Command",
     $"audit OrderShipped #{apples}",
-    "-> Ping",
-    "<- Ping",
-    "-> PlaceOrder",
+    "-> Ping.Query",
+    "<- Ping.Query",
+    "-> PlaceOrder.Command",
 ];
 Check(log.Entries.SequenceEqual(expected), "activity log:" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", log.Entries));
 

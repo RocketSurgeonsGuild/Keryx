@@ -480,8 +480,8 @@ which every host that references it reads, whether the reference is a project or
   referencing host reports KRX030 for every request of the referenced host without such a handler.
 - `ExcludeHandler` and `ExcludeBehavior` are read only by a host; anywhere else they are [KRX043](#krx043).
 
-See [samples/libraries](samples/libraries) (a `netstandard2.0` contracts library with the order notifications, and a handler library
-with the order requests, their handlers, a global behavior and notification handlers) and [samples/hosts](samples/hosts).
+See [samples/libraries](samples/libraries) (a handler library with the order requests, each nested in the class of its handler, the
+order notifications and their handlers, and a global behavior) and [samples/hosts](samples/hosts).
 
 ## Diagnostics
 

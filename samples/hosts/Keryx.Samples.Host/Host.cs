@@ -1,15 +1,13 @@
-using Keryx;
-using Keryx.Samples.Contracts;
 using Keryx.Samples.Orders;
 
 namespace Keryx.Samples.Host;
 
-/// <summary>A request of the host itself, handled next to it.</summary>
-public sealed record Ping(string Message) : IRequest<string>;
-
-public static partial class PingHandler
+/// <summary>A request of the host itself, nested in the class of its handler.</summary>
+public static partial class Ping
 {
-    private static string Handle(Ping request) => "pong: " + request.Message;
+    public sealed record Query(string Message) : IRequest<string>;
+
+    private static string Handle(Query request) => "pong: " + request.Message;
 }
 
 /// <summary>A notification type of the host: the library's polymorphic <c>AuditOrderEvents</c> receives it too.</summary>
