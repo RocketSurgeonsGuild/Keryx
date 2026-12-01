@@ -46,9 +46,12 @@ jobs:
                   cache_save: false
                   experimental: true
                   github_token: ${{ secrets.GITHUB_TOKEN }}
-            - name: 🧬 Check the generated fan-out subjects
-              # The 25, 50 and 100 handler subjects and scenarios are written by one program (owner decision 41); fails when they differ.
-              run: dotnet run --file test/benchmark-subjects/GenerateFanOut.cs -- --check
+            - name: 🧬 Check the generated fan-out and dispatch-scaling subjects
+              # The 25, 50 and 100 handler subjects and scenarios (owner decision 41) and the 20, 50, 100 and 1,000 request type subjects and
+              # scenarios (owner decision 54) are each written by one program; fails when they differ.
+              run: |
+                  dotnet run --file test/benchmark-subjects/GenerateFanOut.cs -- --check
+                  dotnet run --file test/benchmark-subjects/GenerateDispatchScale.cs -- --check
             - name: ⚙️ Build benchmarks
               run: dotnet build test/Keryx.Benchmarks/Keryx.Benchmarks.csproj -c Release -f net10.0 --disable-build-servers
             - name: 🔎 Verify comparison subjects

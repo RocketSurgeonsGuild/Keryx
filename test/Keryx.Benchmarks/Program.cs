@@ -26,8 +26,9 @@ if (args is ["--prototype-disasm"])
 // nativeaot10.0; Comparison/NativeAot.cs) and fails the run when a comparison scenario is missing from --verify's list.
 //
 // The builds BenchmarkDotNet makes (JIT and NativeAOT) inherit this process's environment, where an MSBuild property can be set: with
-// KeryxBenchmarksProbe=false, Probe.Enabled is a const false and Probe.Hit is empty, so no measured call carries the verification probe
-// (owner decision 34). BenchmarkDotNet 0.15.8 passes ArtifactsPath and OutDir to those builds, so every project they rebuild goes to the
+// KeryxBenchmarksProbe=false the subjects are compiled without KERYX_BENCHMARKS_PROBE, so the compiler drops every call of the
+// [Conditional] Probe.Hit and Probe.Enabled is a const false: no measured handler or behavior calls the verification probe (owner
+// decisions 34 and 62). BenchmarkDotNet 0.15.8 passes ArtifactsPath and OutDir to those builds, so every project they rebuild goes to the
 // generated project's folder and never over this process's own binaries. --verify, above, never sets the property.
 //
 // The NativeAOT job of PublishTo1.Baseline, a call that returns default, runs a fixed invocation count: BenchmarkDotNet 0.15.8's pilot

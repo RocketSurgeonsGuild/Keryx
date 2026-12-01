@@ -65,4 +65,9 @@
             Aliases="ZeroAllocFanOut"
         />
     </ItemGroup>
+    <!--
+        The dispatch-scaling subjects (owner decision 54): 20, 50, 100 and 1,000 request types, one project per library and size, referenced
+        from DispatchScaleSubjects.props, which test/benchmark-subjects/GenerateDispatchScale.cs writes with them.
+    -->
+    <Import Project="DispatchScaleSubjects.props" />
 </Project>

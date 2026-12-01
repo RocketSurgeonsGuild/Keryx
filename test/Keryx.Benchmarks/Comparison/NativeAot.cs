@@ -45,7 +45,7 @@ internal static class NativeAot
     ///     Whether <see cref="Subjects" /> skips <paramref name="library" />'s container: in a NativeAOT build, for a library n/a there.
     /// </summary>
     public static bool Skips(Library library) =>
-        IsActive && library is Library.MediatR or Library.MediatRParallel or Library.MediatRFanOut or Library.MediatRParallelFanOut;
+        IsActive && library is Library.MediatR or Library.MediatRParallel or Library.MediatRFanOut or Library.MediatRParallelFanOut or Library.MediatRDispatch;
 
     /// <summary>
     ///     Why the benchmark method <paramref name="benchmark" /> (named for its subject: <c>MediatR_Generic</c>, <c>Keryx_Typed</c>, ...)

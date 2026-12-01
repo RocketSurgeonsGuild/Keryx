@@ -6,9 +6,10 @@ using Rocket.Surgery.Extensions.Testing.SourceGenerators;
 namespace Keryx.Tests.Hosts;
 
 /// <summary>
-///     The incremental rules for the host pipeline (ADR 0001, Incremental generation rules): an unrelated edit leaves every named step and
-///     both host sources <c>Cached</c> or <c>Unchanged</c>; adding a request handler, a global behavior or a notification type a polymorphic
-///     handler receives produces <c>Modified</c> host sources. The diagnostics
+///     The incremental rules for the host pipeline (ADR 0001, Incremental generation rules): an unrelated edit leaves every named step,
+///     both host sources and the interceptors <c>Cached</c> or <c>Unchanged</c>; adding a request handler, a global behavior or a notification
+///     type a polymorphic handler receives produces <c>Modified</c> host sources, and adding an intercepted call only <c>Modified</c>
+///     interceptors. The diagnostics
 ///     output reads the compilation to report on syntax trees (OQ-35), so it reruns on every edit and is not asserted; the diagnostics
 ///     themselves are a cached step. With references, every step after the scan stays cached on an unrelated edit, and swapping in a reference
 ///     whose manifest changed produces <c>Modified</c> host sources.
@@ -48,6 +49,12 @@ public class HostGeneratorIncrementalTests : HostTest
         {
             private static ValueTask Handle(IDomainEvent notification) => default;
         }
+
+        /// <summary>A call the host intercepts (owner decision 61).</summary>
+        public static class Caller
+        {
+            public static ValueTask<string> Ping(ISender sender) => sender.Send(new Ping.Query());
+        }
         """;
 
     /// <summary>Steps fed directly by the compilation always run, and are not asserted (ADR 0001).</summary>
@@ -85,6 +92,18 @@ public class HostGeneratorIncrementalTests : HostTest
         TrackingNames.HostSources,
         TrackingNames.HostDiagnostics,
         TrackingNames.HostDiagnosticsAndCompilation,
+        TrackingNames.HostInterceptorsNamespace,
+        TrackingNames.HostInterceptCallsProperty,
+        TrackingNames.HostInterceptionInputs,
+        TrackingNames.HostInterception,
+        TrackingNames.HostCallCandidates,
+        TrackingNames.HostCallModels,
+        TrackingNames.HostCalls,
+        TrackingNames.HostCallList,
+        TrackingNames.HostTypedOverloads,
+        TrackingNames.HostTypedOverloadsAndCalls,
+        TrackingNames.HostInterceptorInputs,
+        TrackingNames.HostInterceptors,
     ];
 
     [Test]
@@ -95,7 +114,7 @@ public class HostGeneratorIncrementalTests : HostTest
         await Assert.That(result.Exception).IsNull();
         await Assert.That(result.TrackedSteps.Keys.Where(static k => k.StartsWith("Keryx.", StringComparison.Ordinal))).IsEquivalentTo(NamedSteps);
         await Assert.That(result.GeneratedSources.Select(static s => s.HintName))
-                    .IsEquivalentTo([HostEmitter.MediatorHintName, HostEmitter.ServiceCollectionExtensionsHintName]);
+                    .IsEquivalentTo([HostEmitter.MediatorHintName, HostEmitter.ServiceCollectionExtensionsHintName, HostEmitter.InterceptorsHintName]);
     }
 
     [Test]
@@ -119,6 +138,67 @@ public class HostGeneratorIncrementalTests : HostTest
         var outputs = SourceOutputSteps(result).Reasons();
         await Assert.That(outputs).IsNotEmpty();
         await Assert.That(outputs.All(static r => r.IsCachedOrUnchanged())).IsTrue().Because(outputs.Describe());
+        var interceptors = InterceptorOutputSteps(result).Reasons();
+        await Assert.That(interceptors).IsNotEmpty();
+        await Assert.That(interceptors.All(static r => r.IsCachedOrUnchanged())).IsTrue().Because(interceptors.Describe());
+    }
+
+    /// <summary>A new call in another file adds an interceptor; the host sources stay cached, since the composition did not change.</summary>
+    [Test]
+    public async Task Adding_A_Call_Modifies_Only_The_Interceptors(CancellationToken cancellationToken)
+    {
+        var first = await GenerateAsync(cancellationToken);
+        var second = await first.RerunWithSourceAsync(
+            "Order.cs",
+            "namespace Sample; public static class Order { public static System.Threading.Tasks.ValueTask<System.Guid> Create(Keryx.IMediator mediator) => mediator.Send(new CreateOrder.Command(\"sku\")); }",
+            cancellationToken
+        );
+        var result = second.RunResult<HostGenerator>();
+
+        await Assert.That(InterceptorOutputSteps(result).Reasons()).Contains(IncrementalStepRunReason.Modified);
+        await Assert.That(SourceOutputSteps(result).Reasons().All(static r => r.IsCachedOrUnchanged())).IsTrue();
+        await Assert.That(second.GeneratedSources<HostGenerator>()[HostEmitter.InterceptorsHintName])
+                    .Contains("global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.CreateOrder.Command>(request)");
+    }
+
+    /// <summary>
+    ///     An edit that only moves a notification type in its own file changes the host model (the notification's location, kept for its
+    ///     diagnostics) but not the typed overloads, so the interceptors and their output stay cached. A handler's location is not in the host
+    ///     model, so moving one stops earlier.
+    /// </summary>
+    [Test]
+    public async Task Moving_A_Notification_Type_Leaves_The_Interceptors_Cached(CancellationToken cancellationToken)
+    {
+        const string shipped = "namespace Sample; public sealed record Shipped : IDomainEvent;";
+        var first = await ( await GenerateAsync(cancellationToken) ).RerunWithSourceAsync("Shipped.cs", shipped, cancellationToken);
+        var result = ( await first.RerunWithChangedSourceAsync("Shipped.cs", "\n\n" + shipped, cancellationToken) ).RunResult<HostGenerator>();
+
+        await Assert.That(result.TrackedSteps[TrackingNames.HostSources].Reasons()).Contains(IncrementalStepRunReason.Modified);
+        // The join after the projection is what the projection keeps from rerunning: without it the host model would reach it as Modified.
+        foreach (var name in (string[])[TrackingNames.HostTypedOverloads, TrackingNames.HostTypedOverloadsAndCalls, TrackingNames.HostInterceptorInputs, TrackingNames.HostInterceptors])
+        {
+            var reasons = result.TrackedSteps[name].Reasons();
+            await Assert.That(reasons).IsNotEmpty().Because(name);
+            await Assert.That(reasons.All(static r => r.IsCachedOrUnchanged())).IsTrue().Because($"{name}: {reasons.Describe()}");
+        }
+
+        var interceptors = InterceptorOutputSteps(result).Reasons();
+        await Assert.That(interceptors).IsNotEmpty();
+        await Assert.That(interceptors.All(static r => r.IsCachedOrUnchanged())).IsTrue().Because(interceptors.Describe());
+    }
+
+    /// <summary>An edit in a file whose only call is not intercepted (its argument is typed <c>IRequest&lt;T&gt;</c>) leaves the interceptors cached.</summary>
+    [Test]
+    public async Task Editing_A_File_Without_An_Intercepted_Call_Leaves_The_Interceptors_Cached(CancellationToken cancellationToken)
+    {
+        const string generic = "namespace Sample; public static class Generic { public static System.Threading.Tasks.ValueTask<string> Send(Keryx.ISender sender, Keryx.IRequest<string> request) => sender.Send(request); }";
+        var first = await ( await GenerateAsync(cancellationToken) ).RerunWithSourceAsync("Generic.cs", generic, cancellationToken);
+        var result = ( await first.RerunWithChangedSourceAsync("Generic.cs", "// edited\n" + generic, cancellationToken) ).RunResult<HostGenerator>();
+
+        var reasons = result.TrackedSteps[TrackingNames.HostInterceptors].Reasons();
+        await Assert.That(reasons).IsNotEmpty();
+        await Assert.That(reasons.All(static r => r.IsCachedOrUnchanged())).IsTrue().Because(reasons.Describe());
+        await Assert.That(InterceptorOutputSteps(result).Reasons()).DoesNotContain(IncrementalStepRunReason.Modified);
     }
 
     [Test]
@@ -232,9 +312,17 @@ public class HostGeneratorIncrementalTests : HostTest
     private static IEnumerable<IncrementalGeneratorRunStep> SourceOutputSteps(GeneratorRunResult result) =>
         result.TrackedOutputSteps.SelectMany(static s => s.Value).Where(static s => s.Inputs.Any(static i => i.Source.Name == TrackingNames.HostSources));
 
-    /// <summary>A host from <see cref="Source" />, with nullable enabled, tracking the incremental steps.</summary>
+    /// <summary>The runs of the output that adds the interceptors (fed by <see cref="TrackingNames.HostInterceptors" />).</summary>
+    private static IEnumerable<IncrementalGeneratorRunStep> InterceptorOutputSteps(GeneratorRunResult result) =>
+        result.TrackedOutputSteps.SelectMany(static s => s.Value).Where(static s => s.Inputs.Any(static i => i.Source.Name == TrackingNames.HostInterceptors));
+
+    /// <summary>
+    ///     A host from <see cref="Source" />, with nullable enabled and the interceptors namespace (as <c>build/Keryx.targets</c> gives a
+    ///     host), tracking the incremental steps.
+    /// </summary>
     private Task<GeneratorTestResults> GenerateAsync(CancellationToken cancellationToken, params GeneratorTestResults[] references) =>
         HostBuilder.WithNullableContext(NullableContextOptions.Enable)
+                   .WithFeature("InterceptorsNamespaces", InterceptedCalls.Namespace)
                    .WithIncrementalTracking()
                    .AddCompilationReferences(references)
                    .AddSource("Host.cs", Source)

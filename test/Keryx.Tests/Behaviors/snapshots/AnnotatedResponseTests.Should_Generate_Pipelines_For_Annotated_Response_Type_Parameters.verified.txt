@@ -88,7 +88,11 @@ namespace Sample
         /// <inheritdoc />
         public global::System.Threading.Tasks.ValueTask<TResponse> Send<TResponse>(global::Keryx.IRequest<TResponse> request, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            global::System.ArgumentNullException.ThrowIfNull(request);
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
             switch (request)
             {
                 case global::Sample.Count r:
@@ -192,7 +196,11 @@ namespace Sample
         /// <inheritdoc />
         public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(global::Keryx.IStreamRequest<TItem> request, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            global::System.ArgumentNullException.ThrowIfNull(request);
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
             switch (request)
             {
                 case global::Sample.FindAll r:
@@ -266,6 +274,10 @@ namespace Sample
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static global::Keryx.KeryxHandlerNotFoundException __HandlerNotFound(global::System.Type requestType) =>
             new(requestType);
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static global::System.ArgumentNullException __RequestIsNull() =>
+            new("request");
 
         /// <summary>The links of the pipeline of <c>Sample.Count</c>, which has no context: its handler's invoker is static and its behaviors inject nothing.</summary>
         private static class __Pipeline0

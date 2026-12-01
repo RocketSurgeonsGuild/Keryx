@@ -1061,24 +1061,20 @@ public class CrossAssemblyTests : HostTest
     }
 
     [Test]
-    public async Task KRX034_For_A_Referenced_Handler_Whose_Base_Class_Became_Disposable(CancellationToken cancellationToken)
+    public async Task KRX034_For_A_Referenced_Handler_Whose_Interface_Became_Disposable(CancellationToken cancellationToken)
     {
-        // The library was built against a contracts assembly whose base class was not disposable (no KRX025); in the one the host resolves
-        // it is. The host's pipeline context would construct the handler and never dispose it (owner decision 45), so it is left out.
-        var contractsV1 = await CompileLibraryAsync("Contracts", "namespace Contracts; public abstract class Base { }", cancellationToken);
-        var contractsV2 = await CompileLibraryAsync(
-            "Contracts",
-            "namespace Contracts; public abstract class Base : System.IDisposable { public void Dispose() { } }",
-            cancellationToken,
-            ownLoadContext: true
-        );
+        // The library was built against a contracts assembly whose interface was not disposable (no KRX025); in the one the host resolves
+        // it is. The host's pipeline context would construct the handler and never dispose it (owner decision 45), so it is left out. A
+        // handler class has no base class (KRX007, OQ-84), so an interface is the only way a referenced handler class can become disposable.
+        var contractsV1 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface IMarker { }", cancellationToken);
+        var contractsV2 = await CompileLibraryAsync("Contracts", "namespace Contracts; public interface IMarker : System.IDisposable { }", cancellationToken, ownLoadContext: true);
         var library = await CompileLibraryAsync(
             "Lib",
             """
             namespace Lib;
             public sealed record Pinged : Keryx.INotification;
             public interface IClock { }
-            public partial class PingedHandler : Contracts.Base { private static System.Threading.Tasks.ValueTask Handle(Pinged notification, IClock clock) => default; }
+            public partial class PingedHandler : Contracts.IMarker { private static System.Threading.Tasks.ValueTask Handle(Pinged notification, IClock clock) => default; }
             """,
             cancellationToken,
             references: [contractsV1]

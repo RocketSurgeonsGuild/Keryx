@@ -7,7 +7,14 @@ public static partial class Ping
 {
     public sealed record Query(string Message) : IRequest<string>;
 
-    private static string Handle(Query request) => "pong: " + request.Message;
+    /// <summary>The call stack of the last <c>Ping</c>, which the scenario reads to tell an intercepted call from generic dispatch.</summary>
+    public static string? LastStack { get; private set; }
+
+    private static string Handle(Query request)
+    {
+        LastStack = Environment.StackTrace;
+        return "pong: " + request.Message;
+    }
 }
 
 /// <summary>A notification type of the host: the library's polymorphic <c>AuditOrderEvents</c> receives it too.</summary>

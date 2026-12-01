@@ -112,4 +112,43 @@ internal static class TrackingNames
 
     /// <summary><see cref="HostDiagnostics" /> combined with the compilation, to report them on their syntax trees (fed by the compilation).</summary>
     public const string HostDiagnosticsAndCompilation = "Keryx.Host.DiagnosticsAndCompilation";
+
+    /// <summary>Whether the parse options' interceptors namespaces allow <c>Keryx.Generated</c> (owner decision 61).</summary>
+    public const string HostInterceptorsNamespace = "Keryx.Host.InterceptorsNamespace";
+
+    /// <summary>Whether <c>KeryxInterceptCalls</c> is not <c>false</c>.</summary>
+    public const string HostInterceptCallsProperty = "Keryx.Host.InterceptCallsProperty";
+
+    /// <summary><see cref="HostInterceptorsNamespace" /> paired with <see cref="HostInterceptCallsProperty" />, before they are merged.</summary>
+    public const string HostInterceptionInputs = "Keryx.Host.InterceptionInputs";
+
+    /// <summary>Whether the host emits interceptors: both <see cref="HostInterceptionInputs" /> are true.</summary>
+    public const string HostInterception = "Keryx.Host.Interception";
+
+    /// <summary>
+    ///     Every <c>Send</c>, <c>Stream</c> or <c>Publish</c> invocation, in a tree whose parse options allow the interceptors namespace, projected
+    ///     to an interceptable call, or nothing.
+    /// </summary>
+    public const string HostCallCandidates = "Keryx.Host.CallCandidates";
+
+    /// <summary>The <see cref="HostCallCandidates" /> that are interceptable calls (still typed as nullable).</summary>
+    public const string HostCallModels = "Keryx.Host.CallModels";
+
+    /// <summary>The interceptable calls in the host's own source.</summary>
+    public const string HostCalls = "Keryx.Host.Calls";
+
+    /// <summary><see cref="HostCalls" />, collected.</summary>
+    public const string HostCallList = "Keryx.Host.CallList";
+
+    /// <summary>The typed overloads of the host's mediator, projected from <see cref="HostSources" /> for the interceptors.</summary>
+    public const string HostTypedOverloads = "Keryx.Host.TypedOverloads";
+
+    /// <summary><see cref="HostTypedOverloads" /> combined with <see cref="HostCallList" />.</summary>
+    public const string HostTypedOverloadsAndCalls = "Keryx.Host.TypedOverloadsAndCalls";
+
+    /// <summary><see cref="HostTypedOverloadsAndCalls" /> combined with <see cref="HostInterception" />.</summary>
+    public const string HostInterceptorInputs = "Keryx.Host.InterceptorInputs";
+
+    /// <summary>The host's interceptors: the input of the interceptors source output.</summary>
+    public const string HostInterceptors = "Keryx.Host.Interceptors";
 }
