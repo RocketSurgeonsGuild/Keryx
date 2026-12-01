@@ -19,11 +19,15 @@ public static class Logging
         where TRequest : IRequest<TResponse>
         where TNext : struct, INext<TResponse>
     {
-        log.Write("-> " + typeof(TRequest).Name);
+        var name = Name(typeof(TRequest));
+        log.Write("-> " + name);
         var response = await next.InvokeAsync(cancellationToken).ConfigureAwait(false);
-        log.Write("<- " + typeof(TRequest).Name);
+        log.Write("<- " + name);
         return response;
     }
+
+    /// <summary><c>PlaceOrder.Command</c> rather than <c>Command</c> for a request nested in its handler class.</summary>
+    private static string Name(Type type) => type.DeclaringType is { } outer ? Name(outer) + "." + type.Name : type.Name;
 }
 
 /// <summary>
@@ -33,7 +37,7 @@ public static class Logging
 [BehaviorOrder(Phase.Validation)]
 public static class ValidateQuantity
 {
-    public static ValueTask<int> Handle<TNext>(PlaceOrder request, TNext next, CancellationToken cancellationToken)
+    public static ValueTask<int> Handle<TNext>(PlaceOrder.Command request, TNext next, CancellationToken cancellationToken)
         where TNext : struct, INext<int> =>
         request.Quantity > 0
             ? next.InvokeAsync(cancellationToken)

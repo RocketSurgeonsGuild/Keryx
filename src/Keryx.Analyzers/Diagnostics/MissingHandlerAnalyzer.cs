@@ -7,8 +7,11 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Keryx.Analyzers.Diagnostics;
 
 /// <summary>
-///     The compilation-wide handler rules: KRX001 (a request without a handler in its assembly, in every assembly, hosts included) and the
-///     same-assembly KRX005 (a request with more than one handler). Both need the whole compilation, so they are compilation-end diagnostics.
+///     The handler-count rules. KRX001 (a request without a handler in its assembly, in every assembly, hosts included) is reported live, from
+///     a symbol action on the request: the handlers it checks against are every <c>Handle</c> and <c>HandleAsync</c> method of the compilation,
+///     found by name once per compilation (<see cref="Compilation.GetSymbolsWithName(Func{string, bool}, SymbolFilter, CancellationToken)" />),
+///     so the IDE shows it without full-solution analysis. The same-assembly KRX005 (a request with more than one handler) is a compilation-end
+///     diagnostic: it is reported on every handler, so it needs them all.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class MissingHandlerAnalyzer : DiagnosticAnalyzer
@@ -29,25 +32,36 @@ public sealed class MissingHandlerAnalyzer : DiagnosticAnalyzer
                     return;
                 }
 
-                var requests = new ConcurrentBag<INamedTypeSymbol>();
+                var compilation = startContext.Compilation;
+                var cancellationToken = startContext.CancellationToken;
+                var handledRequests = new Lazy<HashSet<ITypeSymbol>>(
+                    () => HandledRequests(compilation, symbols, cancellationToken),
+                    LazyThreadSafetyMode.ExecutionAndPublication
+                );
                 var handlers = new ConcurrentBag<(ITypeSymbol Request, IMethodSymbol Handler)>();
-                startContext.RegisterSymbolAction(symbolContext => Collect((INamedTypeSymbol)symbolContext.Symbol, symbols, requests, handlers), SymbolKind.NamedType);
-                startContext.RegisterCompilationEndAction(endContext => Report(endContext, symbols, requests, handlers));
+                startContext.RegisterSymbolAction(
+                    symbolContext => Analyze(symbolContext, (INamedTypeSymbol)symbolContext.Symbol, symbols, handledRequests, handlers),
+                    SymbolKind.NamedType
+                );
+                startContext.RegisterCompilationEndAction(endContext => ReportDuplicates(endContext, handlers));
             }
         );
     }
 
-    private static void Collect(
+    private static void Analyze(
+        SymbolAnalysisContext context,
         INamedTypeSymbol type,
         KeryxSymbols symbols,
-        ConcurrentBag<INamedTypeSymbol> requests,
+        Lazy<HashSet<ITypeSymbol>> handledRequests,
         ConcurrentBag<(ITypeSymbol Request, IMethodSymbol Handler)> handlers
     )
     {
         var messageType = MessageType.Classify(type, symbols);
-        if (( messageType.IsRequest || messageType.IsStream ) && messageType.IsConcrete && !messageType.IsUnsupportedShape)
+        if (( messageType.IsRequest || messageType.IsStream ) && messageType.IsConcrete && !messageType.IsUnsupportedShape && !handledRequests.Value.Contains(type))
         {
-            requests.Add(type);
+            context.ReportDiagnostic(
+                Diagnostic.Create(Descriptors.MissingHandler, type.Locations.FirstOrDefault(), type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat))
+            );
         }
 
         foreach (var candidate in HandlerAnalysis.GetCandidates(type, symbols))
@@ -59,32 +73,38 @@ public sealed class MissingHandlerAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static void Report(
-        CompilationAnalysisContext context,
-        KeryxSymbols symbols,
-        ConcurrentBag<INamedTypeSymbol> requests,
-        ConcurrentBag<(ITypeSymbol Request, IMethodSymbol Handler)> handlers
-    )
+    /// <summary>
+    ///     Every request type some handler candidate of the compilation takes, the same candidates KRX005 counts (a candidate with a KRX002
+    ///     or KRX003 problem still counts, so a broken handler is not also KRX001). Handler methods are named <c>Handle</c> or
+    ///     <c>HandleAsync</c>, so the declaration table finds them without binding anything else.
+    /// </summary>
+    private static HashSet<ITypeSymbol> HandledRequests(Compilation compilation, KeryxSymbols symbols, CancellationToken cancellationToken)
     {
-        var byRequest = handlers.GroupBy(static h => h.Request, SymbolEqualityComparer.Default).ToDictionary(static g => g.Key!, static g => g.ToArray(), SymbolEqualityComparer.Default);
+        var handled = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+        foreach (var symbol in compilation.GetSymbolsWithName(IsHandlerName, SymbolFilter.Member, cancellationToken))
+        {
+            if (symbol is IMethodSymbol method
+             && HandlerAnalysis.IsCandidate(method, symbols)
+             && HandlerAnalysis.HandledRequestType(method, symbols) is { } requestType)
+            {
+                handled.Add(requestType);
+            }
+        }
 
-        foreach (var group in byRequest.Values.Where(static g => g.Length > 1))
+        return handled;
+    }
+
+    private static bool IsHandlerName(string name) => name is HandlerAnalysis.HandleName or HandlerAnalysis.HandleAsyncName;
+
+    private static void ReportDuplicates(CompilationAnalysisContext context, ConcurrentBag<(ITypeSymbol Request, IMethodSymbol Handler)> handlers)
+    {
+        foreach (var group in handlers.GroupBy(static h => h.Request, SymbolEqualityComparer.Default).Select(static g => g.ToArray()).Where(static g => g.Length > 1))
         {
             var requestName = group[0].Request.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
             var names = HandlerNames(group);
             foreach (var (_, handler) in group)
             {
                 context.ReportDiagnostic(Diagnostic.Create(Descriptors.DuplicateHandler, handler.Locations.FirstOrDefault(), requestName, names));
-            }
-        }
-
-        foreach (var request in requests)
-        {
-            if (!byRequest.ContainsKey(request))
-            {
-                context.ReportDiagnostic(
-                    Diagnostic.Create(Descriptors.MissingHandler, request.Locations.FirstOrDefault(), request.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat))
-                );
             }
         }
     }

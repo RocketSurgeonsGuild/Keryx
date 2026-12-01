@@ -3,7 +3,7 @@ name: Native AOT
 # Publishes every sample host (samples/hosts/*/*.csproj) with Native AOT for each target framework, fails on any trim or AOT
 # warning (IL2xxx/IL3xxx), which the repository's warnings-as-errors policy promotes, and runs the published binary, which exits
 # non-zero when its scenario fails (ADR 0001, AOT verification). Each host sets PublishAot in its project file: passed as a global
-# property it would also reach the netstandard2.0 libraries the host references (NETSDK1207).
+# property it would also reach the libraries the host references (NETSDK1207 for any that target netstandard).
 on:
     push:
         branches:

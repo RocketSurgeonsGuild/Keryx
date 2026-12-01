@@ -62,7 +62,6 @@
   </Folder>
   <Folder Name="/samples/libraries/">
     <File Path="samples/libraries/README.md" />
-    <Project Path="samples/libraries/Keryx.Samples.Contracts/Keryx.Samples.Contracts.csproj" />
     <Project Path="samples/libraries/Keryx.Samples.Orders/Keryx.Samples.Orders.csproj" />
   </Folder>
   <Folder Name="/test/">

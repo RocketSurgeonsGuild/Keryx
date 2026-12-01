@@ -1,18 +1,16 @@
-using Keryx;
-using Keryx.Samples.Contracts;
 using Keryx.Samples.Orders;
 
 namespace Keryx.Samples.Host;
 
-/// <summary>A request of the host itself, handled next to it.</summary>
-public sealed record Ping(string Message) : IRequest<string>;
-
-public static partial class PingHandler
+/// <summary>A request of the host itself, nested in the class of its handler.</summary>
+public static partial class Ping
 {
+    public sealed record Query(string Message) : IRequest<string>;
+
     /// <summary>The call stack of the last <c>Ping</c>, which the scenario reads to tell an intercepted call from generic dispatch.</summary>
     public static string? LastStack { get; private set; }
 
-    private static string Handle(Ping request)
+    private static string Handle(Query request)
     {
         LastStack = Environment.StackTrace;
         return "pong: " + request.Message;

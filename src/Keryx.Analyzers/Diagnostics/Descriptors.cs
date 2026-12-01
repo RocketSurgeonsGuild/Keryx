@@ -33,8 +33,7 @@ internal static class Descriptors
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         description: "Every request and stream request needs exactly one handler, in the assembly that declares it (hosts included). A request whose handler lives elsewhere is not supported: move the request next to its handler.",
-        helpLinkUri: HelpLinkBase + "krx001",
-        customTags: WellKnownDiagnosticTags.CompilationEnd
+        helpLinkUri: HelpLinkBase + "krx001"
     );
 
     public static readonly DiagnosticDescriptor InvalidHandlerSignature = new(

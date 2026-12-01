@@ -573,7 +573,7 @@ internal static class HandlerAnalysis
 
     /// <summary>
     ///     Analyses one handler candidate the way the generator needs it: every rule that decides whether Keryx can generate its partial
-    ///     (chain, class and method rules; not the compilation-wide KRX001/KRX005).
+    ///     (chain, class and method rules; not KRX001/KRX005, which count handlers across the compilation).
     /// </summary>
     public static HandlerSignature AnalyzeForGeneration(IMethodSymbol method, KeryxSymbols symbols, IssueCollector issues)
     {
