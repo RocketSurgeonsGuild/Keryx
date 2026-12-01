@@ -327,7 +327,7 @@ public class HostConcurrencyTests : HostTest
     }
 
     /// <summary>
-    ///     More pipelines with a context than <see cref="HostEmitter.DispatchThreshold" /> (owner decision 49, open-questions OQ-78): requests
+    ///     More pipelines with a context than <see cref="HostEmitter.DispatchThreshold" /> (owner decision 49, open-questions-v1 OQ-78): requests
     ///     <c>Big0</c> to <c>Big33</c>, streams <c>Wide0</c> and <c>Wide1</c> and notifications <c>Loud0</c> and <c>Loud1</c>, 38 in all, each
     ///     with a handler that answers (or records) the <c>Identity</c> its context resolved for it.
     /// </summary>

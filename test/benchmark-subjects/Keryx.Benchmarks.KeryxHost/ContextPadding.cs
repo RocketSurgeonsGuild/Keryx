@@ -1,7 +1,7 @@
 // Context padding, compiled only when the build property KeryxContextPadding is true (set it as an environment variable so BenchmarkDotNet's
 // own build sees it too): 40 more pipelines with a context (14 request, 13 stream request and 13 notification types, each with a handler that
 // injects ContextPadService), so this host has 50 pipelines with a context, more than HostEmitter.DispatchThreshold, while each kind keeps
-// fewer than 32 types (27, 15 and 23), so the dispatch stays the linear compares. Owner decision 49 (open-questions OQ-78) measured the
+// fewer than 32 types (27, 15 and 23), so the dispatch stays the linear compares. Owner decision 49 (open-questions-v1 OQ-78) measured the
 // bounded scope state layouts against one field per pipeline at this size; the per-field layout stayed, so a scope that uses a context here
 // resolves a 416 B state instead of the default build's 96 B. For example:
 //   KeryxContextPadding=true dotnet run -c Release -f net10.0 -- --filter '*RealWorldBehaviors*'

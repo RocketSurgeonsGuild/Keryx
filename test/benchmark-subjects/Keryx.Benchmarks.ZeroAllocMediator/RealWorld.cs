@@ -12,7 +12,7 @@ namespace Keryx.Benchmarks.ZeroAllocMediator;
 // Mediator.Send passes a literal null. The library's static-path alternative, an IPipelineBehaviorStateInitializer, hands a process-wide
 // bridge the container, which opens a scope per request for scoped services; that would need another behavior body and a scope inside each
 // long-lived call, and SetFactory supplies handlers, not behaviors. So the behavior scenario runs through IMediator only (the static path is
-// n/a there, open-questions OQ-72), and the data-access handler, which has a constructor dependency, runs through the static path with the
+// n/a there, open-questions-v1 OQ-72), and the data-access handler, which has a constructor dependency, runs through the static path with the
 // factory ZeroAllocSetup.UseStaticFactories registers.
 
 public sealed record Ping(int Id) : IRequest<Pong>;

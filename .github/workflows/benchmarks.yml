@@ -99,7 +99,7 @@ jobs:
                   dotnet run -c Release -f net10.0 --no-build -- --filter '*' --job Dry --runtimes nativeaot10.0
                   --artifacts "$RUNNER_TEMP/benchmarks-aot"
     prototype-disassembly:
-        # The Phase 4 gate's disassembly evidence (ADR 0001, Phase 4 gate; open-questions OQ-36): BenchmarkDotNet's DisassemblyDiagnoser runs
+        # The Phase 4 gate's disassembly evidence (ADR 0001, Phase 4 gate; open-questions-v1 OQ-36): BenchmarkDotNet's DisassemblyDiagnoser runs
         # only on Windows and Linux, so the pipeline prototype is re-run here, where PipelinePrototypeBenchmarks.GateConfig adds the diagnoser.
         # The report (timings and the *-asm.md disassembly) is uploaded for review; the timings from a shared runner are not gate numbers.
         runs-on: ubuntu-latest

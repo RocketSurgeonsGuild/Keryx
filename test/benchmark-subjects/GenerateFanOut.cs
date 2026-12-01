@@ -295,7 +295,7 @@ static string KeryxHost(int[] sizes)
     var w = new Writer();
     w.Raw(
         Header(
-            "The Keryx host of the fan-out scenarios, a host of its own (open-questions OQ-78: every pipeline with a context adds 8 B to the scope\n"
+            "The Keryx host of the fan-out scenarios, a host of its own (open-questions-v1 OQ-78: every pipeline with a context adds 8 B to the scope\n"
           + "// state of its host, so these do not share Keryx.Benchmarks.KeryxHost). The same messages, handlers and behavior as KeryxHost's Pinged,\n"
           + "// TypicalPinged, LoggedPinged, QueryPinged and ParallelQueryPinged (Handlers.cs, RealWorld.cs, RealWorldPublish.cs) with 25, 50 and 100\n"
           + "// handlers."
@@ -419,7 +419,7 @@ static string Mediator(int[] sizes, string project, string lifetime, bool typica
           + "// handlers.",
         "MediatorSingleton" => "Mediator with the singleton lifetime: the sync publish's handlers and QueryPinged's (published sequentially, Mediator's\n"
           + "// default ForeachAwaitPublisher), as Keryx.Benchmarks.MediatorSingleton has them for 1 and 5 handlers; no TypicalPinged, whose handlers take\n"
-          + "// the scoped repository (open-questions OQ-72).",
+          + "// the scoped repository (open-questions-v1 OQ-72).",
         _ => "Mediator with the singleton lifetime and its TaskWhenAllPublisher: QueryPinged's handlers, for the parallel publish, as\n"
           + "// Keryx.Benchmarks.MediatorParallel has them for 1 and 5 handlers.",
     };

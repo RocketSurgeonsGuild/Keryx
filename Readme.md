@@ -5,8 +5,9 @@ same package emits all dispatch and pipeline code at compile time: no reflection
 per call by the mediator itself, and safe for Native AOT and trimming.
 
 > **Status:** early development, not yet on nuget.org. The design is recorded in [ADR 0001](docs/adr/0001-keryx-mediator.md); the
-> decisions behind it, and any undecided points with their interim behavior, are in [open-questions.md](docs/adr/open-questions.md); what
-> is left before a first release is in [docs/whats-left.md](docs/whats-left.md).
+> decisions behind it, and any undecided points with their interim behavior, are in [open-questions.md](docs/adr/open-questions.md)
+> (the v1 decisions, OQ-1 to OQ-92, are archived in [open-questions-v1.md](docs/adr/open-questions-v1.md)); what is left before a
+> first release is in [docs/whats-left.md](docs/whats-left.md).
 
 - [Install](#install)
 - [Quick start](#quick-start)
@@ -429,19 +430,19 @@ pipeline context, the **scope state**, which every mediator resolved in the scop
 pipeline contexts are one per scope and pipeline, whichever mediator, or how many, the scope uses. Each pipeline context is
 created once per scope, lazily, and kept in the state; it holds the services the handler injects (or a referenced handler) and the
 services the pipeline's behavior methods inject, and nothing creates a behavior instance. A request or stream pipeline with a static handler whose behaviors inject nothing, and a notification type whose
-handlers are all static (or that has none) and whose behaviors inject nothing, have no context at all (open-questions OQ-65 and OQ-70):
+handlers are all static (or that has none) and whose behaviors inject nothing, have no context at all (open-questions-v1 OQ-65 and OQ-70):
 such a pipeline's entry calls the outermost behavior method, or the handler, or for a notification its static publish strategy, directly,
 and each `next` link holds only the request or notification. A scope that uses no context resolves no state and allocates only the 32 B
 mediator for Keryx. The state has one 8 B field per pipeline with a context (16 B plus 8 B per pipeline: 96 B for 10, 416 B for 50), at
 any host size: owner decision 49 measured bounded layouts for hosts above 32 such pipelines, and each slowed the long-lived path
-(open-questions OQ-78). From then on a `Send` allocates nothing. A handler's or behavior method's transient dependencies live as long as the
+(open-questions-v1 OQ-78). From then on a `Send` allocates nothing. A handler's or behavior method's transient dependencies live as long as the
 scope, and the behaviors and handlers of one pipeline that inject the same transient share one instance.
 
 Singletons and hosted services that need the mediator create a scope with `IServiceScopeFactory`. A singleton that injects
 `KeryxMediator`, `IMediator`, `ISender` or `IPublisher` passes `ValidateOnBuild` and is resolved (the mediator is transient), and gets a
 mediator over the root provider: with `ValidateScopes` on, as in ASP.NET Core's Development environment, its first call that needs a
 pipeline context throws ("Cannot resolve scoped service '…KeryxMediator+__KeryxScopeState' from root provider"). That is a deliberate
-trade-off, like the one MediatR makes with its transient `IMediator`, and the generator does not warn about it (open-questions OQ-76,
+trade-off, like the one MediatR makes with its transient `IMediator`, and the generator does not warn about it (open-questions-v1 OQ-76,
 decided, and "The mediator is transient over a scoped state").
 
 The generic `Send<TResponse>(IRequest<TResponse>)` dispatches on the exact runtime type: a switch statement with a type pattern per
@@ -479,7 +480,7 @@ on any trim or AOT warning and runs it.
 
 The generated sources are readable C#, written as text by the generators (nothing reformats them afterwards). On a host of 300
 requests with five behaviors each, 30 stream requests and 30 notifications, the host generator takes about 50 ms of a build and the
-handler generator about 30 ms, and neither runs again on an edit that changes no handler, behavior or message type (open-questions
+handler generator about 30 ms, and neither runs again on an edit that changes no handler, behavior or message type (open-questions-v1
 OQ-71).
 
 ## Contracts and handler libraries
@@ -560,7 +561,7 @@ behaviors. Every benchmark is one call on a mediator resolved beforehand (scoped
 the real-world scope-per-request rows; behaviors complete synchronously. "Typed" is a library's per-request entry point, `IMediator` its
 generic method; n/a marks a scenario the library has no API for. How each library is set up is in the ADR's
 [Benchmarks](docs/adr/0001-keryx-mediator.md#benchmarks) section, and the checks behind it in
-[open-questions.md](docs/adr/open-questions.md) (OQ-51, and OQ-72 for the real-world scenarios).
+[open-questions-v1.md](docs/adr/open-questions-v1.md) (OQ-51, and OQ-72 for the real-world scenarios).
 
 Each cell is the mean time per call and the bytes allocated per call (exact: BenchmarkDotNet's reports round them to KB once a column
 reaches 1 KB, so they are taken from its log, total bytes over operations). One local run of the whole comparison suite on 2026-11-28, at
@@ -595,7 +596,7 @@ How to read them:
   1,133 ns in the table below, 1,101 to 1,771 ns in decision 37's run and 844 to 1,384 ns in decision 32's); the allocation column is the
   meaningful one. In this run Keryx's typed overload measured 1,064 to 1,180 ns in every yielding scenario (the six classes of the two
   tables), 1.11 to 1.47 times the direct call, while its `IMediator` rows measured 862 to 946 ns, with the same bytes, and a re-run of three
-  of those classes repeated it. That is the hop too, not Keryx's code (owner decision 53, open-questions OQ-82): four interleaved rounds of
+  of those classes repeated it. That is the hop too, not Keryx's code (owner decision 53, open-questions-v1 OQ-82): four interleaved rounds of
   `SendYieldDepth0`, `SendYieldDepth3` and `SendUnitYieldTask` at the commits before, during and after the scope-cost rework found the same
   generated typed path and the same JIT code of the benchmark method at every commit. Averaged over those rounds, at `bdaf06f` and at the
   latest commit the typed overload measured 895 and 904 ns at depth 0 and 930 and 944 ns at depth 3 (`IMediator` 883 and 910 ns, 956 and 943
@@ -625,7 +626,7 @@ How to read them:
 | ZeroAlloc.Mediator 7.0.1, static `Mediator` | 10.7 ns · 0 B | 9.18 ns · 0 B | 8.37 ns · 0 B | 13.5 ns · 0 B |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` | 21.6 ns · 24 B | 22.0 ns · 24 B | 21.6 ns · 24 B | 24.0 ns · 24 B |
 
-Generic dispatch tests each sealed request type with a type pattern (open-questions, "Requests are sealed"): Keryx's `IMediator` rows
+Generic dispatch tests each sealed request type with a type pattern (open-questions-v1, "Requests are sealed"): Keryx's `IMediator` rows
 measure 2.44 to 2.68 ns here, 2.69 to 3.37 ns in decision 37's run, 2.44 to 2.74 ns in decision 32's run and 3.22 to 3.51 ns in the run
 of 2026-11-26, before the type patterns (at this scale a nanosecond moves between runs).
 
@@ -635,7 +636,7 @@ with no behaviors only. It comes from two interleaved rounds on 2026-11-30 with 
 decision 65, at `a210ba5` with the change, against `a210ba5`; each case's two sides from one attempt pair in which nothing overlapped
 either benchmark process): 0.31 and 0.32 ns, against 0.33 and 0.32 ns before the change, the typed overload's 0.00 ns and the `IMediator`
 row's 2.45 and 2.48 ns in the same rounds; the table shows the first round (decision 61's three rounds measured 0.32 to 0.38 ns;
-open-questions, OQ-91).
+open-questions-v1, OQ-91).
 
 ### Send, handler awaits `Task.Yield()`
 
@@ -670,7 +671,7 @@ open-questions, OQ-91).
 | ZeroAlloc.Mediator 7.0.1, `IMediator` | 653 ns · 144 B | n/a |
 
 With 3 stream behaviors Keryx allocates 648 B per `Stream` (typed and `IMediator`), 32 B less than the 680 B before OQ-65: a pipeline
-that resolves nothing has no pipeline context and its `next` links hold only the request (open-questions OQ-65). The generic `Stream`
+that resolves nothing has no pipeline context and its `next` links hold only the request (open-questions-v1 OQ-65). The generic `Stream`
 slowdown with no stream behaviors that interleaved reruns found after the type patterns (20 to 60 ns, 3 to 9%; owner decision 22) does not
 show in this run either: `IMediator` measured 630.3 ns (standard deviation 2.4 ns), the typed overload 629.5 ns (5.3 ns) and the direct
 call 630.4 ns (1.7 ns), all three below the 649 to 661 ns those reruns measured before the type patterns (decision 37's run: 639.2,
@@ -729,7 +730,7 @@ Requests:
 - The SQLite query (about 1.3 µs and 1,144 B) is most of every row in the last column.
 - `IMediator` with a scope per request allocates what the typed overload allocates. `Ping` per request measures 34.2 ns against the
   typed overload's 29.9 ns, about the generic dispatch (5.77 ns against 2.27 ns from the long-lived scope); in decision 37's run, where
-  `IMediator` was a transient forwarder resolving the scoped mediator as a second container call (open-questions OQ-74), 67.9 ns against
+  `IMediator` was a transient forwarder resolving the scoped mediator as a second container call (open-questions-v1 OQ-74), 67.9 ns against
   55.1 ns.
 
 Notifications, each to 1 and to 5 handlers:
@@ -815,7 +816,7 @@ Handlers that await the SQLite query, 25, 50 and 100 handlers, from the long-liv
   registered scoped) and ZeroAlloc.Mediator: the publish context resolves the repository and the logger once for all five handlers, and for
   the behavior where there is one (owner decision 43) and calls the handlers' static entries, so no handler object is registered or created
   (owner decisions 42 and 44). With 1 handler ZeroAlloc.Mediator and the direct call stay ahead, by 18 to 22 ns and 104 B: a Keryx scope
-  that uses a pipeline context also creates the transient mediator and resolves the scope state (96 B in this host; open-questions OQ-78,
+  that uses a pipeline context also creates the transient mediator and resolves the scope state (96 B in this host; open-questions-v1 OQ-78,
   decided: one field per pipeline at every size).
 - With 25, 50 and 100 handlers per request scope, Keryx measures 1,136, 2,240 and 4,615 ns typed (1,125, 2,222 and 4,505 ns through
   `IMediator`) and allocates 2,112, 3,712 and 6,912 B, 64 B more per handler (its log message); ZeroAlloc.Mediator 1,687, 3,322 and
@@ -838,7 +839,7 @@ behavior scenarios (its static `Send` passes behaviors a `null` state, and the l
 behavior body that opens a scope inside each call) and in every scope-per-request scenario (it has no scope); every library but Keryx in
 the notification-behavior pair; Immediate.Handlers in every notification scenario (it has none); Mediator scoped in the parallel pair (its
 parallel publisher is the singleton project's). The setup rules are in the ADR's [Benchmarks](docs/adr/0001-keryx-mediator.md#benchmarks)
-section (owner decision 33) and the check behind each n/a cell in [open-questions.md](docs/adr/open-questions.md) (OQ-72). Run them on
+section (owner decision 33) and the check behind each n/a cell in [open-questions-v1.md](docs/adr/open-questions-v1.md) (OQ-72). Run them on
 their own with `--filter '*RealWorld*'`.
 
 ### Send of an `IRequest`, handler awaits `Task.Yield()` (Keryx only)
@@ -874,7 +875,7 @@ resolves.
 | ZeroAlloc.Mediator 7.0.1, `IMediator` | 18.9 ns · 24 B | 55.5 ns · 120 B |
 
 A publish whose handlers are all static and whose behaviors inject nothing (every row here) has no pipeline context and its publish
-strategy is static (open-questions OQ-70): Keryx's typed overload measures 0.50 ns and 0.33 ns (0.44 and 0.48 ns in decision 37's run,
+strategy is static (open-questions-v1 OQ-70): Keryx's typed overload measures 0.50 ns and 0.33 ns (0.44 and 0.48 ns in decision 37's run,
 0.34 and 0.44 ns in decision 32's, 0.65 and 0.84 ns before OQ-70), inlined like the direct call, and `IMediator` 3.26 ns and 3.16 ns
 (3.31 and 4.07 ns in decision 37's run; at this scale a nanosecond moves between runs), all 0 B.
 
@@ -920,9 +921,9 @@ the way Keryx's generator does at that size (a type-pattern `switch` at 20 types
 and calls each type's static handler directly, not inlined, as Keryx's arms are not. ZeroAlloc.Mediator and Immediate.Handlers are
 n/a here: neither has a generic entry point (ZeroAlloc.Mediator's `IMediator` has a `Send` overload per request type, chosen at compile
 time), so a request whose type is known only at run time, as every request of the sequence is, cannot be sent through either without a
-dispatch the caller writes (owner decision 59, open-questions OQ-86).
+dispatch the caller writes (owner decision 59, open-questions-v1 OQ-86).
 
-These four classes were measured in a run of their own, after the tables above, for owner decision 58 (open-questions OQ-88), which
+These four classes were measured in a run of their own, after the tables above, for owner decision 58 (open-questions-v1 OQ-88), which
 changed Keryx's generic `Send` above (its null check): on 2026-11-29, from two `git worktree` copies of commit `990e62a` on the same
 machine with the same job, one as committed ("before") and one with decision 58's generator change ("after", whose `--verify` passed under
 the JIT first), each class run on the one and then on the other before the next class, under the JIT and then under NativeAOT on its own
@@ -935,7 +936,7 @@ then on each run also started only after no process of any kind was over 50% CPU
 over 400 s (the machine was suspended during it) counted as overlapped. MSBuild node reuse, the MSBuild server and shared compilation were
 off for the benchmark builds. No NativeAOT pilot failed, so none of these benchmarks has a fixed invocation count. The JIT columns are
 that run's "after" runs, every row, since every row ran again. The NativeAOT columns are from a later run, for owner decision 62
-(open-questions OQ-89), which removed the verification probe's calls from the benchmark builds: from two `git worktree` copies of commit
+(open-questions-v1 OQ-89), which removed the verification probe's calls from the benchmark builds: from two `git worktree` copies of commit
 `68f4e36`, one as committed and one with that change, each class run on the one and then on the other under the same guard, and the
 tables show the changed copy's runs. The 100-type pair ran on 2026-11-29, its two runs 5 minutes apart; the first pairs of the 20, 50
 and 1,000-type classes had measurements 39, 48 and 18 minutes apart, so those classes ran again on the morning of 2026-11-30 as
@@ -949,7 +950,7 @@ one iteration BenchmarkDotNet measures allocations in (2.4 to 41.8 million calls
 benchmark's: BenchmarkDotNet's last forced collection before that iteration leaves the runtime's finalizer thread trimming each
 `ArrayPool<T>.Shared` the process has used, 336 B a pool, while it counts every thread's allocations. BenchmarkDotNet's own code uses
 two pools (672 B), and a `FrozenDictionary` adds a third (1,008 B): the floor's and Keryx's type table from 50 types, and Mediator's at
-every size. Under the JIT the trims are done before the count starts (open-questions OQ-87). MediatR is n/a under NativeAOT, as in
+every size. Under the JIT the trims are done before the count starts (open-questions-v1 OQ-87). MediatR is n/a under NativeAOT, as in
 every scenario ([below](#nativeaot)).
 
 20 request types (Keryx's type-pattern switch):
@@ -1022,7 +1023,7 @@ every scenario ([below](#nativeaot)).
       NativeAOT `GVMLookupForSlot`. Calling the mediator's class directly instead saved 1.6 ns at 20 types and 2.4 ns at 1,000 under the
       JIT (24.8 against 22.4 ns), and 2.7 ns at 20 types under NativeAOT (nothing measurable at 1,000). Every library's
       generic `IMediator.Send` is a generic virtual method too; the hand-written floor is a static method.
-    - **One more call under NativeAOT, gone since** (the benchmark handlers' probe call; owner decision 62, open-questions OQ-89).
+    - **One more call under NativeAOT, gone since** (the benchmark handlers' probe call; owner decision 62, open-questions-v1 OQ-89).
       Keryx's generic `Send` calls a non-inlined arm per request type, which keeps `Send`'s frame from zeroing a result per type on every
       call (ADR 0001, Generic entry points). The JIT inlines these benchmarks' small handlers into their arms, so the arm is the only call
       after `Send`, as the floor's handler call is. ILC does not inline a handler whose body calls another method, and these handlers
@@ -1068,7 +1069,7 @@ Run them on their own with `--filter '*Comparison.DispatchScale*'` (and `--runti
 
 The same comparison scenarios also run with BenchmarkDotNet's NativeAOT toolchain on net10.0 (owner decision 29), each benchmark compiled
 ahead of time instead of JIT-compiled with tiering and Dynamic PGO. The NativeAOT numbers below are from a later run of every comparison
-class, for owner decision 62 (open-questions OQ-89), which removed the verification probe's calls from the benchmark builds: on 2026-11-29
+class, for owner decision 62 (open-questions-v1 OQ-89), which removed the verification probe's calls from the benchmark builds: on 2026-11-29
 and 30, at commit `68f4e36` with that change (a `git worktree` copy), with the same settings, one class at a time. Each run started after
 four samples 10 s apart in which no developer process outside it (dotnet, MSBuild, compilers, language servers, MCP servers, Spotlight)
 was over 20% CPU, no other process over 50% and the load average was under 6, and was watched every 3 s. The machine was in use, so a
@@ -1091,7 +1092,7 @@ every scenario**. With the suite's behaviors, `AddMediatR` throws at startup (`A
 MediatR.IStreamPipelineBehavior`2"), and without any behaviors the container cannot construct MediatR's `Mediator`; MediatR.dll also
 produces trim and AOT warnings (IL2104, IL3053). Every other subject runs every scenario it runs under the JIT, and `--verify` checks them
 in a NativeAOT build of the suite (334 benchmarks pass, MediatR's 39 are listed as n/a). The setup is recorded in
-[open-questions.md](docs/adr/open-questions.md) ("NativeAOT benchmark run").
+[open-questions-v1.md](docs/adr/open-questions-v1.md) ("NativeAOT benchmark run").
 
 Each cell is the JIT time and the NativeAOT time, then the bytes allocated (both, when they differ). Read the NativeAOT numbers with
 four things in mind:
@@ -1103,11 +1104,11 @@ four things in mind:
   order of magnitude. The direct call's `Publish` to one handler is a call that returns `default`, and BenchmarkDotNet 0.15.8 cannot measure
   it with the job above: its pilot stage reads 0 ns for the first 16 calls and throws. So the runner gives that one benchmark's NativeAOT
   job a fixed invocation count, 160,000,000 calls per iteration, which skips the pilot, the job otherwise the same (owner decision 39,
-  open-questions OQ-77; its summary row shows `InvocationCount` 160000000, the others `Default`, and BenchmarkDotNet flags it as
+  open-questions-v1 OQ-77; its summary row shows `InvocationCount` 160000000, the others `Default`, and BenchmarkDotNet flags it as
   indistinguishable from an empty method): 0.08 ns in this run (0.04 ns in the run that proved it, 0.06 ns in decision 37's). The direct
   call's publishes to 25, 50 and 100 handlers have the same shape; the third run's pilot measured them (its first 16 calls read 10 to 284 ns
   per call), but the runner gives their NativeAOT jobs fixed counts too, as a safeguard, 115,000,000, 115,000,000 and 1,250,000 calls per
-  iteration, about what that pilot chose (owner decision 52, open-questions OQ-81): 0.68, 0.67 and 162 ns in this run (0.66, 0.66 and 159 ns
+  iteration, about what that pilot chose (owner decision 52, open-questions-v1 OQ-81): 0.68, 0.67 and 162 ns in this run (0.66, 0.66 and 159 ns
   in the run that proved it).
 - The builds BenchmarkDotNet makes have no verification probe, calls included (owner decisions 34 and 62, OQ-73 and OQ-89: the runner
   sets `KeryxBenchmarksProbe=false` before they build, under which the compiler drops every `Probe.Hit` call, and every comparison
@@ -1129,7 +1130,7 @@ four things in mind:
   resolves without generated IL under NativeAOT, so every row's scope cost changes, the direct call's included.
 - Under NativeAOT BenchmarkDotNet's allocation count also takes in 336 B for each `ArrayPool<T>.Shared` the benchmark process has
   used, 672 or 1,008 B per iteration: its last forced collection leaves the runtime's finalizer thread trimming the pools while it
-  counts every thread's allocations (open-questions OQ-87; under the JIT the trims are done before the count starts). Divided by an
+  counts every thread's allocations (open-questions-v1 OQ-87; under the JIT the trims are done before the count starts). Divided by an
   iteration's calls that is under 1 B, and it moves the rounded bytes per call only at about 1,400 calls per iteration: in this run it
   made Mediator's four sequential publishes to 100 handlers that await the query 116,001 B and ZeroAlloc.Mediator's four publishes to
   100 such handlers (static class and `IMediator`, sequential and parallel) 123,201 B, which the table below shows as 116,000 B and
@@ -1157,7 +1158,7 @@ The intercepted row is from its own interleaved runs (owner decision 65, 2026-11
 2.68 and 2.62 ns in the same runs). With its fallback in a non-inlined helper the inlined interceptor saves no registers, but ILC still
 builds the fast path's `ValueTask<int>` on the stack with two 8-byte zero stores and three narrower stores, then one 16-byte load, where
 the typed overload's code stores and reloads only the 32-bit result; that is likely why about 1 ns stays between them. The gap is
-accepted as a matter of ILC's code generation, with no generator change (open-questions OQ-91 and OQ-92, both decided).
+accepted as a matter of ILC's code generation, with no generator change (open-questions-v1 OQ-91 and OQ-92, both decided).
 
 Send, handler awaits `Task.Yield()` (the time is the thread-pool hop under both runtimes; compare the allocations):
 
@@ -1367,7 +1368,7 @@ The Keryx subject has 10 pipelines with a context, so its scope state is 96 B. W
 with a handler that injects one service (`ContextPadding.cs`; 50 in all, every kind still below 32 types, so the dispatch is unchanged),
 and a scope that uses a context resolves a 416 B state: the scope-per-request Keryx rows allocate 320 B more (for example 1,368 B for
 `RealWorldBehaviorsScopePerRequest`). The long-lived typed rows do not change; the generic ones compare the runtime type with
-14 more request types (`RealWorldPing` 7.95 ns through `IMediator`). Owner decision 49 (open-questions OQ-78) measured bounded
+14 more request types (`RealWorldPing` 7.95 ns through `IMediator`). Owner decision 49 (open-questions-v1 OQ-78) measured bounded
 layouts on this host against the per-field one, three to six interleaved rounds on the machine above. A read of slot 0 only made every
 other pipeline's long-lived call 0.6 to 1.2 ns slower (typed `Publish` of a pipeline with a context 0.75 to 1.53 ns). Pages of 16 fields
 allocated on first use left the typed calls as they were and allocated 224 B less in a scope whose contexts share a page (560 B against
@@ -1403,9 +1404,9 @@ dotnet test --solution Keryx.slnx
 Warnings are errors everywhere. The allocation tests measure with `GC.GetAllocatedBytesForCurrentThread` inside compiled test hosts
 and run alone. The ones that measure what a scope costs run windows of 1,000 scopes until two consecutive windows allocate the same, so
 a first window that pays the container's one-time cost of a new call site is not the one compared, and fail with the last two windows'
-bytes if 100 windows never agree (open-questions OQ-80). A test that compares scenarios shows each compared scenario's windows in its
+bytes if 100 windows never agree (open-questions-v1 OQ-80). A test that compares scenarios shows each compared scenario's windows in its
 failure message, for example `windows of 1,000 scopes: publish: two mediators: 480,000 B, 480,000 B; publish: KeryxMediator: 448,040 B,
-448,000 B, 448,000 B` (open-questions OQ-85).
+448,000 B, 448,000 B` (open-questions-v1 OQ-85).
 
 ## License
 

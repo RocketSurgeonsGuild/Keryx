@@ -4,7 +4,7 @@ Nov 25, 2026 · @David
 
 ## Status and decision
 
-**Status:** Accepted, 2026-11-25; amended 2026-11-26 (verification fixes and the decisions recorded in open-questions.md, including the
+**Status:** Accepted, 2026-11-25; amended 2026-11-26 (verification fixes and the decisions recorded in open-questions-v1.md, including the
 `I…PipelineBehavior` interface names, the generic `RunsAfter<T>`/`RunsBefore<T>` forms, one analyzer assembly with the code fixes in it,
 the C# 11 floor, stream behaviors that wrap the stream with optional fused hook behaviors, and a Phase 4 gate that reports instead of
 stopping; the interface names, generic ordering forms and hook behaviors were replaced by the second amendment); amended again
@@ -27,43 +27,43 @@ rework removes `[assembly: KeryxHost]`: a project is a host when its `KeryxHost`
 `build/Keryx.targets` defaults for executables and test projects, and host diagnostics without a source location of their own are reported
 without a location. In the same rework a pipeline context resolves each distinct service its behavior methods inject once, into one
 field shared by every behavior method of the pipeline; the generators built their output with Roslyn's `SyntaxFactory` instead of text
-for a time, with its whitespace built in rather than normalized afterwards (open-questions OQ-66, decided), until the sixth amendment;
-generic dispatch is written as `switch` statements, not switch expressions, so the arms keep their tail calls (open-questions OQ-67,
+for a time, with its whitespace built in rather than normalized afterwards (open-questions-v1 OQ-66, decided), until the sixth amendment;
+generic dispatch is written as `switch` statements, not switch expressions, so the arms keep their tail calls (open-questions-v1 OQ-67,
 decided); request and stream request types are sealed, or abstract or closed bases of sealed ones (KRX024, with a code fix), a handler
 of an abstract or closed request type is KRX003, a host composes only sealed request types (a referenced one that is not sealed is
-KRX038, open-questions OQ-68, decided), and generic `Send` and `Stream` test each sealed request type with a type pattern
+KRX038, open-questions-v1 OQ-68, decided), and generic `Send` and `Stream` test each sealed request type with a type pattern
 (`Publish` keeps exact-type guards, because notification types need not be sealed); links are written with primary constructors and target-typed `new(...)`, a pipeline that resolves nothing has no pipeline context, and
-each link takes only what it reads or passes on (open-questions OQ-65, decided); and `next` stays a struct
+each link takes only what it reads or passes on (open-questions-v1 OQ-65, decided); and `next` stays a struct
 implementing `INext<TResponse>`, `INext` or `IStreamNext<TItem>` (typed next delegates rejected).
 Amended a sixth time 2026-11-27 (owner decisions 19 to 22): a closed request base from a referenced assembly is treated, and named in
-KRX003, as abstract (open-questions OQ-69, decided); a publish pipeline whose handlers' invokers are all static and whose behaviors inject
-nothing has no pipeline context either, its publish strategy being static (open-questions OQ-70, decided); and the generators write
+KRX003, as abstract (open-questions-v1 OQ-69, decided); a publish pipeline whose handlers' invokers are all static and whose behaviors inject
+nothing has no pipeline context either, its publish strategy being static (open-questions-v1 OQ-70, decided); and the generators write
 their output as text through an indented writer again (`CodeWriter`), every generated source unchanged, because `SyntaxFactory` measured
-slower (open-questions OQ-71, decided); the generic `Stream` slowdown at depth 0 measured after the type patterns is tracked for the
-release rather than investigated (open-questions, "Generic `Stream` at depth 0 is tracked for the release").
+slower (open-questions-v1 OQ-71, decided); the generic `Stream` slowdown at depth 0 measured after the type patterns is tracked for the
+release rather than investigated (open-questions-v1, "Generic `Stream` at depth 0 is tracked for the release").
 Amended a seventh time 2026-11-27 (owner decisions 25 and 26): `build/Keryx.targets` defaults `KeryxHost` to `true` only where a host
 can run, for an executable, test project or Android app (`AndroidApplication`) that targets .NET 10 or later, so a project below
-`net10.0` is a host, and gets KRX031, only when it sets `KeryxHost` to `true` itself (open-questions OQ-61 and OQ-62, decided).
+`net10.0` is a host, and gets KRX031, only when it sets `KeryxHost` to `true` itself (open-questions-v1 OQ-61 and OQ-62, decided).
 Amended an eighth time 2026-11-27 (owner decisions 23 and 24): `ExcludeHandler` names only notification handlers, and naming a request or
 stream request handler is the new error KRX039, which leaves the handler in place: a request's handler is never replaced, hosts
-included, and a test swaps what it does through the services it injects (open-questions OQ-59, decided); and the host no longer reports
+included, and a test swaps what it does through the services it injects (open-questions-v1 OQ-59, decided); and the host no longer reports
 KRX005 across assemblies, which generated manifests cannot reach since KRX023, so KRX005 is the analyzer's rule within one assembly
-(open-questions OQ-60, decided).
+(open-questions-v1 OQ-60, decided).
 Amended a ninth time 2026-11-27 (owner decisions 27 and 28): a pipeline context holds the unkeyed `IServiceProvider` its behavior
 methods inject in a dedicated `ServiceProvider` field, the provider it is built with, outside its numbered services, as a handler holds
-its own (open-questions OQ-63, decided); and those services are numbered by a stable ordinal sort of (service type, key), so any edit
-that keeps the set of services keeps every field name (open-questions OQ-64, decided).
+its own (open-questions-v1 OQ-63, decided); and those services are numbered by a stable ordinal sort of (service type, key), so any edit
+that keeps the set of services keeps every field name (open-questions-v1 OQ-64, decided).
 Amended a tenth time 2026-11-27 (owner decision 30): the comparison benchmarks gain real-world `Ping` -> `Pong` scenarios, a scope per
 request, typical logging and validation behaviors around a handler with a scoped repository, a SQLite query, and `Pinged` notifications
 to 1 and 5 handlers published per request scope (with a notification logging behavior where the library has one), to async handlers
-sequentially, and with each library's parallel strategy (Benchmarks; open-questions, "Real-world benchmark scenarios"; their per-library
+sequentially, and with each library's parallel strategy (Benchmarks; open-questions-v1, "Real-world benchmark scenarios"; their per-library
 setup is OQ-72, decided (owner decision 33, below)).
 Amended an eleventh time 2026-11-27 (owner decisions 29 and 31): the comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain,
 with the subjects that cannot run there shown n/a with a verified reason (MediatR), `--verify` checks the NativeAOT build, and a CI job
-builds and dry-runs the suite under NativeAOT (Benchmarks; open-questions, "NativeAOT benchmark run"; the verification probe's cost in
+builds and dry-runs the suite under NativeAOT (Benchmarks; open-questions-v1, "NativeAOT benchmark run"; the verification probe's cost in
 NativeAOT builds is OQ-73, decided (owner decision 34, below)).
 Amended a twelfth time 2026-11-27 (owner decision 32): the README's benchmark tables come from one full local run of the comparison
-suite, under the JIT and then under NativeAOT, with the settings and machine stated (Benchmarks; open-questions, "Full benchmark run";
+suite, under the JIT and then under NativeAOT, with the settings and machine stated (Benchmarks; open-questions-v1, "Full benchmark run";
 what that run found, the `IMediator` scope entry and the benchmark behaviors' type names under NativeAOT, is OQ-74, decided (owner
 decision 35, below), and OQ-75, decided (owner decision 36, below)).
 Amended a thirteenth time 2026-11-27 (owner decision 35, OQ-74): `AddKeryx()` registers `IMediator`, `ISender` and `IPublisher` as
@@ -71,83 +71,83 @@ transient factories that forward to the scoped `KeryxMediator`, so resolving the
 reports a singleton that depends on one of them (Injected parameters; Generated host, DI registration; that trade-off is OQ-76, decided
 (owner decision 38, below)).
 Amended a fourteenth time 2026-11-27 (owner decisions 33, 34 and 36): the real-world benchmark scenarios' setup is confirmed as
-implemented and written down beside the first scenarios' rules (open-questions OQ-72, decided); the verification probe is compiled out of
+implemented and written down beside the first scenarios' rules (open-questions-v1 OQ-72, decided); the verification probe is compiled out of
 the builds BenchmarkDotNet makes, under the JIT and NativeAOT, while `--verify` keeps it (OQ-73, decided); and every logging behavior and
 the baseline read the message type's name once per type, through one `MessageName<T>` cache (OQ-75, decided) (Benchmarks).
 Amended a fifteenth time 2026-11-27 (owner decisions 38 and 39): the `ValidateOnBuild` trade-off of the transient forwarders is accepted
-and documented, as MediatR's is, with no generator warning (Generated host, DI registration; open-questions OQ-76, decided); and the
+and documented, as MediatR's is, with no generator warning (Generated host, DI registration; open-questions-v1 OQ-76, decided); and the
 benchmark runner gives the NativeAOT job of the direct call's `Publish` to one handler a fixed invocation count, so a full NativeAOT run
 of the comparison suite measures every benchmark with no manual step (Benchmarks; OQ-77, decided).
 Amended a sixteenth time 2026-11-28 (owner decisions 46 and 47, with 48): `KeryxMediator` is a small transient object over a scoped
 state that holds the pipeline contexts, shared by every mediator of the scope; `KeryxMediator`, `IMediator`, `ISender` and `IPublisher`
 are transient factories that create a mediator, so mediator identity is per resolve while contexts stay per scope and pipeline, which
 reverses decision 35's one-mediator-per-scope guarantee and changes decision 38's trade-off (Generated host, Mediator and DI
-registration; Injected parameters; open-questions, "The mediator is transient over a scoped state"). The state keeps one field per
+registration; Injected parameters; open-questions-v1, "The mediator is transient over a scoped state"). The state keeps one field per
 pipeline with a context: the size-bounded slot cache decision 47 asked for measured slower on the long-lived scope, and the bound is
 OQ-78 (decided by the twenty-fourth amendment).
 Amended a seventeenth time 2026-11-28 (owner decisions 42, 44 and 45, with 48): `AddKeryx()` registers no handler class. A pipeline
 context resolves the services the host's own handler injects and calls the handler's generated static entry `__keryx_InvokeAsync`, so
 the mediator never constructs the host's own handler classes, and constructs a referenced handler with `new` over the same resolutions;
 a handler class that implements `IDisposable` or `IAsyncDisposable` is the new error KRX025 (Handler classes; Example; Injected
-parameters; Generated pipeline shape; Mediator; DI registration; Diagnostics; open-questions, "Handlers are not registered"). An injected
+parameters; Generated pipeline shape; Mediator; DI registration; Diagnostics; open-questions-v1, "Handlers are not registered"). An injected
 parameter named `InvokeAsync` collided with the static entry in a host (OQ-79, decided by the twentieth amendment).
 Amended an eighteenth time 2026-11-28 (owner decision 43, with 48): a pipeline context resolves each distinct service (type and key)
 once for its behavior methods and its handlers together, by the shared-service rules of decision 9 and the stable numbering of decision
 28: the host's own handlers receive the context's `ServiceN` fields through their static entries, referenced handlers through the
 constructor the context calls. A transient dependency is one instance per context, shared by a notification's handlers and behaviors
 or by a request's handler and its behaviors (Injected parameters; Generated pipeline shape; Mediator; Performance contract;
-Consequences; open-questions, "Handlers and behaviors share a context's services").
+Consequences; open-questions-v1, "Handlers and behaviors share a context's services").
 Amended a nineteenth time 2026-11-28 (owner decision 41, with 48): the comparison suite also publishes to 25, 50 and 100 handlers in
 the sync, per-request (with Keryx's behavior variant), async and parallel publish scenarios, from fan-out projects of their own per
-library that one program writes, so no existing subject changes (Benchmarks; open-questions, "Publish to 25, 50 and 100 handlers").
+library that one program writes, so no existing subject changes (Benchmarks; open-questions-v1, "Publish to 25, 50 and 100 handlers").
 Amended a twentieth time 2026-11-28 (owner decision 50, OQ-79): the field the handler generator adds for each injected parameter, and
 the static entry's parameter for it, is `__keryx_p_<parameterName>`, a prefix no other generated member uses, so no parameter name can
 collide with `InvokeAsync`, the static entry `__keryx_InvokeAsync` or another parameter's field; the generated constructor, whose
-parameters keep the handler method's names, assigns the fields through `this.` (Handler classes; Example; open-questions, OQ-79). A
+parameters keep the handler method's names, assigns the fields through `this.` (Handler classes; Example; open-questions-v1, OQ-79). A
 handler class whose own name is a generated member's (`InvokeAsync`, `__keryx_InvokeAsync`, `__keryx_p_<parameterName>`) failed
 with CS0542 in the generated partial, OQ-83, and one that inherited an accessible member with such a name got CS0108 there, OQ-84;
 both are KRX015 and KRX007 since the twenty-sixth amendment.
 Amended a twenty-first time 2026-11-28 (owner decision 51, OQ-80): an allocation test that measures what a scope costs runs windows of
 1,000 scopes until two consecutive windows allocate the same, through one helper, and fails with the last two windows' bytes when a
-cap is reached (Performance contract; open-questions, OQ-80). Why one full test run read 28 B per scope too many is not known
+cap is reached (Performance contract; open-questions-v1, OQ-80). Why one full test run read 28 B per scope too many is not known
 (OQ-85); since the twenty-seventh amendment such a failure reports every window.
 Amended a twenty-second time 2026-11-28 (owner decision 52, OQ-81): the runner's config also gives the NativeAOT jobs of the direct
 call's `Publish` to 25, 50 and 100 handlers fixed invocation counts (115,000,000, 115,000,000 and 1,250,000 calls per iteration), as a
 safeguard against the pilot failure of the `Publish` to one handler, each kept in its class's logical group (Benchmarks, NativeAOT;
-open-questions, OQ-81).
+open-questions-v1, OQ-81).
 Amended a twenty-third time 2026-11-28 (owner decision 53, OQ-82), with no design change: the third run's slower typed `Send` with a
 yielding handler under the JIT is the thread-pool hop of `Task.Yield()`, not Keryx's code. An interleaved bisect over the rework's
 commits found the same generated typed path and the same Tier-1 code of the benchmark method at every commit, and the release run no
-longer checks it (Benchmarks; open-questions, OQ-82).
+longer checks it (Benchmarks; open-questions-v1, OQ-82).
 Amended a twenty-fourth time 2026-11-28 (owner decision 49, OQ-78), with no design change: the scope state keeps one field per pipeline
 with a context at every size. Above `DispatchThreshold` (32) pipelines with a context, two bounded layouts were built and measured
 against it on a 50-pipeline host, interleaved: an inlined read of slot 0 only, which slowed every other pipeline's long-lived call by 0.6
 to 1.2 ns, and pages of 16 fields allocated on first use, which saved 224 B in a scope whose contexts share a page but slowed the
-long-lived generic `Send` by 0.35 to 0.5 ns, so neither is adopted (Mediator; Alternatives considered; open-questions, OQ-78).
+long-lived generic `Send` by 0.35 to 0.5 ns, so neither is adopted (Mediator; Alternatives considered; open-questions-v1, OQ-78).
 Amended a twenty-fifth time 2026-11-28 (owner decision 54), with no design change: the comparison suite also sends a fixed-seed
 sequence of 1,024 requests through each library's generic entry point in hosts with 20, 50, 100 and 1,000 request types, one
 compilation per library and size that one program writes, against a hand-written dispatch of Keryx's shape as the floor, measured
 under the JIT and NativeAOT: Keryx's generic `Send` allocates 0 B per call at every size, on both sides of `DispatchThreshold`
-(Benchmarks; open-questions OQ-86 and OQ-87, decided by the twenty-eighth and twenty-ninth amendments).
+(Benchmarks; open-questions-v1 OQ-86 and OQ-87, decided by the twenty-eighth and twenty-ninth amendments).
 Amended a twenty-sixth time 2026-11-28 (owner decisions 55 and 57, OQ-83 and OQ-84): a handler class derives from `object` directly
 (it may implement interfaces); any other base class is KRX007, which names the base, so no generated member can hide an inherited one
 (CS0108), no handler class derives from another and the generated constructor needs no base constructor; the KRX007 rules on a base
 type's parameterless constructor and on inherited `required` members are gone with it. KRX015 also reports a handler class whose own
 name is `InvokeAsync` or starts with `__keryx_` (a member cannot be named like its enclosing type, CS0542). Both apply in libraries and
-hosts alike, and the handler generator skips such a handler (Handler classes; Diagnostics; open-questions, OQ-83 and OQ-84).
+hosts alike, and the handler generator skips such a handler (Handler classes; Diagnostics; open-questions-v1, OQ-83 and OQ-84).
 Amended a twenty-seventh time 2026-11-28 (owner decision 56, OQ-85): the scope-window helper returns each scenario's window sequence
 with its bytes, and the tests that compare scenarios include the sequences of the scenarios they compare in their failure messages, so
 a recurrence of OQ-80's failure shows which windows carried the extra bytes and whether they repeated; what a window measures is
-unchanged (Performance contract; open-questions, OQ-85).
+unchanged (Performance contract; open-questions-v1, OQ-85).
 Amended a twenty-eighth time 2026-11-28 (owner decision 59, OQ-86), with no design change: ZeroAlloc.Mediator is n/a in the
 dispatch-scaling benchmarks, as Immediate.Handlers is: its `IMediator` has a `Send` overload per request type, chosen at compile time,
 and no generic entry point, so its row, which sent through a caller-side dispatch of the floor's shape, and its subject projects are
-gone; the other rows' code and numbers are unchanged (Benchmarks; open-questions, OQ-86).
+gone; the other rows' code and numbers are unchanged (Benchmarks; open-questions-v1, OQ-86).
 Amended a twenty-ninth time 2026-11-28 (owner decision 60, OQ-87), with no design change: the bytes that BenchmarkDotNet's NativeAOT
 benchmark process reports for rows that allocate nothing (672 B at 20 request types, 1,008 B above) are the runtime's finalizer thread
 trimming each `ArrayPool<T>.Shared` the process has used, 336 B a pool, after BenchmarkDotNet's last forced collection and while its
 process-wide allocation counter runs; they are not Keryx's code. Under NativeAOT a row's bytes per call are its GC line's total less
-that floor (Benchmarks; open-questions, OQ-87).
+that floor (Benchmarks; open-questions-v1, OQ-87).
 Amended a thirtieth time 2026-11-28 (owner decision 58, OQ-88): generic `Send` and `Stream` check for a null request with an `if` that
 throws the `ArgumentNullException` from a non-inlined helper, in place of `ArgumentNullException.ThrowIfNull(request)`, which neither
 the JIT nor ILC inlined into a dispatching method with 1,000 request types; the exception is the same. The investigation of the
@@ -155,7 +155,7 @@ dispatch-scaling findings also found two costs outside the generated code: the c
 `ISender.Send<TResponse>`, and under NativeAOT a call from the arm to a handler that ILC does not inline, which the arm methods keep
 (inline sections were measured and rejected on both runtimes, OQ-90, decided by the thirty-fourth amendment); ILC did not inline
 the benchmark handlers because they called the verification probe, whose call the benchmark builds kept (OQ-89, decided by the
-thirty-first amendment) (Generic entry points; Benchmarks; Alternatives considered; open-questions, OQ-88).
+thirty-first amendment) (Generic entry points; Benchmarks; Alternatives considered; open-questions-v1, OQ-88).
 Amended a thirty-first time 2026-11-29 (owner decision 62, OQ-89), with no design change: the builds BenchmarkDotNet makes no longer call
 the verification probe. `Probe.Hit()` and `Probe.Hit(int)` are `[Conditional("KERYX_BENCHMARKS_PROBE")]`, a symbol every benchmark
 subject's build defines unless `KeryxBenchmarksProbe=false`, so the compiler drops each call there and `--verify` keeps them. ILC then
@@ -163,7 +163,7 @@ inlines the dispatch-scaling handlers into Keryx's arms, so under NativeAOT a re
 the JIT and as the hand-written floor's does: at 20 types Keryx's generic `Send` measured 4.65 against 13.2 ns before (the floor 4.03
 ns), and at 50 to 1,000 types at or below the floor. The README's NativeAOT tables are a new run without the call. Every comparison
 benchmark's setup also fails when a loaded benchmark subject was compiled with the symbol, whatever defined it (Benchmarks;
-open-questions, OQ-89).
+open-questions-v1, OQ-89).
 Amended a thirty-second time 2026-11-29 (owner decision 61): a host intercepts its own calls of `ISender.Send<TResponse>`,
 `ISender.Stream<TItem>` and `IPublisher.Publish<TNotification>` through an `ISender`, `IPublisher` or `IMediator` receiver whose message
 argument's static type has a typed overload, with C# interceptors that call the typed overload when the receiver is the host's
@@ -171,11 +171,11 @@ argument's static type has a typed overload, with C# interceptors that call the 
 compiles it (generated extension methods, asked for first, would never bind: C# considers an extension method only when no instance
 method applies). `build/Keryx.targets` adds `Keryx.Generated` to `InterceptorsNamespaces` in a host unless the new `KeryxInterceptCalls`
 property is `false`, and the host generator emits no interceptors when the property is `false` or the parse options lack that namespace
-(Opting in; Mediator; Benchmarks; open-questions, "Hosts intercept their own calls" and OQ-91).
+(Opting in; Mediator; Benchmarks; open-questions-v1, "Hosts intercept their own calls" and OQ-91).
 Amended a thirty-third time 2026-11-30 (decision 64, OQ-88), with no design change: generic `Publish<TNotification>` keeps its null
 check, which throws `new ArgumentNullException(nameof(notification))` in the method itself. Its Tier 1 code and ILC's code at 20 and 40
 notification types and in the benchmark host as built (10 types, below the threshold) have the same prolog and the same instructions
-with or without a non-inlined helper; only the throw block differs (Generic entry points; open-questions, OQ-88).
+with or without a non-inlined helper; only the throw block differs (Generic entry points; open-questions-v1, OQ-88).
 Amended a thirty-fourth time 2026-11-30 (owner decision 66, OQ-90), with no design change: generic `Send` keeps its non-inlined arms
 under the JIT and NativeAOT alike, with no `PublishAot` variant. Re-measured since the benchmark builds dropped the probe call, inline
 `Unsafe.BitCast` sections measured slower than the arms under NativeAOT, where ILC builds each inlined core's result in a stack frame it
@@ -183,7 +183,7 @@ zeroes on every call (4.84 against 4.46 and 4.49 ns at 20 types; 5.60 to 5.65 ag
 `Send` in `SendSyncDepth0` and `SendSyncDepth8`), and under the JIT in those two (3.93 to 4.63 against 2.55 to 3.04 ns), and as the arms
 at 20 types under the JIT; decision 58's 10.1 ns against 4.4 ns was measured with the first version of the null check. A switch on
 `PublishAot` would also not reach a host compiled as a library whose application sets it (Generic entry points; Alternatives considered;
-open-questions, OQ-90).
+open-questions-v1, OQ-90).
 Amended a thirty-fifth time 2026-11-30 (owner decision 65, OQ-91), with no behavior, diagnostic or public API change: each interceptor
 is `AggressiveInlining` and makes its interface-call fallback through a non-inlined `file` helper (`__Send0Fallback(sender, request,
 cancellationToken)` and the `Stream` and `Publish` equivalents), the same call with the same arguments and type argument, so its fast
@@ -191,11 +191,11 @@ path, inlined into the caller, saves no callee-saved registers (the JIT and Benc
 register pair for the inlined fallback), and ILC also inlines it in a plain NativeAOT publish, which tail-called it before. Under
 NativeAOT the intercepted `Send` measured 1.49 and 1.51 ns against 1.90 and 1.89 ns before, still about 1 ns above the typed overload
 (accepted, OQ-92, decided by the thirty-sixth amendment); under the JIT 0.31 and 0.32 ns, as before (Mediator; Benchmarks;
-open-questions, OQ-91).
+open-questions-v1, OQ-91).
 Amended a thirty-sixth time 2026-11-30 (owner decision 67, OQ-92), with no design change: the about 1 ns an intercepted `Send` costs over
 the typed overload under NativeAOT is accepted. ILC builds the inlined fast path's `ValueTask<int>` on the stack, and the two other
 shapes of the interceptor tried gave identical code, so the gap is treated as a matter of ILC's code generation, not the generator's;
-the generated code, the snapshots and the benchmarks are unchanged (Mediator; Benchmarks; open-questions, OQ-92).
+the generated code, the snapshots and the benchmarks are unchanged (Mediator; Benchmarks; open-questions-v1, OQ-92).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -256,7 +256,7 @@ One NuGet package, **`Keryx`**, contains:
   and no multi-Roslyn `*.supports` projects in v1. Consumers need the .NET 10 SDK (Roslyn 5.0) or newer, whatever TFM they target.
   `Specular.Scanning.Sources` sets the same floor and requires C# 14 in the generator project.
 - Every project that references Keryx compiles with **C# 14 or later**, the default language of the .NET 10 SDK that Keryx already
-  requires (open-questions OQ-20 and OQ-52). `netstandard2.0` stays a supported target for contracts and handler libraries; only the
+  requires (open-questions-v1 OQ-20 and OQ-52). `netstandard2.0` stays a supported target for contracts and handler libraries; only the
   language version rises. Generated code and Keryx's own source may use any C# 14 feature. The package's `build/Keryx.props` sets
   `LangVersion` to `latest` when the project leaves it empty (a `netstandard2.0` project would otherwise get C# 7.3), the same way
   `Specular.Scanning.Sources` defaults its own. A `LangVersion` the project or its `Directory.Build.props` sets still wins; one below C# 14
@@ -265,7 +265,7 @@ One NuGet package, **`Keryx`**, contains:
   oldest version with keyed services). Generated host code uses `IServiceCollection`, the `IServiceProvider` extensions and the
   keyed-service APIs, so every host gets them through the package. `net11.0` gets the assembly from the shared framework:
   `Microsoft.NETCore.App` 11.0 (runtime and reference pack) carries `Microsoft.Extensions.DependencyInjection.Abstractions.dll`, so the
-  SDK's package pruning drops the reference and the package's `net11.0` dependency group is empty (open-questions OQ-56).
+  SDK's package pruning drops the reference and the package's `net11.0` dependency group is empty (open-questions-v1 OQ-56).
 - On `netstandard2.0`, `Keryx.dll` also depends on `Microsoft.Bcl.AsyncInterfaces` and `System.Threading.Tasks.Extensions`.
 
 ### Which projects may target what
@@ -366,11 +366,11 @@ API for closed types, so a closed type is recognized by its `closed` modifier (t
 `IsClosedTypeAttribute` the compiler writes into metadata for a type from a referenced assembly. The compiler makes a closed type
 abstract, in source and in metadata, so every rule treats it as an abstract request base; telling the two apart only changes the wording
 of KRX003. Roslyn does not return the metadata attribute from `GetAttributes`, so a referenced closed base is treated, and named in
-KRX003, as abstract (open-questions OQ-69, decided: only the wording differs; the attribute is still read in case a compiler returns
+KRX003, as abstract (open-questions-v1 OQ-69, decided: only the wording differs; the attribute is still read in case a compiler returns
 it). KRX024 is an analyzer diagnostic, so a project can still turn it off; turning it off cannot reach dispatch: a
 host composes only sealed request and stream request types, and leaves one that is not sealed out (no typed overload, no dispatch
 section, so sending it throws `KeryxHandlerNotFoundException`). A referenced one is the host error KRX038; the host's own one is its
-KRX024 (owner decision 18, open-questions OQ-68). Notifications are not restricted:
+KRX024 (owner decision 18, open-questions-v1 OQ-68). Notifications are not restricted:
 handlers of a base notification type or interface receive the derived notifications the host knows (see Notifications).
 
 **What counts as a notification.** A non-abstract class, record or struct, not generic, that implements `INotification` and is not also a
@@ -649,7 +649,7 @@ The host reports KRX009 for referenced handlers too: each behavior that a refere
 analyzer's descriptor, not a compilation-end diagnostic), with the analyzer's reasons, without a location, naming the target
 `HandlerClass.Handle` (the method is private, so its signature is not visible). The behavior is skipped and the handler kept. A behavior
 class that the behavior rules reject is the library's KRX019 and is not reported again. The same holds for a `[Behavior]` on a
-referenced notification type (open-questions OQ-55): when the behavior does not fit the notification type as the host resolves it, the
+referenced notification type (open-questions-v1 OQ-55): when the behavior does not fit the notification type as the host resolves it, the
 host reports KRX009 without a location, naming the notification type and the behavior, skips the behavior and keeps the rest of
 the publish pipeline.
 
@@ -662,7 +662,7 @@ assemblies), KRX030–KRX039 host-only rules, KRX040–KRX049 attribute placemen
 | KRX002 | Error                | analyzer                            | Handler candidate is not `private static`, or has a return type not allowed for its request kind.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | KRX003 | Error                | analyzer                            | Handler candidate has no request/notification parameter, more than one, or a request parameter typed as `IRequest<T>`, an abstract or closed request base (C# 15 `closed`) or an interface. Each sealed case of a request base has its own handler.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | KRX004 | Error                | analyzer                            | Handler class or a containing type is not `partial`, is file-local, is not `public` outside a host or is narrower than `internal` in a host, or is a struct, record struct or interface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| KRX005 | Error                | analyzer                            | Two handlers exist for the same request type in one assembly (compilation end). The host does not check across assemblies (open-questions OQ-60): since KRX023 a request's handler lives in the request's assembly, so generated manifests cannot make two assemblies handle one request; if manifests Keryx did not generate do, the host dispatches neither handler and reports nothing. Duplicates inside one referenced assembly are that assembly's analyzer's to report.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| KRX005 | Error                | analyzer                            | Two handlers exist for the same request type in one assembly (compilation end). The host does not check across assemblies (open-questions-v1 OQ-60): since KRX023 a request's handler lives in the request's assembly, so generated manifests cannot make two assemblies handle one request; if manifests Keryx did not generate do, the host dispatches neither handler and reports nothing. Duplicates inside one referenced assembly are that assembly's analyzer's to report.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | KRX006 | Error                | analyzer                            | A class directly contains more than one handler method.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | KRX007 | Error                | analyzer                            | Handler class declares an instance constructor or a record primary constructor, derives from a class other than `object` (interfaces are allowed; the message names the base), or has injected parameters and is `abstract` or declares `required` members. Libraries and hosts alike; the handler generator skips the handler.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | KRX008 | Error                | host (analyzer for in-source pairs) | Behavior ordering has a cycle, or `RunsAfter`/`RunsBefore` contradicts phase or order. Checked once per pair of behavior classes (see Ordering).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -692,7 +692,7 @@ assemblies), KRX030–KRX039 host-only rules, KRX040–KRX049 attribute placemen
 | KRX036 | Warning              | host                                | An exclusion has no effect: `ExcludeHandler` names a type that is not a referenced notification handler class the host would compose (a request or stream request handler is KRX039), or `ExcludeBehavior` names a type that is not part of any pipeline.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | KRX037 | Info                 | host                                | A struct notification is delivered to a handler typed as a base interface or `INotification`, so it is boxed once per `Publish` (see Notifications).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | KRX038 | Error                | host                                | A **referenced** request or stream request type that the host would compose is not sealed (its assembly suppressed KRX024). Generic `Send` and `Stream` test each request type with a type pattern, which a derived type also matches, so the host leaves the type out: no dispatch section and no typed overload, and sending it throws `KeryxHandlerNotFoundException`. The host's own types are KRX024's, and the same exclusion applies to them when KRX024 is suppressed in the host. Reported without a location, so its severity is set for the whole host (as KRX030). Abstract and closed bases and notifications are not affected.                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| KRX039 | Error                | host                                | `[assembly: ExcludeHandler(typeof(X))]` names a request or stream request handler, referenced or the host's own ("[assembly: ExcludeHandler(typeof(X))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers"). A request's one handler lives in its request's assembly (KRX023) and every host composes it, so the handler is not excluded: it is composed as if the exclusion were not there, and the exclusion is not also KRX036. A test changes what a request handler does through the services it injects (Host control). Reported on the attribute (open-questions OQ-59).                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| KRX039 | Error                | host                                | `[assembly: ExcludeHandler(typeof(X))]` names a request or stream request handler, referenced or the host's own ("[assembly: ExcludeHandler(typeof(X))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers"). A request's one handler lives in its request's assembly (KRX023) and every host composes it, so the handler is not excluded: it is composed as if the exclusion were not there, and the exclusion is not also KRX036. A test changes what a request handler does through the services it injects (Host control). Reported on the attribute (open-questions-v1 OQ-59).                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | KRX040 | Warning              | analyzer                            | `[HandlerOrder]` on a method that is not a notification handler.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | KRX041 | Warning              | analyzer                            | `[PublishStrategy]` on a type that is not a notification.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | KRX042 | Warning              | analyzer                            | `[Behavior]` on a class or struct that is not a notification type, on a method that is not a handler candidate, or on a notification handler method (notification behaviors wrap the whole publish, so it has no effect there); or `[GlobalBehavior]` on a class without a behavior kind attribute, or on a method that is not a behavior method.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -812,12 +812,12 @@ user writes it; the host's generated pipeline calls it directly. There is no gen
       `Handle<TNotification, TNext>` (notification). The message type parameter must be constrained to the kind's message interface
       (table above): `where TRequest : IRequest<TResponse>`, `where TRequest : IStreamRequest<TItem>` or
       `where TNotification : INotification`; without it the method is KRX019. A constraint to an interface that derives from it counts
-      (open-questions OQ-57): `where TRequest : ICommand<TResponse>` with `ICommand<T> : IRequest<T>`, `where TRequest : IListing<TItem>`
+      (open-questions-v1 OQ-57): `where TRequest : ICommand<TResponse>` with `ICommand<T> : IRequest<T>`, `where TRequest : IListing<TItem>`
       with `IListing<T> : IStreamRequest<T>`, `where TNotification : IDomainEvent` with `IDomainEvent : INotification`; the derived
       interface must pass on the method's response or item type parameter, and it narrows the method to the targets that implement it.
       The compiler guarantees the same conversion either way. A constraint to an unrelated interface is KRX019. The response (or item)
       type parameter may be written annotated, `TResponse?` (`TItem?`), in `next`, the return type and the message constraint
-      (open-questions OQ-58); on a type parameter constrained to `struct`, `TResponse?` is `Nullable<TResponse>`. Matching substitutes
+      (open-questions-v1 OQ-58); on a type parameter constrained to `struct`, `TResponse?` is `Nullable<TResponse>`. Matching substitutes
       the annotated type there and checks it with its nullability (see Matching). Further constraints on those type parameters narrow
       where it applies (see Matching); or
     - **fully closed:** generic only in `TNext`. The message parameter is a concrete request, stream request or notification type, and
@@ -880,7 +880,7 @@ A behavior matches a target as follows:
   the generated link and is not part of matching. The generated link implements `INext<TResponse>` (`IStreamNext<TItem>`) over the
   target's exact response or item type, so the method's `next` and the type argument of its return type, after substitution, must be
   that type with the same nullability.
-- **Annotated response or item type parameters** (open-questions OQ-58). Where the method writes `TResponse?` (`TItem?`), the
+- **Annotated response or item type parameters** (open-questions-v1 OQ-58). Where the method writes `TResponse?` (`TItem?`), the
   substituted type is annotated: `string?` for `string`, while a value type stays as it is (`T?` on an unconstrained `T` substituted with
   `int` is `int`). `TResponse` itself is the target's response without its annotation, as C# infers it (or the response as it is, when
   that is what fits); on a type parameter constrained to `struct`, `TResponse?` is `Nullable<TResponse>`, and `TResponse` is the
@@ -984,7 +984,7 @@ For each pipeline the host emits:
 Links are **flat**: each one holds at most two fields regardless of pipeline depth, so struct copying does not grow with depth. A behavior
 may call `next` more than once (retry). The `CancellationToken` is passed as the `InvokeAsync` argument, never stored in a link. The
 spelling does not change the machine code of a pipeline with a context whose links all read or pass it on: the Phase 4 gate prototype,
-written that way, still allocates nothing and inlines every link and behavior method (open-questions, "Links with primary
+written that way, still allocates nothing and inlines every link and behavior method (open-questions-v1, "Links with primary
 constructors"). A pipeline without a context reads no field at its entry and its links hold the message alone: three stream behaviors
 allocate 648 B instead of 680 B per `Stream`, and the JIT code of an inlined pipeline shrinks (OQ-65). A publish to static handlers
 skips the `Volatile.Read` of an empty context and still allocates nothing (OQ-70 has the measurements).
@@ -1164,7 +1164,7 @@ sequential publish may run on a thread-pool thread. Handlers and behaviors await
 
 The publish strategy is generated per notification type and calls each handler's invoker directly. It is a method of the type's
 pipeline context when the publish resolves something (a handler whose invoker is not static, or a service a behavior injects); otherwise
-it is a static method of `private static class __NotificationN` and the publish reads no context (decided 2026-11-27, open-questions
+it is a static method of `private static class __NotificationN` and the publish reads no context (decided 2026-11-27, open-questions-v1
 OQ-70; see Generated pipeline shape). Either way it behaves the same: handler order, failures and cancellation as below.
 
 **Failures.** Every handler runs, whatever the others do. If any handler fails, `Publish` throws one `AggregateException` containing every
@@ -1307,7 +1307,7 @@ internal sealed partial class KeryxMediator : IMediator
   The state's size grows by 8 B per pipeline with a context, in every scope that uses one, at every host size: size-bounded layouts
   (write-once slots and an overflow, owner decision 47; above `DispatchThreshold` pipelines with a context, a read of slot 0 only or
   pages of 16 fields allocated on first use, owner decision 49) measured slower on the long-lived scope and were not adopted
-  (Alternatives considered; open-questions OQ-78).
+  (Alternatives considered; open-questions-v1 OQ-78).
 - **Typed overloads** skip type dispatch. They exist only on the internal host mediator, so they are a host-only optimization; libraries
   call through `IMediator`/`ISender`/`IPublisher`.
 - Every request and stream request type is sealed (KRX024), so their typed overloads call the pipeline directly, without a runtime
@@ -1317,7 +1317,7 @@ internal sealed partial class KeryxMediator : IMediator
   derived type's pipeline. Sealed classes and structs skip the check. A request or stream request type that is not sealed (a project
   suppressed KRX024) is never composed: a referenced one is KRX038 in the host, the host's own one is KRX024 there, and neither gets a
   typed overload or a dispatch section, so sending one throws `KeryxHandlerNotFoundException` and no generated path depends on a request
-  type that is not sealed (owner decision 18, open-questions OQ-68).
+  type that is not sealed (owner decision 18, open-questions-v1 OQ-68).
 - A typed overload for an `IRequest` returns `ValueTask<Unit>`, exactly as the pipeline produces it. There is no second adapter.
 - **Interceptors** (owner decision 61, 2026-11-29). A typed overload binds only where the receiver's static type is `KeryxMediator`;
   code written against `IMediator`, `ISender` or `IPublisher` binds the generic methods. So the host generator intercepts, in the host's
@@ -1358,13 +1358,13 @@ internal sealed partial class KeryxMediator : IMediator
   property after the package's targets gets no interceptors instead of CS9137. Under the JIT an intercepted `Send` measured 0.31 and
   0.32 ns against the typed overload's 0.00 and generic `Send`'s 2.45 and 2.48 ns; under NativeAOT 1.49 and 1.51 ns against 0.51 and 2.62
   to 2.68 ns: inlined, but with the result built on the stack by mixed-width stores and one 16-byte load. That remaining gap is
-  accepted as a matter of ILC's code generation, with no generator change (Benchmarks; open-questions OQ-91 and OQ-92, decided).
+  accepted as a matter of ILC's code generation, with no generator change (Benchmarks; open-questions-v1 OQ-91 and OQ-92, decided).
 
 ### Generic entry points
 
 - `Send<TResponse>(IRequest<TResponse>)` starts with `if (request is null) { throw __RequestIsNull(); }`, where the non-inlined
   `__RequestIsNull()` returns `new ArgumentNullException("request")`, the exception `ArgumentNullException.ThrowIfNull(request)` throws
-  (owner decision 58, open-questions OQ-88): in a `Send` with 1,000 request types neither the JIT nor ILC inlined the call of
+  (owner decision 58, open-questions-v1 OQ-88): in a `Send` with 1,000 request types neither the JIT nor ILC inlined the call of
   `ThrowIfNull` (up to 100 they did, to the same check), and under the JIT that call measured about 3 ns per `Send` at 1,000 types. The
   exception is made in a helper, not with a `new` in `Send`, whose cold throw block made the JIT save and restore a register on every
   call. `Stream<TItem>` starts the same way. Then a switch statement with a type pattern per request
@@ -1375,11 +1375,11 @@ internal sealed partial class KeryxMediator : IMediator
   types, it looks the exact runtime type up in a `FrozenDictionary<Type, int>` and switches on the index,
   `var requestType = request.GetType(); switch (__RequestIndex(requestType)) { case 0: return __Dispatch0<TResponse>(Unsafe.As<global::Sample.Ping>(request), cancellationToken); ... default: throw __HandlerNotFound(requestType); }`,
   which compiles to a jump table. A switch statement with one `return` per section, never a switch expression (owner decision 16,
-  2026-11-26, open-questions OQ-67): C# lowers a switch expression to one result local that every arm stores and a single return, and the
+  2026-11-26, open-questions-v1 OQ-67): C# lowers a switch expression to one result local that every arm stores and a single return, and the
   JIT then neither tail-calls the arms nor avoids zeroing that result in the prolog, which measured slower; the statement keeps every
   arm's tail call. A request type that is not sealed (KRX024 suppressed) is never composed (KRX038, OQ-68), so every section is a bare
   type pattern and no exact-type guard remains. The threshold
-  comes from the Phase 3 benchmark (open-questions OQ-15): the lookup costs a flat 4.5 ns, the chain about 0.13 ns per compare, and at
+  comes from the Phase 3 benchmark (open-questions-v1 OQ-15): the lookup costs a flat 4.5 ns, the chain about 0.13 ns per compare, and at
   32 types the chain's worst case is 0.6 ns slower than the lookup and its average 1.5 ns faster.
 - Each arm is its own non-inlined `__Dispatch{n}<TResponse>(X request, CancellationToken)` method that takes a class request as its
   exact type and holds the `Unsafe.As` of the response below (called with an explicit `<TResponse>`, which a parameter of type `X` cannot
@@ -1388,7 +1388,7 @@ internal sealed partial class KeryxMediator : IMediator
   in `Send` made the Tier 1 code zero a frame with one `ValueTask` per arm in the prolog of every call and kept it from tail-calling the
   arms (about 45 ns per call under Dynamic PGO, for every request count). The arm costs a call between `Send` and the handler: in the
   dispatch-scaling benchmarks a hand-written dispatch with one more non-inlined hop per arm measured about 8 ns per call more at 20 types
-  and 10 to 12 ns more at 1,000, under the JIT and NativeAOT alike (owner decision 58, open-questions OQ-88). The JIT inlines a small
+  and 10 to 12 ns more at 1,000, under the JIT and NativeAOT alike (owner decision 58, open-questions-v1 OQ-88). The JIT inlines a small
   handler into its arm, so there the arm is the only hop, as a hand-written dispatch's handler call is. ILC does not inline a handler
   whose body calls another method, even an empty one: the benchmark handlers' verification probe call was enough, and while the
   benchmark builds kept it the generic `Send` made one call more than a hand-written dispatch under NativeAOT. Since the builds drop the
@@ -1397,7 +1397,7 @@ internal sealed partial class KeryxMediator : IMediator
   (no address-taken local) were measured and rejected on both runtimes' numbers: under NativeAOT ILC builds each inlined core's result
   in a stack frame of `Send` that it zeroes on every call, and they measured slower than the arms there and, in a host whose pipelines
   have behaviors and asynchronous handlers, under the JIT too, so the arms are the one shape for both (Alternatives considered;
-  open-questions OQ-90).
+  open-questions-v1 OQ-90).
 - The arm result `ValueTask<X>` is reinterpreted as `ValueTask<TResponse>` with
   `Unsafe.As<ValueTask<X>, ValueTask<TResponse>>(ref vt)`. This is safe because `IRequest<>` is invariant and a request implements
   exactly one closing (KRX011). Never `(ValueTask<TResponse>)(object)vt`, which boxes.
@@ -1421,7 +1421,7 @@ internal sealed partial class KeryxMediator : IMediator
   with `if (notification is null) { throw new ArgumentNullException(nameof(notification)); }`, not `ThrowIfNull(object)`, which would
   box a struct notification. Unlike `Send`'s, this throw needs no helper: the method saves the same registers either way, because the
   notification and the token survive `GetType()`'s helper call, and with a helper only the throw block changed, under the JIT and ILC
-  alike (decision 64, open-questions OQ-88).
+  alike (decision 64, open-questions-v1 OQ-88).
 - Above the threshold (for `Publish`, with a reference-type `TNotification`) the lookup is by exact type as well: a type derived from a
   dispatched type, with no handler of its own, is not in the table, so it takes the default arm (nothing to run for a notification;
   for a request or a stream request, only an unknown type or one the host does not compose, because a composed one is sealed) and never
@@ -1444,7 +1444,7 @@ internal static class KeryxServiceCollectionExtensions
 `AddKeryx()` uses `TryAdd*`, so a second call does nothing. It registers, all with generated factory lambdas:
 
 - `KeryxMediator`, `IMediator`, `ISender` and `IPublisher`, each a transient factory, `sp => new KeryxMediator(sp)` (owner decision 46;
-  before it, decision 35's scoped `KeryxMediator` with transient forwarders, open-questions OQ-74): every resolve creates a mediator over
+  before it, decision 35's scoped `KeryxMediator` with transient forwarders, open-questions-v1 OQ-74): every resolve creates a mediator over
   the provider that resolves it, and the mediators of one scope share that scope's state. Microsoft's container tracks a transient
   result only when it is disposable, and `KeryxMediator` is not, so resolving a mediator adds no entry to the scope's resolved services
   (whose storage grows when the count crosses a capacity boundary), whichever service type and however many times;
@@ -1461,7 +1461,7 @@ several publish pipelines run gets one instance (or one set of services) per con
 after `AddKeryx()`, no longer affects the mediator. To change what a handler does, register other implementations of the services it
 injects (Hosts, `ExcludeHandler`). A scope that uses a context no longer adds an entry per handler class to the container's resolved
 services, and constructs no own handler: per scope in the benchmark host, a request with behaviors allocates 384 B less and a publish to
-five handlers 480 B less (open-questions, "Handlers are not registered").
+five handlers 480 B less (open-questions-v1, "Handlers are not registered").
 
 A mediator resolved from the root provider resolves the state there. With `ValidateScopes` that throws `InvalidOperationException`
 ("Cannot resolve scoped service '…KeryxMediator+__KeryxScopeState' from root provider") at the mediator's first call that needs a
@@ -1469,7 +1469,7 @@ pipeline context; a call through a pipeline without a context runs. So a singlet
 or `IPublisher` passes `ValidateOnBuild` and is resolved, and fails at its first context use. MediatR, whose `IMediator` is transient by
 default, has the same kind of trade-off. Without scope validation such a singleton uses the root provider's state and contexts, as a
 root-resolved mediator always did. The trade-off is accepted, as MediatR accepts it, and documented here and in the README (Hosts); the
-host generator does not warn about such a singleton (owner decision 38, open-questions OQ-76, both changed in shape by decision 46), and
+host generator does not warn about such a singleton (owner decision 38, open-questions-v1 OQ-76, both changed in shape by decision 46), and
 `HostRuntimeTests.A_Singleton_Taking_A_Mediator_Fails_At_Its_First_Pipeline_Context` pins it.
 
 Behaviors are not registered: they are static, and the pipeline contexts resolve their injected services.
@@ -1558,7 +1558,7 @@ assemblies strip private members). That is why the generator copies everything t
   constructor parameter types, the injected parameter types of a referenced behavior method the host calls, including behaviors from
   `[Behavior]` on a referenced notification type), must resolve and be accessible from the host; otherwise it is KRX034. The handler is
   left out of the host; when its request type resolves, the request still counts as handled, so KRX030 does not add a second error.
-  Injected parameter types are checked per behavior method, that is per kind (open-questions OQ-57): KRX034 names the behavior method
+  Injected parameter types are checked per behavior method, that is per kind (open-questions-v1 OQ-57): KRX034 names the behavior method
   and its kind, and the class is left out of the pipelines of that kind only, staying in those of the kinds whose methods resolve. A
   global or `[assembly: Behavior]` class is resolved before the host knows which of its kinds any pipeline uses, so every behavior method
   of the kinds it applies to is checked (for a global, the kinds its `[GlobalBehavior]` makes global), whatever targets exist; KRX035
@@ -1579,13 +1579,13 @@ assemblies strip private members). That is why the generator copies everything t
   effect and is KRX036. The exclusion is matched against the manifest's name of the handler class (assembly and metadata name) before
   anything else of the entry is resolved, so an excluded handler whose types the host cannot resolve reports no KRX034, and the exclusion
   counts as used (no KRX036).
-- `ExcludeHandler` never names a request or stream request handler (open-questions OQ-59): naming one, referenced or the host's own, is
+- `ExcludeHandler` never names a request or stream request handler (open-questions-v1 OQ-59): naming one, referenced or the host's own, is
   error KRX039, and the handler stays in the host. A request's one handler lives in its request's assembly, and a host's handler of a
   referenced request is KRX023 like anywhere else, so a host never replaces a request handler. A test changes what a request handler does
   through the services it injects: it registers other implementations of them in the service collection it builds the mediator from
   (with Microsoft's container the last registration of a service wins), so the handler's pipeline context resolves the test's. A test
   host that cannot resolve a referenced request handler's types references the assembly that declares them, as the application does.
-- The host does not check that a request has one handler across assemblies (open-questions OQ-60). Since KRX023 a request's handler lives
+- The host does not check that a request has one handler across assemblies (open-questions-v1 OQ-60). Since KRX023 a request's handler lives
   in the request's assembly, so generated manifests cannot make two assemblies handle one request and the host check (KRX005 across
   assemblies) was removed; KRX005 is the analyzer's rule within one assembly. If manifests Keryx did not generate name two handlers of one
   request, the host dispatches neither.
@@ -1650,7 +1650,7 @@ generator reads attributes through Roslyn, which ignores `Inherited`, so it has 
   `WithIncrementalTracking()`), reruns it after an unrelated edit (`RerunAsync` with a new file that has no Keryx types), and asserts
   that every named step after the scan step, and every source output, reports `Cached` or `Unchanged`. It also asserts the reverse: swapping in a reference with a changed manifest produces `Modified`. Steps fed
   directly by `CompilationProvider` always run and are not asserted.
-- Generated code is written as text through an indented writer, `CodeWriter` (owner decision 21, 2026-11-27, open-questions OQ-71), in
+- Generated code is written as text through an indented writer, `CodeWriter` (owner decision 21, 2026-11-27, open-questions-v1 OQ-71), in
   every generator; nothing builds, parses or normalizes syntax for the output. A writer exists only inside `RegisterSourceOutput`, for one
   file: the models carry strings (types and names fully qualified with `global::`, default values and service keys as C# expressions,
   identifiers already `@`-escaped, literals already escaped), and the emitters write them as they are, building each expression as a
@@ -1688,7 +1688,7 @@ These replace the draft's "minimal allocations" and the handoff's "must not allo
   for value-type and reference-type responses. A struct request sent through `ISender` is boxed at the call site (KRX021); that box is not
   counted against Keryx. Behaviors are static methods, so no behavior instance is allocated, per scope or per call; the pipeline context,
   created once per scope and pipeline, holds the services its handlers and behaviors inject, each once (and a referenced handler), and
-  a pipeline that resolves nothing has none (open-questions OQ-65).
+  a pipeline that resolves nothing has none (open-questions-v1 OQ-65).
 - **Send, yielding handler:** Keryx-generated code allocates nothing beyond the state-machine boxes of async methods the user wrote
   (handler and behaviors). The only generated async path is `UnitAdapter.ToUnit` (non-generic `ValueTask`/`Task` → `ValueTask<Unit>`). It
   uses `PoolingAsyncValueTaskMethodBuilder` on net10+ and must add 0 bytes in steady state; a benchmark checks it. Typed `IRequest`
@@ -1712,8 +1712,8 @@ These replace the draft's "minimal allocations" and the handoff's "must not allo
   scope created, used and disposed in the measured region) warms up until two consecutive windows of 1,000 scopes allocate the same and
   compares that window, through one helper shared by every such test, and fails with the last two windows' bytes after a cap (100
   windows); the first window of a scenario that resolves a service for the first time carries the container's one-time cost of that call
-  site (open-questions OQ-80). The helper returns every window's bytes in order, and a test that compares scenarios puts the compared
-  scenarios' window sequences in its failure message (open-questions OQ-85). BenchmarkDotNet `[MemoryDiagnoser]` results are the
+  site (open-questions-v1 OQ-80). The helper returns every window's bytes in order, and a test that compares scenarios puts the compared
+  scenarios' window sequences in its failure message (open-questions-v1 OQ-85). BenchmarkDotNet `[MemoryDiagnoser]` results are the
   authoritative evidence; the thread-counter tests are regression guards.
 
 ### Phase 4 gate
@@ -1728,7 +1728,7 @@ Where BenchmarkDotNet's `DisassemblyDiagnoser` does not run (it supports only Wi
 pipelines run to Tier 1 (`Keryx.Benchmarks --prototype-disasm`) is equivalent evidence for criterion 2. The benchmarks CI job re-runs the
 prototype (`--filter *PipelinePrototype*`) on a Linux runner with `DisassemblyDiagnoser`.
 
-The gate passed on all three criteria with the instance behaviors of Phases 4 to 8 (open-questions OQ-36), and criterion 1 also held for
+The gate passed on all three criteria with the instance behaviors of Phases 4 to 8 (open-questions-v1 OQ-36), and criterion 1 also held for
 the generated pipelines. It was re-run after the static-behavior rework, with the prototype's behaviors written as static
 behavior methods, and passed on all three criteria again (OQ-36): 0 B at every depth, every behavior method and link inlined with no
 generic-virtual-method lookup, and depth 3 at 0.66× the baseline. Static calls inline at least as well as the instance behaviors did.
@@ -1738,7 +1738,7 @@ runs at 0.67× the baseline. Dropping the contexts of pipelines that resolve not
 handler and services, so every link reads or passes on its context; its Tier 1 code is unchanged.
 
 A failed gate does **not** stop implementation (decided 2026-11-26). The measured numbers and the disassembly findings are recorded in
-`docs/adr/open-questions.md`, the work is committed with the struct-based pipeline as designed, and work continues. The ADR's fallback
+`docs/adr/open-questions-v1.md`, the work is committed with the struct-based pipeline as designed, and work continues. The ADR's fallback
 (generator-inlined before/after hooks for simple behaviors) is **not** adopted without a decision.
 
 ## Benchmarks
@@ -1787,7 +1787,7 @@ Real-world `Ping` -> `Pong` scenarios (owner decision 30, 2026-11-27), for every
 
 The handler bodies and behaviors are the same in every subject (the notification handlers all call one body in the common project), and
 `--verify` counts their handler, behavior, validator, repository, query and log calls. How each library is set up for them is in the
-real-world setup rules below (owner decision 33, open-questions OQ-72).
+real-world setup rules below (owner decision 33, open-questions-v1 OQ-72).
 
 Setup rules, which every number depends on:
 
@@ -1804,7 +1804,7 @@ Setup rules, which every number depends on:
 - "Typed" is each library's per-request entry point, "generic" its `IMediator`/`ISender` generic method. A scenario a library has no API
   for is left out and shown as n/a.
 - The verification probe that every handler and behavior calls (`Probe.Hit()`, counted by `--verify`) is compiled out of the builds
-  BenchmarkDotNet makes, under the JIT and NativeAOT, calls included (owner decisions 34 and 62, open-questions OQ-73 and OQ-89): the
+  BenchmarkDotNet makes, under the JIT and NativeAOT, calls included (owner decisions 34 and 62, open-questions-v1 OQ-73 and OQ-89): the
   benchmark runner sets the MSBuild property `KeryxBenchmarksProbe=false` in its own environment before BenchmarkDotNet builds. Every other
   build of the benchmark subjects and `Keryx.Benchmarks.Common` defines `KERYX_BENCHMARKS_PROBE`
   (`test/benchmark-subjects/Directory.Build.props`), and `Probe.Hit()` and `Probe.Hit(int)` are `[Conditional]` on it, so under the property
@@ -1818,7 +1818,7 @@ Setup rules, which every number depends on:
   property did not reach BenchmarkDotNet's build, a project defined the symbol itself, or a toolchain such as `--inProcess` reused the
   runner's own binaries) fails the run, and the CI Dry jobs (JIT and NativeAOT) enforce it on every pull request.
 
-Real-world setup rules (owner decision 33, 2026-11-27, open-questions OQ-72, where each n/a cell's check is recorded), beside the rules
+Real-world setup rules (owner decision 33, 2026-11-27, open-questions-v1 OQ-72, where each n/a cell's check is recorded), beside the rules
 above:
 
 - **Messages.** Each subject declares `Ping`, `TypicalPing` and `QueryPing` (`sealed record` with an `int Id`) with its library's request
@@ -1830,7 +1830,7 @@ above:
   baseline's handler or publisher class), send or publish, await and dispose the scope. The SQLite scenario has no per-request variant.
 - **Logging behavior** (outermost). It injects `ILogger<TRequest>` and writes two source-generated messages per request, the request
   type's name before the handler and the `Pong` after it; every subject's behavior and the baseline read the name through
-  `MessageName<T>.Value` in the common project, read once per type (owner decision 36, open-questions OQ-75), since under NativeAOT
+  `MessageName<T>.Value` in the common project, read once per type (owner decision 36, open-questions-v1 OQ-75), since under NativeAOT
   every `typeof(T).Name` read allocates a string. The only logging provider formats every message, as a console or file provider does,
   and keeps the last 1,024 in a ring buffer.
 - **Validation behavior** (inside logging). It calls a hand-written `IValidator<TRequest>` from the common project and throws on an
@@ -1863,7 +1863,7 @@ above:
   and the async and parallel publishes to 25, 50 and 100 handlers use the bodies, configurations and n/a cells of their 5 handler
   counterparts, but the notifications live in projects of their own, one per library and configuration
   (`test/benchmark-subjects/Keryx.Benchmarks.FanOut.*`), so they change no other subject's generated code or scope state (for Keryx:
-  open-questions OQ-78) and every library's fan-out rows come from an assembly holding only them. One program,
+  open-questions-v1 OQ-78) and every library's fan-out rows come from an assembly holding only them. One program,
   `test/benchmark-subjects/GenerateFanOut.cs`, writes those projects' code and the fan-out benchmark classes from one list, so every
   subject has the same handlers; its handlers are named `Handler001` to `Handler100`. The runner builds the fan-out containers only for the
   fan-out scenarios, and references ZeroAlloc.Mediator's fan-out project under an extern alias (its generated types are internal with the
@@ -1879,7 +1879,7 @@ above:
   `IMediator` scoped and singleton (a `FrozenDictionary<Type, object>` lookup of the request's handler wrapper at every size) and MediatR's
   `IMediator` (a `ConcurrentDictionary` of wrappers by request type). Immediate.Handlers and ZeroAlloc.Mediator have no generic entry point
   and are n/a: ZeroAlloc.Mediator's `IMediator` has a `Send` overload per request type, chosen at compile time, so a request whose type is
-  known only at run time cannot be sent through it without a dispatch the caller writes (owner decision 59, open-questions OQ-86). The
+  known only at run time cannot be sent through it without a dispatch the caller writes (owner decision 59, open-questions-v1 OQ-86). The
   baseline, the floor, is a hand-written dispatch over the same types calling static handlers directly: Keryx's shape at each size, the
   handlers not inlined (an inlined handler would put its `ValueTask` in the dispatching method's frame, one per type, zeroed on every call)
   and the throw for an unknown type in a helper that is not inlined (its interpolated string's handler, an address-taken local, would keep
@@ -1932,7 +1932,7 @@ runs every scenario it runs under the JIT. The same config leaves the Phase 4 pi
 disassembly evidence, and BenchmarkDotNet rejects its `DisassemblyDiagnoser` for a NativeAOT job on Linux and Windows. The benchmark classes
 with a baseline group by job, so a run with several runtimes never computes one runtime's ratios against another's baseline (BenchmarkDotNet
 0.15.8 then shows `?` for the runtimes after the first). Four benchmarks have a job of their own under NativeAOT (owner decisions 39 and
-52, open-questions OQ-77 and OQ-81): the direct call's `Publish` to one handler is a call that returns `default`, which BenchmarkDotNet
+52, open-questions-v1 OQ-77 and OQ-81): the direct call's `Publish` to one handler is a call that returns `default`, which BenchmarkDotNet
 0.15.8's pilot stage measures as 0 ns and then throws on, so the runner's config gives its NativeAOT job a fixed invocation count
 (160,000,000 calls per iteration, which skips the pilot; `Comparison/FixedInvocationCount.cs`). The direct call's `Publish` to 25, 50 and
 100 handlers has the same shape; the pilot measured it, and the config gives those three NativeAOT jobs fixed counts as a safeguard
@@ -1944,7 +1944,7 @@ nothing waits for them, so they run while its process-wide allocation counter is
 `MeasureWithGc` is compiled). BenchmarkDotNet's `FinalizerBlocker`, which would hold the finalizer thread across that read, is an
 undocumented unit-test hook behind an environment variable; the jobs leave it off, since under NativeAOT it puts a larger floor in
 the window instead (1,568 B in most rows). It is not the library's, and the README leaves it out where it changes the rounded bytes per call
-(open-questions, OQ-87).
+(open-questions-v1, OQ-87).
 `--verify` runs in the NativeAOT build too: the benchmark project published with
 NativeAOT (`-p:KeryxBenchmarksNativeAot=true`, which sets `PublishAot` for that publish only, since `PublishAot` writes the AOT feature
 switches into a JIT build's runtimeconfig) checks every NativeAOT subject's results and handler and behavior calls, and lists the n/a ones.
@@ -1967,7 +1967,7 @@ README states the date, the commit and BenchmarkDotNet's environment block, show
 anything in the numbers that is not the library's. The current tables are the third full run (2026-11-28, at bdaf06f, after owner
 decisions 41 to 46: the transient mediator over a scoped state, no handler registrations, static entries and shared context services,
 and the 25, 50 and 100 handler classes), run class by class with a guard that waits for a quiet machine and re-runs a class another
-process overlapped (open-questions, "Full benchmark run"); neither the verification probe nor the log messages' type names is in them
+process overlapped (open-questions-v1, "Full benchmark run"); neither the verification probe nor the log messages' type names is in them
 (decision 32's run included both under NativeAOT; OQ-73, OQ-75). The dispatch-scaling tables (owner decision 54) come from a later run
 of those four classes alone for owner decision 58 (2026-11-29, before and after its change, interleaved, OQ-88), with the same job
 and the same quiet-machine guard: four samples 10 s apart with no dotnet-related process outside the run busy before each class, a
@@ -1984,11 +1984,11 @@ classes whose first pairs had measurements 16 minutes to two hours apart (`Dispa
 tables stay the third run's: the JIT pairs of that step measured the same.
 Before a release the comparison benchmarks are re-run on the release candidate; that run also checks generic `Stream` with no stream
 behaviors, which measured 20 to 60 ns (3 to 9%) slower after the type-pattern dispatch for a reason not found in its code (owner decision
-22, 2026-11-27: tracked for the release, not investigated now; open-questions, "Generic `Stream` at depth 0 is tracked for the release").
+22, 2026-11-27: tracked for the release, not investigated now; open-questions-v1, "Generic `Stream` at depth 0 is tracked for the release").
 The full runs of decisions 32 and 37 and the third run did not show it (generic 637.8, 639.2 and 630.3 ns, typed 631.9, 648.2 and
 629.5 ns, direct call 632.5, 645.8 and 630.4 ns), but none was a before-and-after comparison, so the release candidate's run checks it
 again. The third run's typed `Send` with a yielding handler, slower than `IMediator` under the JIT, is the thread-pool hop: an interleaved
-bisect found the same generated and Tier-1 code at every commit of the rework (owner decision 53; open-questions, OQ-82, decided).
+bisect found the same generated and Tier-1 code at every commit of the rework (owner decision 53; open-questions-v1, OQ-82, decided).
 
 The comparison call sites are compiled in `Keryx.Benchmarks`, which is not a host, so every existing Keryx `IMediator` row stays a
 generic call (owner decision 61). `SendSyncDepth0.Keryx_Intercepted` measures the interceptors: it calls
@@ -2004,12 +2004,12 @@ before/after pairs (2026-11-30, 1c6b9f4 and 1c6b9f4 with the change, two `git wo
 NativeAOT rounds, each case's measurement from a BenchmarkDotNet process nothing overlapped): under the JIT 0.32, 0.38 and 0.38 ns against
 the typed overload's 0.00 ns and `Keryx_Generic`'s 2.46 to 2.49 ns (2.43 to 3.03 ns on the copy without the change, the same generated
 mediator); under NativeAOT 1.92 and 1.91 ns against 0.52 and 0.59 ns and 2.65 and 2.98 ns (2.65 and 2.67 ns without the change); 0 B
-everywhere (open-questions, "Hosts intercept their own calls"). With the fallback helper and `AggressiveInlining` (owner decision 65,
+everywhere (open-questions-v1, "Hosts intercept their own calls"). With the fallback helper and `AggressiveInlining` (owner decision 65,
 2026-11-30, a210ba5 against a210ba5 with the change, two rounds per runtime, each case's two sides from one attempt pair nothing
 overlapped): under NativeAOT 1.90 → 1.49 and 1.89 → 1.51 ns, the typed overload 0.56 → 0.51 ns in both and `Keryx_Generic` 2.72 → 2.68 and
-2.72 → 2.62 ns; under the JIT 0.33 → 0.31 and 0.32 → 0.32 ns, the typed overload 0.00 ns; 0 B everywhere (open-questions, OQ-91). The
+2.72 → 2.62 ns; under the JIT 0.33 → 0.31 and 0.32 → 0.32 ns, the typed overload 0.00 ns; 0 B everywhere (open-questions-v1, OQ-91). The
 remaining NativeAOT gap to the typed overload is accepted as a matter of ILC's code generation, with no generator change (owner decision
-67; open-questions, OQ-92, decided).
+67; open-questions-v1, OQ-92, decided).
 
 ## AOT verification
 
@@ -2024,7 +2024,7 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
 - **Delegate-chain pipeline:** rejected because it allocates per call.
 - **Typed next delegates** (a `delegate ValueTask<TResponse> RequestNext<TResponse>(CancellationToken)`, and its stream and
   notification counterparts, passed to the behavior method in place of the `TNext : struct, INext<TResponse>` type parameter):
-  rejected 2026-11-26 (owner decision 4 of the second rework; open-questions, "`next` stays a struct link interface"). A delegate call is
+  rejected 2026-11-26 (owner decision 4 of the second rework; open-questions-v1, "`next` stays a struct link interface"). A delegate call is
   an indirect call the JIT does not inline, one per pipeline step, and a delegate bound to the pipeline context is a heap object,
   allocated per scope (per pipeline and position, or per call when it captures the request). The struct link interfaces give a direct,
   inlinable call per closing and allocate nothing (Phase 4 gate).
@@ -2061,9 +2061,9 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
   segment. The hooks were removed later the same day (Stream hook behaviors, below).
 - **Stopping implementation when the Phase 4 gate fails:** the original rule, replaced on 2026-11-26. A failed gate is recorded and
   reported, and work continues (see Phase 4 gate).
-- **`set` instead of `init` on attribute properties, to lower the language floor to C# 8:** rejected 2026-11-26 (open-questions OQ-20).
+- **`set` instead of `init` on attribute properties, to lower the language floor to C# 8:** rejected 2026-11-26 (open-questions-v1 OQ-20).
   The generic ordering attributes needed C# 11 regardless at the time, and `build/Keryx.props` defaults `LangVersion` to `latest`.
-- **Keeping the C# 11 floor, or lowering it to C# 9, once the generic ordering attributes were gone** (open-questions OQ-52): rejected
+- **Keeping the C# 11 floor, or lowering it to C# 9, once the generic ordering attributes were gone** (open-questions-v1 OQ-52): rejected
   2026-11-26. With the generic attributes removed (Generic `RunsAfter<T>`/`RunsBefore<T>`, below), only the `init` properties (C# 9)
   still need a newer language. The owner raised the floor to C# 14 instead: Keryx already requires the .NET 10 SDK, whose default
   language is C# 14, so the floor matches the toolchain and generated code may use every feature it offers. `netstandard2.0` targets
@@ -2080,40 +2080,40 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
   class can hold the behaviors of several kinds, generics move to the method, and every reference names the whole class, so the closed
   forms of exclusion and edges are gone.
 - **Exactly one public behavior constructor (KRX020):** the rule for instance behaviors, because the host emitted an explicit factory
-  per behavior. Picking the constructor with the most parameters, as MS.DI does, was the alternative (open-questions OQ-11). Retired
+  per behavior. Picking the constructor with the most parameters, as MS.DI does, was the alternative (open-questions-v1 OQ-11). Retired
   with instance behaviors on 2026-11-26: a static behavior has no constructor, and its method's parameters are the injected services.
 - **Stream hook behaviors** (`IStreamHookBehavior<TRequest, TItem>` with `OnStartAsync`, `OnItem`, `OnCompleteAsync` and
   `OnErrorAsync`; each run of adjacent hook behaviors fused into one generated iterator, a fused hook segment): an optional
   zero-extra-iterator form beside the wrap behaviors, removed on 2026-11-26. Each segment needed rules of its own (exceptions raised
-  outside the segment, terminal hook calls that throw, `ConfigureAwait` in the generated iterator; open-questions OQ-21, OQ-38, OQ-39),
+  outside the segment, terminal hook calls that throw, `ConfigureAwait` in the generated iterator; open-questions-v1 OQ-21, OQ-38, OQ-39),
   generated code of its own and a second stream behavior shape, while a wrap behavior does everything a hook did for one iterator.
 - **Generic `RunsAfter<T>`/`RunsBefore<T>`:** added on 2026-11-26 beside the `typeof` forms and removed the same day. A static class
   cannot be a type argument (CS0718), so the generic form cannot name a static behavior.
-- **KRX030 relief per referenced assembly** (`[assembly: KeryxIgnoreUnhandledFrom(typeof(MarkerInThatAssembly))]`, open-questions OQ-10):
+- **KRX030 relief per referenced assembly** (`[assembly: KeryxIgnoreUnhandledFrom(typeof(MarkerInThatAssembly))]`, open-questions-v1 OQ-10):
   rejected 2026-11-26 in favor of naming each request type with `[assembly: ExternallyHandled(typeof(X))]`, which kept the error for
   every other request in the same assembly. `ExternallyHandled` itself was removed later the same day (below).
 - **Requests handled in another assembly** (`[assembly: KeryxContracts]`, which turned KRX001 off in a contracts assembly that declared
   requests handled elsewhere, with a KRX001 code-fix action that added it; and `[assembly: ExternallyHandled(typeof(X))]`, which turned
-  KRX030 off in a host for a request handled outside it, with KRX036 for a handled type or a non-request; open-questions OQ-10, OQ-54):
+  KRX030 off in a host for a request handled outside it, with KRX036 for a handled type or a non-request; open-questions-v1 OQ-10, OQ-54):
   the design until the owner's second rework on 2026-11-26, which put every request's handler in the request's own assembly (KRX001
   everywhere, KRX023). With that rule there is nothing for either attribute to turn off. Both designs are kept in
   [future-requirements.md](../future-requirements.md).
-- **KRX030 skipping request types declared in a referenced host:** the interim rule until 2026-11-26 (open-questions OQ-16). A test host
+- **KRX030 skipping request types declared in a referenced host:** the interim rule until 2026-11-26 (open-questions-v1 OQ-16). A test host
   that referenced an app host got no error for an app request whose handler was internal, and the request failed at run time with
   `KeryxHandlerNotFoundException`. Replaced by reporting KRX030 for them like for any other reference.
 - **Per-handler notification behaviors** (`[NotificationHandlerBehavior]`, before that
   `INotificationHandlerPipelineBehavior<TNotification>`), beside the per-publish kind (`[PublishBehavior]`, before that
   `INotificationPipelineBehavior<TNotification>`): the design until 2026-11-26, when the per-handler kind was removed and the per-publish
   kind was renamed `[NotificationBehavior]`. A per-handler behavior wrapped each handler call, was attached with `[Behavior]` on the handler
-  method or per assembly in the handler's assembly, and was closed once per concrete type a polymorphic handler received (open-questions
+  method or per assembly in the handler's assembly, and was closed once per concrete type a polymorphic handler received (open-questions-v1
   OQ-40). Removed because one notification kind keeps a behavior method's kind inferred purely from its signature (both kinds had the same
-  `INext` method shape, open-questions OQ-53), publish-wide concerns run once per publish instead of once per handler, and a handler that
+  `INext` method shape, open-questions-v1 OQ-53), publish-wide concerns run once per publish instead of once per handler, and a handler that
   needs a retry can do it itself.
-- **Ignoring the host-only assembly attributes outside a host** (open-questions OQ-54): the interim rule until 2026-11-26. In a library
+- **Ignoring the host-only assembly attributes outside a host** (open-questions-v1 OQ-54): the interim rule until 2026-11-26. In a library
   or contracts assembly, `ExternallyHandled` (since removed), `ExcludeHandler` and `ExcludeBehavior` had no effect and nothing was
   reported. Replaced by warning KRX043.
 - **Generated source built with Roslyn's `SyntaxFactory`** (shared helpers in `GeneratedSyntax`, the pattern Dovetail's generators use):
-  owner decision 5 of the second rework (2026-11-26), in place from then until owner decision 21 (2026-11-27, open-questions OQ-71)
+  owner decision 5 of the second rework (2026-11-26), in place from then until owner decision 21 (2026-11-27, open-questions-v1 OQ-71)
   returned to text. Tried and rejected for generator time: it wrote the same bytes (once normalization was replaced by syntax built with
   its whitespace, OQ-66), but on a host of 300 requests with five behaviors each, 30 stream requests and 30 notifications (`ReportAnalyzer`,
   Release, median of ten warm builds), the host generator went from 66 ms with the text emitters to 384 ms with one `NormalizeWhitespace`
@@ -2124,7 +2124,7 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
 - **Normalizing the generated syntax** (one `NormalizeWhitespace` per compilation unit, then a layout pass for what normalization writes
   badly: blank lines between members, the break after `=>`, `T? []`, `)is`): how the `SyntaxFactory` emitters laid out their output from
   decision 5 until OQ-66 was decided (2026-11-26, owner decision 16). On a host of 300 requests with five behaviors each, it made the host
-  generator about six times slower than the text emitters (open-questions OQ-66). Replaced by syntax built with its whitespace, which
+  generator about six times slower than the text emitters (open-questions-v1 OQ-66). Replaced by syntax built with its whitespace, which
   writes the same bytes for every snapshot (it differs only in writing `int[,]` and `Dictionary<,>` where normalization wrote `int[, ]`
   and `Dictionary<, >`), and that in turn by text (see the entry above).
 - **`if` chains for generic dispatch** (`if (requestType == typeof(X)) { return __Dispatch0(...); }` per type, and a `switch` statement on
@@ -2134,16 +2134,16 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
   (`X x`) were rejected while requests need not be sealed: they compile to `isinst`, which a derived type also matches; with sealed
   requests (decision 14) they are the request dispatch.
 - **Switch expressions for generic dispatch** (owner decision 7, `return requestType switch { _ when ... => ..., _ => throw ... };`):
-  rejected by owner decision 16 (2026-11-26, open-questions OQ-67). C# lowers a switch expression to one result local and a single
+  rejected by owner decision 16 (2026-11-26, open-questions-v1 OQ-67). C# lowers a switch expression to one result local and a single
   return, so the JIT tail-calls none of the arms (the linear `Send<int>` went from 10 tail calls to none, and above the threshold
   from 43 to one) and zeroes that `ValueTask` in the prolog; it measured up to about 0.3 ns slower per generic `Publish` and 0.3 to 1.8 ns per generic
   `Send`. Switch statements with one `return` per section keep the tail calls.
-- **Inline `Unsafe.BitCast` sections** (owner decision 58, open-questions OQ-88): each section calling its core and reinterpreting the
+- **Inline `Unsafe.BitCast` sections** (owner decision 58, open-questions-v1 OQ-88): each section calling its core and reinterpreting the
   result, `return Unsafe.BitCast<ValueTask<X>, ValueTask<TResponse>>(__Send0(r, cancellationToken));`, which takes the value and holds
   no address-taken local, so that the handler is one call from `Send` under NativeAOT too. A hand-written dispatch of that shape calling
   non-inlined handlers measured as the floor at 20 types under the JIT and 1.8 ns above it under NativeAOT (the arms' shape: 8 ns above),
   but 290 to 350 ns per call at 1,000 types under both. Generated for the class sections up to the threshold, it was rejected on both
-  runtimes' numbers (owner decision 66, open-questions OQ-90; two `git worktree` copies of one commit, two interleaved rounds per class,
+  runtimes' numbers (owner decision 66, open-questions-v1 OQ-90; two `git worktree` copies of one commit, two interleaved rounds per class,
   the benchmark builds without the probe call). Under NativeAOT ILC inlines each core into `Send` and builds the reinterpreted result in
   a stack frame it zeroes on every call, so the sections measured slower than the arms: `DispatchScale20` 4.84 ns against 4.46 and 4.49
   ns (the floor 4.1 to 4.2 ns, a 32-byte frame with 16 bytes zeroed), and in the comparison host, whose 13 request types have pipelines
@@ -2187,20 +2187,20 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
   builds of a multi-targeting test project, failed with KRX031 although it never asked to be a host, and had to set
   `<KeryxHost>false</KeryxHost>` per target framework. The default now also needs .NET 10 or later and includes `AndroidApplication`
   (Opting in).
-- **A host replacing an excluded referenced request handler** (open-questions OQ-59): the design until the second rework (2026-11-26),
+- **A host replacing an excluded referenced request handler** (open-questions-v1 OQ-59): the design until the second rework (2026-11-26),
   when a test host excluded a referenced request handler with `ExcludeHandler` and handled the request itself. KRX023 ended the second
   half; until owner decision 23 (2026-11-27) a host could still exclude a referenced request handler, leaving its request unhandled
   (KRX030). An exception to KRX023 for a host's handler of an excluded request was proposed and rejected: one handler per request, in the
   request's assembly, holds in every assembly, and a test swaps a handler's behavior through its injected services. Naming a request
   handler in `ExcludeHandler` is now KRX039.
-- **KRX005 across a host's assemblies** (open-questions OQ-49, OQ-60): the host reported a request handled in more than one assembly of its
+- **KRX005 across a host's assemblies** (open-questions-v1 OQ-49, OQ-60): the host reported a request handled in more than one assembly of its
   composed set, with its own message naming each handler and assembly, until owner decision 24 (2026-11-27). Since KRX023 no generated
   manifest can describe such a handler, so only a hand-written manifest reached it; the check and its descriptor were removed.
-- **The scope's `IServiceProvider` as a numbered shared service** (open-questions OQ-63's interim, 2026-11-26 to 2026-11-27, until
+- **The scope's `IServiceProvider` as a numbered shared service** (open-questions-v1 OQ-63's interim, 2026-11-26 to 2026-11-27, until
   owner decision 27): a pipeline context held the provider in one of its `ServiceN` fields, assigned from the constructor and counted as
   required. It is now the dedicated `ServiceProvider` field (Injected parameters), the same rule as a handler's provider. Reaching the
   provider through the mediator, with the context holding the mediator, was also proposed and not taken.
-- **Shared services numbered in first-use order** (open-questions OQ-64's interim, 2026-11-26 to 2026-11-27, until owner decision 28):
+- **Shared services numbered in first-use order** (open-questions-v1 OQ-64's interim, 2026-11-26 to 2026-11-27, until owner decision 28):
   `Service0` was the outermost behavior's first service, but adding a behavior that used the same services in another order renumbered
   them although the set had not changed. The stable ordinal sort of (service type, key) keeps every name for any edit that keeps the set
   (Injected parameters).
@@ -2211,7 +2211,7 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
 - **A size-bounded scope state** (owner decision 47, measured 2026-11-28): four write-once `object?` slots taken in order of first use,
   read by an inlined accessor that type-tests each slot, plus an overflow array indexed by pipeline position. It saved 40 B per scope
   in the benchmark host but measured 2 to 4 ns slower on the long-lived scope's generic `Send` with behaviors in every round, so the
-  state keeps one field per pipeline (Mediator; open-questions OQ-78).
+  state keeps one field per pipeline (Mediator; open-questions-v1 OQ-78).
 - **A size-bounded scope state above the threshold** (owner decision 49, measured 2026-11-28 on the benchmark host with 50 pipelines with a
   context, `KeryxContextPadding`): one field per pipeline up to `DispatchThreshold` (32) pipelines with a context and, above it, either
   an inlined read of slot 0 only with the rest found in the non-inlined create method (an overflow array, or pages), or pages of 16 fields
@@ -2219,7 +2219,7 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
   pages kept the typed calls as they were and saved 224 B in a scope whose contexts share a page (up to 64 B more in one that touches every
   page), but made the long-lived generic `Send` 0.35 to 0.5 ns slower in most of six interleaved rounds. Decision 49 adopts a bounded
   layout only if the long-lived rows do not regress beyond noise, so the state keeps one field per pipeline at every size (Mediator;
-  open-questions OQ-78).
+  open-questions-v1 OQ-78).
 
 ## Consequences
 
@@ -2232,7 +2232,7 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
 - A transient service is one instance per pipeline context (owner decision 43): the behaviors and handlers of one pipeline that inject it
   share it, a notification's handlers included, per scope; a consumer that needs its own instance injects a factory.
 - A request's handler lives in the request's own assembly (KRX023): requests cannot be shared through a contracts assembly and handled
-  elsewhere, and a host cannot exclude or replace a request handler (KRX039, open-questions OQ-59); a test swaps what a request handler
+  elsewhere, and a host cannot exclude or replace a request handler (KRX039, open-questions-v1 OQ-59); a test swaps what a request handler
   does through the services it injects. Notification handlers can be excluded and replaced.
 - Request and stream request classes and records are `sealed` (KRX024): a family of requests is an abstract or closed base with sealed
   cases, each with its own handler, and a handler cannot take the base. Notifications can be derived from.
@@ -2267,4 +2267,6 @@ The draft listed these as open. They are decided:
 | Requests with no response.                               | `IRequest : IRequest<Unit>` with `readonly struct Unit`; handlers may return `ValueTask`/`Task`/synchronous `void`; every send path, typed overloads included, returns `ValueTask<Unit>` (decided 2026-11-26).                                                                                                                                                                                                                                              |
 | Notifications as a v2 feature.                           | In v1: `INotification`, `IPublisher`, sequential default with opt-in parallel, run all then `AggregateException` (even for one failure, and on cancellation), polymorphic handlers, `[HandlerOrder]`, notification behaviors that wrap each publish.                                                                                                                                                                                                        |
 
-New questions that come up during implementation go to `docs/adr/open-questions.md`.
+New questions that come up during implementation go to `docs/adr/open-questions.md`. The entries decided during the v1 work, up to
+the v0.1.0 tag (OQ-1 to OQ-92 and the owner decisions recorded without a number), are archived, unchanged, in
+`docs/adr/open-questions-v1.md`; an OQ number from 1 to 92 in this ADR refers to an entry there.

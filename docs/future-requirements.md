@@ -6,8 +6,8 @@ is a new decision, recorded in [open-questions.md](adr/open-questions.md) and fo
 
 ## Requests handled in another assembly
 
-Removed 2026-11-26 (owner decision; [open-questions "Requests are handled in their own
-assembly"](adr/open-questions.md#requests-are-handled-in-their-own-assembly-2026-11-26)). The current rule: a request's or stream request's
+Removed 2026-11-26 (owner decision; [open-questions-v1 "Requests are handled in their own
+assembly"](adr/open-questions-v1.md#requests-are-handled-in-their-own-assembly-2026-11-26)). The current rule: a request's or stream request's
 one handler lives in the assembly that declares the request. KRX001 (a request without a handler in its assembly) applies in every assembly,
 hosts included, and a handler of a request declared in another assembly is KRX023. Notifications are not affected: they may be declared
 anywhere and handled in any assembly. Host KRX030 stays as a safety net for referenced requests (an internal handler of a referenced host,

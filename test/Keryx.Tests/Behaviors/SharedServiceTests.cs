@@ -87,7 +87,7 @@ public partial class SharedServiceTests : HostTest
         await Assert.That(mediator).Contains("Service0 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::Sample.IClock>(serviceProvider);");
         await Assert.That(mediator).Contains("Service1 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<int>(serviceProvider);");
         await Assert.That(mediator).Contains("Service2 = (int?)global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService(serviceProvider, typeof(int?));");
-        // The scope's IServiceProvider is never resolved: the context holds the provider it was built with (open-questions OQ-63).
+        // The scope's IServiceProvider is never resolved: the context holds the provider it was built with (open-questions-v1 OQ-63).
         await Assert.That(mediator).Contains("public readonly global::System.IServiceProvider ServiceProvider;");
         await Assert.That(mediator).Contains("ServiceProvider = serviceProvider;");
         await Assert.That(Count(mediator, "cancellationToken, _?pipeline\\.Service0, _?pipeline\\.Service1, _?pipeline\\.Service2, _?pipeline\\.ServiceProvider\\)")).IsEqualTo(3);

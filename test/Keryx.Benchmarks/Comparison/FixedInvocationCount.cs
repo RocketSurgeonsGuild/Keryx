@@ -11,7 +11,7 @@ namespace Keryx.Benchmarks.Comparison;
 
 /// <summary>
 ///     Gives the NativeAOT jobs of the direct call's synchronous publishes (<see cref="PublishTo1.Baseline" />, owner decision 39,
-///     open-questions OQ-77; <see cref="PublishTo25.Baseline" />, <see cref="PublishTo50.Baseline" /> and
+///     open-questions-v1 OQ-77; <see cref="PublishTo25.Baseline" />, <see cref="PublishTo50.Baseline" /> and
 ///     <see cref="PublishTo100.Baseline" />, owner decision 52, OQ-81) a fixed invocation count, so a full NativeAOT run measures every
 ///     benchmark with no manual step. <see cref="PublishTo1.Baseline" /> is a call to a handler that returns <c>default</c>:
 ///     BenchmarkDotNet 0.15.8's pilot stage measures its first 16 calls as 0 ns and throws an <see cref="OverflowException" />, and a fixed

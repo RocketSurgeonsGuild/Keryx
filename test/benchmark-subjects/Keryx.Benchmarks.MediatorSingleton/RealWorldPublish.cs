@@ -7,7 +7,7 @@ namespace Keryx.Benchmarks.MediatorSingleton;
 
 // The real-world async-handler notification scenario (owner decision 30d), with the same bodies as every subject (PingedWork): the
 // handlers await the SQLite query and log (published sequentially, Mediator's default ForeachAwaitPublisher). No TypicalPinged: its
-// handlers take the scoped repository, which this subject's singleton handlers cannot (open-questions OQ-72).
+// handlers take the scoped repository, which this subject's singleton handlers cannot (open-questions-v1 OQ-72).
 
 public sealed record QueryPinged1(int Id) : INotification;
 

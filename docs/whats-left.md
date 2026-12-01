@@ -39,7 +39,7 @@ an intercepted `Send` and the typed overload accepted; docs only).
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
 Two reworks followed the first build, each decided by the owner on 2026-11-26 and recorded in
-[open-questions.md](adr/open-questions.md) under **Decided**, and a follow-up to the second applied the owner's later decisions of the same
+[open-questions-v1.md](adr/open-questions-v1.md) under **Decided**, and a follow-up to the second applied the owner's later decisions of the same
 day; the owner's decisions 19 to 22 of 2026-11-27 answered the questions the follow-up raised, and decisions 23 to 28 of the same day
 answered OQ-59 to OQ-64, the questions the second rework had left open. The brief's phases describe the resulting design as what they
 build, so there is no separate rework phase. This note lists the current state, every commit since the second rework, what still needs
@@ -131,7 +131,7 @@ open-questions.md, CONTEXT.md and the README:
   the Orders sample's requests are listed as sealed.
 
 Measured in the second rework and its follow-up (Apple M4 Max, macOS 27.2, .NET SDK 11.0.100, BenchmarkDotNet 0.15.8 default job,
-net10.0; JIT code with `DOTNET_TieredCompilation=0` and `DOTNET_JitDisasm`; details in the open-questions entries named, raw results in
+net10.0; JIT code with `DOTNET_TieredCompilation=0` and `DOTNET_JitDisasm`; details in the open-questions-v1 entries named, raw results in
 the session scratchpad of the follow-up, `followup-*/`, which is not kept in the repository):
 
 - the Phase 4 gate prototype written with primary-constructor links: Tier 1 code byte for byte the same as before, 0 B at depths 1, 3
@@ -239,7 +239,7 @@ The reports are in the session scratchpad (`bench-final/jit`, `bench-final/aot`)
 logs' `// GC:` lines, since the CSV reports round a column to KB once every row in it is 1 KB or more. The run found two open questions
 (below): OQ-74, Keryx's `IMediator` rows with a scope per request pay for the forwarding registration's scope entry (360 B and 800 B per
 publish scope, confirmed with a probe), and OQ-75, the benchmark behaviors' `typeof(T).Name` allocates under NativeAOT (96 B per behavior
-row) while the direct call uses `nameof`. Generic `Stream` at depth 0 (decision 22) did not show its slowdown (open-questions, "Generic
+row) while the direct call uses `nameof`. Generic `Stream` at depth 0 (decision 22) did not show its slowdown (open-questions-v1, "Generic
 `Stream` at depth 0 is tracked for the release").
 
 ## Done: transient `IMediator`, `ISender` and `IPublisher` forwarders (owner decision 35, 2026-11-27)
@@ -282,7 +282,7 @@ No code changed: the README's Benchmarks tables and notes were refreshed from a 
 decisions 34 to 36), built from a clean `git archive` copy, with the README's settings, under the JIT and then NativeAOT, after
 `--verify` passed in both builds (238; 215 and 23 n/a). Another session on the machine built, tested and benchmarked during the run, so
 the five JIT classes it overlapped were run again on their own and the NativeAOT run went one class at a time, each waiting until no
-other build, test or benchmark was busy and repeated when one started during it; every kept run had none (open-questions, "Full
+other build, test or benchmark was busy and repeated when one started during it; every kept run had none (open-questions-v1, "Full
 benchmark run", second run). What it shows: Keryx's `IMediator` rows with a scope per request allocate what its typed rows allocate
 (OQ-74; 560 B and 1,336 B for the per-request publishes, against 920 B and 2,136 B before); under NativeAOT, without the probe, Keryx's
 typed `Send` measures 1.40 to 1.41 ns at every depth and the direct call 1.34 to 1.35 ns (OQ-73); the NativeAOT behavior rows allocate
@@ -325,7 +325,7 @@ and about 7 to 13 ns slower (the state's resolve); the long-lived rows unchanged
 `HostAllocationTests` and `HostConcurrencyTests` pin the new guarantees (several mediators and several pipelines racing in one scope,
 requests, streams and publishes, each state field holding its own pipeline's context); 41 snapshots change in the mediator and
 `AddKeryx()` only, and one is new. Build, 1,582 tests and `--verify` (238 under the JIT, net10.0 and net11.0, on both variants and on
-the final tree) pass. Details, numbers and how the runs were kept quiet: open-questions, "The mediator is transient over a scoped state"; the reports are
+the final tree) pass. Details, numbers and how the runs were kept quiet: open-questions-v1, "The mediator is transient over a scoped state"; the reports are
 in the session scratchpad (`rework-scope/state/`).
 
 ## Done: no handler registrations, static entries, KRX025 (owner decisions 42, 44 and 45, with 48, 2026-11-28)
@@ -343,7 +343,7 @@ behaviors per scope 337 and 340 ns to 266 and 270 ns (ZeroAlloc.Mediator 247 ns)
 402 ns (the direct call 446 ns, ZeroAlloc.Mediator 366 ns); the long-lived rows within noise, `RealWorldBehaviors` typed 121.0 to
 122.5 ns over three interleaved rounds (one round beyond the error). 43 snapshots change (handler partials in a host gain the static
 entry; contexts hold services instead of handlers; `AddKeryx()` loses the handler registrations and its summary changes; two diagnostic
-descriptions and the KRX025 entry). Build, 1,606 tests and `--verify` (238, net10.0 and net11.0) pass. Details: open-questions,
+descriptions and the KRX025 entry). Build, 1,606 tests and `--verify` (238, net10.0 and net11.0) pass. Details: open-questions-v1,
 "Handlers are not registered"; the reports are in the session scratchpad (`rework-scope/handlers/`).
 
 ## Done: handlers and behaviors share a context's services (owner decision 43, with 48, 2026-11-28)
@@ -360,7 +360,7 @@ three interleaved rounds; the direct call 444 ns, ZeroAlloc.Mediator 364 ns; the
 notification behavior 478 and 481 ns to 381 and 390 ns; the long-lived rows within noise (`RealWorldBehaviors` typed 121.5 to 122.2 ns
 over three rounds; `SendSyncDepth0`/`8` and `PublishTo1` move between two levels in both trees). 18 snapshots change (field names and
 counts, the static entries' arguments, context summaries) and one is new. Build, 1,612 tests and `--verify` (238, net10.0 and net11.0)
-pass. Details: open-questions, "Handlers and behaviors share a context's services"; the reports are in the session scratchpad
+pass. Details: open-questions-v1, "Handlers and behaviors share a context's services"; the reports are in the session scratchpad
 (`rework-scope/shared/`).
 
 ## Done: publish to 25, 50 and 100 handlers (owner decision 41, with 48, 2026-11-28)
@@ -386,7 +386,7 @@ benchmark run, below). Build,
 1,612 tests (one full run first failed an allocation test that passed on every re-run: OQ-80, decided since by decision 51) and
 `--verify` pass; no snapshot changed.
 Whether BenchmarkDotNet's NativeAOT pilot can measure `PublishTo{25,50,100}.Baseline` was not checked then (OQ-81; the third run's
-pilot measured them, and decision 52 gives them fixed counts since). Details: open-questions,
+pilot measured them, and decision 52 gives them fixed counts since). Details: open-questions-v1,
 "Publish to 25, 50 and 100 handlers"; the reports are in the session scratchpad (`fanout/`).
 
 ## Done: the third full benchmark run (2026-11-28, at bdaf06f)
@@ -404,7 +404,7 @@ and 4,615 ns with 25, 50 and 100 handlers (ZeroAlloc.Mediator 1,687, 3,322 and 6
 spread. Under NativeAOT the pilot measured `PublishTo{25,50,100}.Baseline` (OQ-81's case did not occur). It raised OQ-82: under the JIT
 Keryx's typed `Send` with a yielding handler measured 1.11 to 1.47 times the direct call in all six yielding classes, reproduced in a
 re-run, while `IMediator` did not (decided below: the thread-pool hop). A script checks that each of the README's 22 tables (202 rows) is one of the generated tables.
-Details: open-questions, "Full benchmark run" (third run); the reports are in the session scratchpad (`bench-final-3/jit`,
+Details: open-questions-v1, "Full benchmark run" (third run); the reports are in the session scratchpad (`bench-final-3/jit`,
 `bench-final-3/aot`).
 
 ## Done: handler fields that cannot collide with generated members (owner decision 50, 2026-11-28)
@@ -421,7 +421,7 @@ parameters, renames and `this.` only, and the KRX015 description). No benchmark 
 the same as before once the rename is undone. Build, 1,618 tests and `--verify` (352, net10.0 and net11.0) pass. A handler class named
 like a generated member still failed with CS0542, OQ-83, and one that inherited an accessible member named `InvokeAsync` or starting
 with `__keryx_` got CS0108 in its generated partial, OQ-84 (raised by the review); both are decided (decisions 55 and 57, below).
-Details: open-questions, OQ-79 (at the end).
+Details: open-questions-v1, OQ-79 (at the end).
 
 ## Done: scope allocation probes that wait for two equal windows (owner decision 51, 2026-11-28)
 
@@ -436,7 +436,7 @@ that call site. Disabling the container's dynamic
 engine changed no settled value, so OQ-80's inferred cause (measuring before the compiled call sites are in) cannot explain its one
 failure, which the old probe did not repeat in 15 runs under load either; that is OQ-85 (decided since by decision 56, below). Build,
 1,620 tests (repeated quiet and under load) and `--verify` (352) pass; no snapshot changed, no benchmark was measured. Details:
-open-questions, OQ-80 (at the end); the logs are in the session scratchpad (`oq80/`).
+open-questions-v1, OQ-80 (at the end); the logs are in the session scratchpad (`oq80/`).
 
 ## Done: fixed NativeAOT invocation counts for the fan-out direct call (owner decision 52, 2026-11-28)
 
@@ -449,7 +449,7 @@ README's settings after 30 s with no other dotnet process busy, watched every 3 
 off: each exit 0, nine benchmarks; the Baseline rows show their `InvocationCount` (the others `Default`), ran no pilot, measured 0.66,
 0.66 and 159 ns (the README's 100 handler cell moves from 160 ns) with ratio 1.00 and the other rows' ratios against them. Dry runs of
 `PublishTo1`, `PublishTo25`, `PublishTo50` and `PublishTo100` under the JIT and NativeAOT run one invocation per benchmark with no
-`InvocationCount`. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed. Details: open-questions,
+`InvocationCount`. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed. Details: open-questions-v1,
 OQ-81 (at the end); the reports are in the session scratchpad (`oq81/`).
 
 ## Done: the typed `Send` with a yielding handler bisected (owner decision 53, 2026-11-28)
@@ -465,7 +465,7 @@ only the benchmark runner. The generated typed paths and handler partials of the
 commits (bdaf06f's whole generated tree is 86794a7's), and `DOTNET_JitDisasm` shows the same Tier-1 code for `Keryx_Typed` and
 `Keryx_Generic` in all three classes at each of them (embedded addresses and PGO counts masked). So the cause is the thread-pool hop
 of `Task.Yield()`. The README keeps the third run's rows, and its notes give the bisect. Build, 1,620 tests and `--verify` (352,
-net10.0 and net11.0) pass; no snapshot changed. Details: open-questions, OQ-82 (at the end); the reports are in the session scratchpad
+net10.0 and net11.0) pass; no snapshot changed. Details: open-questions-v1, OQ-82 (at the end); the reports are in the session scratchpad
 (`oq82/`).
 
 ## Done: bounded scope state layouts measured, per-field kept (owner decision 49, 2026-11-28)
@@ -486,7 +486,7 @@ and another pipeline's in five against one (4.56 against 4.21 ns). `RealWorldBeh
 decision 49's rule the per-field layout stays at every size; the 25/50/100-handler benchmarks stay in their own host.
 `HostConcurrencyTests` gains a race of 38 pipelines with a context in one scope (above the threshold), which every prototype passed; a
 check that each scope starts empty and builds its own contexts was added after the prototypes were measured and passes on the kept layout.
-Build, 1,622 tests and `--verify` (352, net10.0 and net11.0, and padded) pass; no snapshot changed. Details: open-questions, OQ-78 (at the
+Build, 1,622 tests and `--verify` (352, net10.0 and net11.0, and padded) pass; no snapshot changed. Details: open-questions-v1, OQ-78 (at the
 end); the reports are in the session scratchpad (`oq78/`, `results.md`).
 
 ## Done: the dispatch-scaling benchmark code (owner decision 54, 2026-11-28)
@@ -564,7 +564,7 @@ handler class with a base class; the tests that had one are updated (a reference
 whose interface did). New tests cover the four class names in a library and a host, other names that are not reserved, every kind of base
 class (a referenced assembly's included), an unresolved base (the compiler's CS0246 only) and the allowed shapes. One snapshot changes
 (`Reports_Every_Rule_With_Its_Message`: the two descriptors and two new diagnostics); no generated source changes, so nothing was
-measured. Build, 1,684 tests, `--verify` (376, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-83
+measured. Build, 1,684 tests, `--verify` (376, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions-v1, OQ-83
 and OQ-84 (at the end).
 
 ## Done: scope probes report window sequences on failure (owner decision 56, 2026-11-28)
@@ -576,7 +576,7 @@ as its failure reason, for example `windows of 1,000 scopes: publish: two mediat
 carried the extra bytes and whether they repeated; its cause stays unknown. The sequence's array is allocated before the first window
 and copied after the last, and three runs on each target framework before and after the change settled every scenario on the same bytes.
 No assertion, snapshot or generated source changed, and nothing was benchmarked. Build, 1,684 tests, `--verify` (376, net10.0
-and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-85 (at the end).
+and net11.0) and both generators' `--check` pass. Details: open-questions-v1, OQ-85 (at the end).
 
 ## Done: ZeroAlloc.Mediator n/a in the dispatch-scaling benchmarks (owner decision 59, 2026-11-28)
 
@@ -587,7 +587,7 @@ in the dispatch-scaling scenarios, as Immediate.Handlers is (OQ-86 decided). `Ge
 `DispatchScaleSubjects.props` and `Library.ZeroAllocDispatch`); the baseline's dispatch is unchanged. The README's four tables keep a
 ZeroAlloc.Mediator row marked n/a with the reason; the other rows' numbers stay from the run at 5d005c2, since their code did not
 change, and nothing was measured. `--verify` passes 372 comparison benchmarks under the JIT (net10.0 and net11.0, 376 before) and 333
-in the NativeAOT publish with 39 n/a (337 before); build, 1,684 tests and both generators' `--check` pass. Details: open-questions,
+in the NativeAOT publish with 39 n/a (337 before); build, 1,684 tests and both generators' `--check` pass. Details: open-questions-v1,
 OQ-86 (at the end).
 
 ## Done: the NativeAOT benchmark process's allocation floor (owner decision 60, 2026-11-28)
@@ -609,7 +609,7 @@ behind an environment variable that would hold the finalizer thread across the w
 NativeAOT notes say where the bytes come from, and six NativeAOT cells of the real-world publish to 100 handlers, where an iteration has
 about 1,400 calls and the floor moved BenchmarkDotNet's rounded column by 1 B, now show the GC lines less the floor: Mediator's four
 116,001 B as 116,000 B and ZeroAlloc.Mediator's static class's two 123,201 B as 123,200 B. Allocation runs only, no timing, each after
-the quiet check; build, 1,684 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions,
+the quiet check; build, 1,684 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions-v1,
 OQ-87 (at the end).
 
 ## Done: where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks (owner decision 58, 2026-11-28)
@@ -631,7 +631,7 @@ test (a null request throws what `ThrowIfNull` throws, on both sides of the thre
 snapshots changed in the two null checks and the helper, each checked by script against its committed version. The README's four
 dispatch-scaling tables are the new run's (every row), with notes on each cost; the comparison rows whose generated `Send` or `Stream`
 changed measured the same before and after. Build, 1,692 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check`
-pass. Details: open-questions, OQ-88 (at the end).
+pass. Details: open-questions-v1, OQ-88 (at the end).
 The review of the step (2026-11-29) compared the JIT code of `Send<int>` at 50 types too (the same on a request's path), ran the JIT
 `DispatchScale50` pair twice more (Keryx 10.4 → 11.6 and 10.7 → 9.92 ns, the same code at other addresses), quoted only the runs
 nothing overlapped for the hop-by-hop probes, measured the inline sections under NativeAOT (OQ-90) and raised OQ-89 (the probe call).
@@ -656,7 +656,7 @@ and 2.86 ns at depths 0 and 8, and Immediate.Handlers' by 1.6 to 2.1 ns; the oth
 not move. Every other comparison class ran on the changed copy under NativeAOT, and the README's NativeAOT tables, its dispatch-scaling
 NativeAOT columns and their notes are that run (the JIT tables stay). No test or snapshot changed; build, 1,692 tests, `--verify` (372
 under the JIT, net10.0 and net11.0; 333 and 39 n/a in the NativeAOT publish) and both generators' `--check` pass. Details:
-open-questions, OQ-89 (at the end).
+open-questions-v1, OQ-89 (at the end).
 
 ## Done: hosts intercept their own calls (owner decision 61, 2026-11-29)
 
@@ -684,7 +684,7 @@ the median, 0.38) against the typed overload's 0.00 and `IMediator`'s 2.46 to 2.
 inlined it with a saved register pair; decided by owner decision 65, below). The README's synchronous
 `Send` tables have the intercepted row (depth 0). The review fixes leave the benchmark host's generated interceptors byte for byte the
 same, so the measurements stand. Build, 1,770 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
-publish) and both generators' `--check` pass. Details: open-questions, "Hosts intercept their own calls" (at the end).
+publish) and both generators' `--check` pass. Details: open-questions-v1, "Hosts intercept their own calls" (at the end).
 
 ## Done: generic `Publish`'s null check checked (decision 64, 2026-11-30)
 
@@ -696,7 +696,7 @@ non-inlined `__NotificationIsNull()` helper, from two `git worktree` copies. The
 `Publish<__Canon>` have the same prolog and the same instructions in both in every host; only the throw block differs (68 bytes under
 the JIT). At 20 and 40 types it is the trailing block and the path keeps its offsets; in the benchmark host the JIT places it after the
 first arm, so with the helper the later arms sit 0x44 bytes earlier. So nothing changed: no code, no snapshot, no README number, and no
-benchmark was run. Details and the saved listings: open-questions, OQ-88 (its last update).
+benchmark was run. Details and the saved listings: open-questions-v1, OQ-88 (its last update).
 
 ## Done: OQ-90 closed, the dispatch arms kept (owner decision 66, 2026-11-30)
 
@@ -711,7 +711,7 @@ check, and "faster under NativeAOT", measured while the probe call was there): t
 a thirty-fourth amendment), Generic entry points and Alternatives considered, the `<remarks>` of `WriteDispatchArm` in `HostEmitter.cs`
 (a comment), the README's dispatch-scaling note, handoff.md and OQ-88's line. No generated code or snapshot changed. Build, 1,770
 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT publish) and both generators' `--check`
-pass. Details: open-questions, OQ-90 (at the end).
+pass. Details: open-questions-v1, OQ-90 (at the end).
 
 ## Done: the interceptors inline (owner decision 65, OQ-91, 2026-11-30)
 
@@ -731,7 +731,7 @@ calls and the helpers; the intercepting host's test, the sample host and `--veri
 trace's text leaves out an `AggressiveInlining` method), and two tests check another receiver's path: that each intercepted call reaches it
 from the fallback helper, and that its exceptions and a `null` argument come through unchanged and synchronously. The README's intercepted
 rows and notes are the new numbers. Build, 1,772 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
-publish) and both generators' `--check` pass. Details: open-questions, OQ-91 (at the end).
+publish) and both generators' `--check` pass. Details: open-questions-v1, OQ-91 (at the end).
 
 ## Done: OQ-92 closed, the NativeAOT gap accepted (owner decision 67, 2026-11-30)
 
@@ -739,7 +739,7 @@ The about 1 ns between an intercepted `Send` and the typed overload under Native
 the interceptor gave identical code, and the intercepted `Send` is still 1.1 to 1.2 ns faster than `IMediator.Send`, so the gap is
 treated as a matter of ILC's code generation, not the generator's. No code, snapshot or benchmark changed and nothing was re-measured.
 The ADR (a thirty-sixth amendment; the thirty-fifth amendment's sentence, Mediator and Benchmarks say the gap is accepted), the
-README's note on the intercepted row, handoff.md and OQ-91's line say so. Build and 1,772 tests pass. Details: open-questions, OQ-92 (at
+README's note on the intercepted row, handoff.md and OQ-91's line say so. Build and 1,772 tests pass. Details: open-questions-v1, OQ-92 (at
 the end).
 
 ## Decisions for the owner
@@ -798,7 +798,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   `*RealWorld*` runs 104). Their per-library setup and n/a cells are in the ADR's Benchmarks section (decision 33, OQ-72). Measured in the
   full runs of decisions 32 and 37 and in the third full run (2026-11-28, at bdaf06f, whose numbers the README shows); the 25, 50 and
   100 handler classes of decision 41 were first measured in the third run.
-- **NativeAOT benchmark run** (owner decisions 29 and 31, 2026-11-27; open-questions, "NativeAOT benchmark run"): the comparison suite
+- **NativeAOT benchmark run** (owner decisions 29 and 31, 2026-11-27; open-questions-v1, "NativeAOT benchmark run"): the comparison suite
   runs with BenchmarkDotNet's NativeAOT toolchain (`--runtimes nativeaot10.0`, on its own: side by side with the JIT the NativeAOT rows get
   no ratios) with the same scenarios and subjects. Built and run under NativeAOT, MediatR 15 is n/a in every scenario (`AddMediatR` throws
   at startup with the suite's behaviors; without behaviors the container cannot construct MediatR's `Mediator`), and every other subject
@@ -855,7 +855,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   the third full run at bdaf06f, 2026-11-28, and the dispatch-scaling tables from their own run for owner decision 58, 2026-11-29).
 - Generic `Stream` at depth 0 (owner decision 22, tracked for the release, not investigated now): after the type patterns (6e7465a)
   `StreamDepth0` through `IMediator` measured 20 to 60 ns (3 to 9%) slower than before, while its typed row, `StreamDepth3` and the generic
-  `Stream<int>` dispatch code did not get worse (open-questions, "Requests are sealed"); code placement is the unverified suspect. The full
+  `Stream<int>` dispatch code did not get worse (open-questions-v1, "Requests are sealed"); code placement is the unverified suspect. The full
   runs of decisions 32 and 37 and the third run did not show it (`IMediator` 637.8, 639.2 and 630.3 ns, typed 631.9, 648.2 and 629.5 ns,
   direct call 632.5, 645.8 and 630.4 ns), but none was a before-and-after comparison. Check it on the release candidate and decide then
   whether it needs work.

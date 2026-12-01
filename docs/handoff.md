@@ -11,7 +11,9 @@ single phase from this file plus the ADR.
    wins.
 2. [CONTEXT.md](../CONTEXT.md): the glossary. Use its terms.
 3. [docs/adr/open-questions.md](adr/open-questions.md): decided points and their history, and the open ones with their interim
-   behavior. Add new questions under Open with an interim behavior.
+   behavior. Add new questions under Open with an interim behavior. The points decided during the v1 work, up to the v0.1.0 tag
+   (OQ-1 to OQ-92 and the owner decisions recorded without a number), are archived in
+   [docs/adr/open-questions-v1.md](adr/open-questions-v1.md); an OQ number from 1 to 92 in this brief refers to an entry there.
 
 If the ADR is ambiguous, or you believe part of it is wrong, do not deviate silently. Add an entry to `open-questions.md` with the
 question, the interim behavior you are using and a proposal, continue with the safest option, and say so in your phase summary.
@@ -294,7 +296,7 @@ a file name in a location comment has its line-ending characters replaced with `
 **Done when:** runtime tests send through typed and generic paths (value-type and reference-type responses, `IRequest`, struct requests);
 allocation tests show 0 B after warm-up for synchronous handlers (class requests on both paths; struct requests on the typed path); a
 concurrency test covers concurrent first use in one scope; a micro-benchmark compares lazy pipeline contexts against
-`GetRequiredService` per call and sets the dispatch threshold (record the numbers in `open-questions.md` OQ-15); generic `Send` is
+`GetRequiredService` per call and sets the dispatch threshold (record the numbers in `open-questions-v1.md` OQ-15); generic `Send` is
 tested on both sides of the threshold (decided 2026-11-26): the generated shape (type compares at the threshold, an index lookup
 governing a `switch` above it), the compiled IL (a `switch` opcode above the threshold and none at or below it, read with
 System.Reflection.Metadata), every request dispatched to its own handler above it, and a type derived from a handled request, with no
@@ -419,8 +421,8 @@ Then request behaviors, as the ADR's Behaviors, Ordering and Performance contrac
   a numbered keyed service beside it, and a handler's context field holds the scope's provider (OQ-63); services are numbered by type and key,
   not first use, and adding a behavior that injects services the pipeline already shares, in any order, leaves the pipeline's context
   services (model and fields) unchanged (OQ-64);
-- the gate's three criteria are recorded in the phase summary and in `open-questions.md`. A failed gate does not block this line: if
-  criterion 1 (0 B at depths 1, 3 and 8) failed, follow `open-questions.md` OQ-22 for the 0 B allocation tests.
+- the gate's three criteria are recorded in the phase summary and in `open-questions-v1.md`. A failed gate does not block this line: if
+  criterion 1 (0 B at depths 1, 3 and 8) failed, follow `open-questions-v1.md` OQ-22 for the 0 B allocation tests.
 
 ### Phase 5: streaming
 
@@ -456,7 +458,7 @@ derived notification to its base type's pipeline), handler lists with polymorphi
 parallel strategies, run-all-then-`AggregateException` (also for one failure and on cancellation), boxing-free generic `Publish` for
 struct notifications (its null check is `if (notification is null) { throw new ArgumentNullException(nameof(notification)); }`, not
 `ThrowIfNull(object)`, which would box; decision 64 found that, unlike `Send`'s, it needs no helper, OQ-88), KRX037. Parallel publish
-exactly as the ADR's Publish strategy section defines it. `open-questions.md` OQ-3, OQ-4, OQ-5, OQ-17 and OQ-18 record the decisions
+exactly as the ADR's Publish strategy section defines it. `open-questions-v1.md` OQ-3, OQ-4, OQ-5, OQ-17 and OQ-18 record the decisions
 this phase follows.
 
 `[NotificationBehavior]` wraps the whole publish once, also with zero handlers, uses `INext` and returns `ValueTask`; it is attached with
@@ -553,7 +555,7 @@ handlers too (owner decision 41: `PublishTo{25,50,100}`, `RealWorldPublish{25,50
 fan-out projects of their own, one per library and configuration (`test/benchmark-subjects/Keryx.Benchmarks.FanOut.*`, so no other subject's
 generated code or scope state changes; OQ-78), whose code and benchmark classes `test/benchmark-subjects/GenerateFanOut.cs` writes from one
 list (`dotnet run --file test/benchmark-subjects/GenerateFanOut.cs`; CI runs it with `-- --check`); `Subjects` builds their containers only
-for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut` (open-questions, "Publish
+for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut` (open-questions-v1, "Publish
 to 25, 50 and 100 handlers"). `DispatchScale{20,50,100,1000}` (owner decision 54) send a fixed-seed sequence of 1,024 requests over that
 many request types through each library's generic entry point, from one project per library and size
 (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written with the classes by `test/benchmark-subjects/GenerateDispatchScale.cs`,
@@ -594,7 +596,7 @@ behavior and the baseline read the message type's name once per type through `Me
 OQ-75). The comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a
 subject that cannot run there is n/a with the reason found by building and running it (MediatR 15, in every scenario;
 `Comparison/NativeAot.cs`), and `--verify` runs in the benchmark project published with NativeAOT (`-p:KeryxBenchmarksNativeAot=true`), with
-no trim or AOT warning in Keryx's own code and none suppressed (open-questions, "NativeAOT benchmark run"). The verification probe is
+no trim or AOT warning in Keryx's own code and none suppressed (open-questions-v1, "NativeAOT benchmark run"). The verification probe is
 compiled out of the builds BenchmarkDotNet makes, calls included (decisions 34 and 62, OQ-73 and OQ-89): `Program.cs` sets
 `KeryxBenchmarksProbe=false` in its environment before BenchmarkDotNet builds; every other build of the subjects and Common defines
 `KERYX_BENCHMARKS_PROBE` (`test/benchmark-subjects/Directory.Build.props`), on which `Probe.Hit()` and `Probe.Hit(int)` are `[Conditional]`,
@@ -610,7 +612,7 @@ runs `--filter *PipelinePrototype*` with `DisassemblyDiagnoser` (OQ-36), whose o
 tables come from one full local run of the comparison suite under the JIT and right after it under NativeAOT (owner decision 32:
 IterationCount=15, IterationTime=200ms, LaunchCount=1, WarmupCount=5, built from a clean copy of the measured commit, nothing else running;
 the README states the date, commit and environment and shows the NativeAOT times beside the JIT times); the run of 2026-11-27 at 1652e50 is
-recorded in open-questions ("Full benchmark run") and raised OQ-74 (the `IMediator` forwarding registration's scope entry; decided:
+recorded in open-questions-v1 ("Full benchmark run") and raised OQ-74 (the `IMediator` forwarding registration's scope entry; decided:
 transient forwarders, owner decision 35) and OQ-75 (the benchmark behaviors' type names under NativeAOT; decided: `MessageName<T>`, owner
 decision 36). Decision 37's full run (2026-11-27, at 3575a50, after decisions 34 to 36, recorded in the same entry) showed that with a scope
 per request Keryx's `IMediator` rows allocate what its typed rows allocate, and under NativeAOT the typed `Send` stays at 1.40 to 1.41 ns at
@@ -654,7 +656,7 @@ from decision 62's run without the probe's calls). A short "what is left" note i
 **Done when:** benchmarks run locally and in CI with `--job Dry`, under the JIT and under NativeAOT, and `Keryx.Benchmarks --verify`
 passes in both builds; the Linux `PipelinePrototype`
 job runs, and its output (the static behavior method and `next.InvokeAsync` called directly) is recorded with the gate result in
-`open-questions.md`; the README is complete, its tables come from a local run, and every hit of a grep of `Readme.md` for the removed
+`open-questions-v1.md`; the README is complete, its tables come from a local run, and every hit of a grep of `Readme.md` for the removed
 names (`PipelineBehavior`, `IStreamHookBehavior`, `PublishBehavior`, `NotificationHandlerBehavior`, per-handler, per-publish,
 `RunsAfter<`, hook) is checked against the ADR; `git grep` in `src/`, `test/` (including `test/benchmark-subjects`) and `samples/` finds no
 `IRequestPipelineBehavior`, `IStreamHookBehavior`, `INotificationPipelineBehavior`, `INotificationHandlerPipelineBehavior`,

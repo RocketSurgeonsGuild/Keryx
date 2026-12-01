@@ -11,7 +11,7 @@ namespace Keryx.Benchmarks.Prototype;
 ///     against a hand-written nested-call baseline of the same depth (<see cref="NestedCallDepth1" />, <see cref="NestedCallDepth3" />,
 ///     <see cref="NestedCallDepth8" />, each its own fixed chain) doing the same work. It passes when every struct
 ///     pipeline allocates 0 B, the disassembly shows each behavior's <c>Handle</c> and each <c>next.InvokeAsync</c> called directly (no
-///     generic virtual method lookup), and depth 3 is within 1.25x of the baseline. Results are recorded in docs/adr/open-questions.md.
+///     generic virtual method lookup), and depth 3 is within 1.25x of the baseline. Results are recorded in docs/adr/open-questions-v1.md.
 /// </summary>
 /// <remarks>
 ///     Run with <c>dotnet run -c Release -f net10.0 -- --filter *PipelinePrototype*</c>. BenchmarkDotNet's <c>DisassemblyDiagnoser</c>

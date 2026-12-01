@@ -36,7 +36,7 @@ public abstract class ComparisonBenchmark
     private protected ZeroAlloc.Mediator.IMediator ZeroAllocMediator = null!;
 
     /// <summary>
-    ///     Fails unless this build has no verification probe (owner decisions 34 and 62, open-questions OQ-73 and OQ-89): the runner sets
+    ///     Fails unless this build has no verification probe (owner decisions 34 and 62, open-questions-v1 OQ-73 and OQ-89): the runner sets
     ///     <c>KeryxBenchmarksProbe=false</c> before BenchmarkDotNet builds, and a build that missed it (a BenchmarkDotNet or MSBuild change,
     ///     or a toolchain that reuses the runner's own probe-on binaries, as <c>--inProcess</c> does) would measure the probe in every
     ///     handler and behavior call. <see cref="Probe.IsCompiledOut" /> says how Common was compiled; whether a call of the

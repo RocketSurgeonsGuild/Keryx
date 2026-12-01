@@ -1,5 +1,5 @@
 // Hand-written in the shape the host generator emits for generic Send (HostEmitter), used to set HostEmitter.DispatchThreshold
-// (open-questions OQ-15). The repetitive parts are written out on purpose: the measured shape must be the generated one.
+// (open-questions-v1 OQ-15). The repetitive parts are written out on purpose: the measured shape must be the generated one.
 using System.Collections.Frozen;
 using System.Runtime.CompilerServices;
 using BenchmarkDotNet.Attributes;

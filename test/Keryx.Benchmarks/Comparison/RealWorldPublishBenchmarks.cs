@@ -5,7 +5,7 @@
 // notification behaviors. The "Async" and "Parallel" classes publish from the long-lived scope to handlers that await the SQLite query and log,
 // with the library's default sequential strategy and with its parallel one. The baseline is a hand-written publisher class resolved from DI that
 // calls hand-written handler classes with the same bodies. A subject a scenario cannot run is left out (n/a, with the reason on the class and
-// in open-questions OQ-72). Immediate.Handlers has no notifications.
+// in open-questions-v1 OQ-72). Immediate.Handlers has no notifications.
 using BenchmarkDotNet.Attributes;
 using Keryx.Benchmarks.Common;
 using Microsoft.Extensions.DependencyInjection;

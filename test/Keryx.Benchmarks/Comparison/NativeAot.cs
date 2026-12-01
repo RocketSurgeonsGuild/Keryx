@@ -8,7 +8,7 @@ namespace Keryx.Benchmarks.Comparison;
 
 /// <summary>
 ///     The comparison suite under NativeAOT (ADR 0001, Benchmarks; owner decision 29): the subjects that cannot run there, each with the
-///     reason found by building and running them (open-questions, "NativeAOT benchmark run"). Under NativeAOT, <see cref="Subjects" /> does
+///     reason found by building and running them (open-questions-v1, "NativeAOT benchmark run"). Under NativeAOT, <see cref="Subjects" /> does
 ///     not build their containers, <c>--verify</c> reports them as n/a instead of calling them, and <see cref="Filter" /> leaves their
 ///     benchmarks (and the JIT-only Phase 4 prototype) out of a BenchmarkDotNet run with the NativeAOT toolchain
 ///     (<c>--runtimes nativeaot10.0</c>). Every other subject runs every scenario.

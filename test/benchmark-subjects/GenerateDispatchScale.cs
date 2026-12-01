@@ -2,7 +2,7 @@
 // with its own synchronous handler doing the same work (Value * 2), so only the dispatch differs. Every size is its own compilation per
 // library (test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*), because what a source generator emits depends on how many requests
 // the assembly has (Keryx: a type-pattern switch up to DispatchThreshold, 32, a FrozenDictionary index switch above it). ZeroAlloc.Mediator
-// and Immediate.Handlers have no generic entry point and are n/a here (owner decision 59, open-questions OQ-86), so neither has a subject.
+// and Immediate.Handlers have no generic entry point and are n/a here (owner decision 59, open-questions-v1 OQ-86), so neither has a subject.
 // It also writes the project files, the benchmark runner's references to them (test/Keryx.Benchmarks/DispatchScaleSubjects.props) and the
 // comparison scenarios (test/Keryx.Benchmarks/Comparison/DispatchScaleBenchmarks.cs), and checks that Keryx.slnx lists every project. Run
 // it from anywhere in the repository after changing it, and commit what it writes:

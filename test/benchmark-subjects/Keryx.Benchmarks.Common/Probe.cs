@@ -7,7 +7,7 @@ namespace Keryx.Benchmarks.Common;
 ///     Counts handler and behavior calls during <c>Keryx.Benchmarks --verify</c>, which checks that every subject really runs the
 ///     scenario's handlers and behaviors (ADR 0001, Benchmarks). In an ordinary build, <see cref="Enabled" /> is read once, from an
 ///     <see cref="AppContext" /> switch only the verify run sets (under the JIT and in the NativeAOT publish). The builds BenchmarkDotNet
-///     makes (JIT and NativeAOT) have no probe (owner decisions 34 and 62, open-questions OQ-73 and OQ-89): the benchmark runner sets the
+///     makes (JIT and NativeAOT) have no probe (owner decisions 34 and 62, open-questions-v1 OQ-73 and OQ-89): the benchmark runner sets the
 ///     MSBuild property <c>KeryxBenchmarksProbe=false</c> in its own environment before BenchmarkDotNet builds. Every other build of the
 ///     benchmark subjects defines <c>KERYX_BENCHMARKS_PROBE</c> (<c>test/benchmark-subjects/Directory.Build.props</c>), and
 ///     <see cref="Hit()" /> and <see cref="Hit(int)" /> are <see cref="ConditionalAttribute" /> methods of that symbol, so without it the

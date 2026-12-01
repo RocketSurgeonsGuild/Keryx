@@ -292,7 +292,7 @@ internal static partial class HostEmitter
     ///     method with many request types neither the JIT nor ILC inlines it (at 1,000 types both called it on every <c>Send</c>; up to 100
     ///     they inlined it), and that call measured about 3 ns per call under the JIT at 1,000 types. The exception comes from the non-inlined
     ///     <c>__RequestIsNull()</c>, not a <c>new</c> in the dispatching method, whose cold throw block then made the JIT save a register in
-    ///     the prolog and restore it before every arm's tail call (owner decision 58, open-questions OQ-88).
+    ///     the prolog and restore it before every arm's tail call (owner decision 58, open-questions-v1 OQ-88).
     /// </summary>
     private static void WriteRequestNullCheck(CodeWriter writer)
     {
@@ -692,7 +692,7 @@ internal static partial class HostEmitter
     ///     The scope state (owner decision 46): the pipeline contexts of one scope, registered scoped by <c>AddKeryx()</c> and shared by every
     ///     mediator of the scope, one field per pipeline with a context. Owner decision 47 asked for a size-bounded layout chosen by
     ///     measurement; a cache of four write-once slots measured slower on the long-lived scope's generic <c>Send</c> with behaviors, so
-    ///     the fields stay one per pipeline (open-questions, "The mediator is transient over a scoped state"). Owner decision 49 (OQ-78)
+    ///     the fields stay one per pipeline (open-questions-v1, "The mediator is transient over a scoped state"). Owner decision 49 (OQ-78)
     ///     measured two bounded layouts above <see cref="DispatchThreshold" /> pipelines with a context, an inlined read of slot 0 only with
     ///     the rest found in the create method, and pages of 16 fields allocated on first use: the first slowed every pipeline but one, the
     ///     second the long-lived generic <c>Send</c>, so one field per pipeline holds at every size (8 B per pipeline with a context).
