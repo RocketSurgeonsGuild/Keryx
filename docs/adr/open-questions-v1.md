@@ -3024,6 +3024,10 @@ CONTEXT.md (invoker and static entry, pipeline context), the README (quick start
 Benchmarks notes) and whats-left.md. OQ-34 carries a superseded note. A parameter named `InvokeAsync` is OQ-79 (decided by owner
 decision 50, at the end).
 
+Narrowed by owner decisions 69 to 81 (2026-12-01; open-questions.md, "Static containers and instance handler classes"): decision
+44's "the mediator never runs an own handler class's constructor" holds for handler classes whose `Handle` is static (decision 73); an
+instance handler class is constructed by its context, and KRX025 stays for static handlers' classes only (decision 79).
+
 ### Handlers and behaviors share a context's services (2026-11-28)
 
 Owner decision 43, with 48 (the deep dive into ZeroAlloc.Mediator's lead with a scope per request, its "Rank 2 B").
@@ -3740,6 +3744,10 @@ Folded with OQ-83 into the ADR (status, twenty-sixth amendment; Handler classes,
 Injected parameters; Diagnostics, the KRX007, KRX015 and KRX025 rows), the brief (summary), the README (handler classes, the KRX007,
 KRX015 and KRX025 rows), `AnalyzerReleases.Unshipped.md` (the KRX007 and KRX015 notes) and whats-left.md. No term changes (CONTEXT.md's
 handler class needs no base-class wording).
+
+Narrowed by owner decision 80 (2026-12-01; open-questions.md, "Static containers and instance handler classes"): the `object`-only
+rule stays for static handlers' classes; an instance handler class may derive from a base class, and KRX015 then checks the members it
+inherits.
 
 ### OQ-85: Why one full test run read 28 B per scope too many is not known (2026-11-28)
 

@@ -36,6 +36,19 @@ question, the interim behavior you are using and a proposal, continue with the s
   other base class is KRX007 (owner decision 57, OQ-84), so no generated member hides an inherited one. A handler class named like a
   generated member (`InvokeAsync`, a `__keryx_` name) is KRX015, like a member with such a name (owner decision 55, OQ-83). The
   generator skips such handlers.
+- Two more handler shapes are designed (owner decisions 69 to 81, 2026-12-01; ADR, thirty-seventh amendment, Handlers and "Instance
+  handler classes"; the implementation steps are in [whats-left.md](whats-left.md), and OQ-93 to OQ-104 hold the interim choices). A
+  **static container**, a `static partial` class that groups a request with its handler, may hold a static handler with injected
+  services (KRX014 lifted) or nest an instance handler class beside the request: for an injecting static handler the generator puts the
+  fields, constructor and `InvokeAsync` on a nested generated `Invoker` that carries `[KeryxHandler]`, and a host's own pipelines still
+  call the container's static entry; existing non-static classes keep their generated members. An **instance handler class** has an
+  instance `Handle` that takes only the request and an optional `CancellationToken` (KRX026) and exactly one non-private constructor
+  (KRX007); one beside its request whose `Handle` omits or mistypes it gets KRX003 instead of KRX001. Its pipeline context constructs
+  it once per scope and pipeline, on first use (a notification's lazily, inside the publish loop, so a throwing constructor is that
+  handler's failure; one with no constructor parameters once per process unless it is disposable, OQ-94), never registers it in DI;
+  mutable state is warning KRX027; it may derive from a base class (KRX015 checks inherited members) and may be disposable (KRX025
+  lifted for it), in which case the scope state is disposable and disposes it. Decision 44 holds for static handlers only. No manifest
+  or `FormatVersion` change.
 - A host (net10.0+; the `KeryxHost` MSBuild property, `true` by default for executables, test projects and Android apps that target
   net10.0 or later, OQ-61 and OQ-62) gets an internal transient `KeryxMediator : IMediator` (`ISender` + `IPublisher`) with typed overloads,
   exact-type dispatch (type patterns on the sealed request types, KRX024) with `Unsafe.As`, and an internal `AddKeryx()` that registers the mediator with generated factory
