@@ -2,6 +2,7 @@ using Keryx.Analyzers;
 using Keryx.Analyzers.Diagnostics;
 using Keryx.Analyzers.Hosts;
 using Microsoft.CodeAnalysis;
+using Rocket.Surgery.Extensions.Testing.SourceGenerators;
 
 namespace Keryx.Tests.Diagnostics;
 
@@ -352,7 +353,6 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments("public partial class H { public H() { } private static string Handle(Ping request) => \"\"; }")]
     [Arguments("public partial record H(int Value) { private static string Handle(Ping request) => \"\"; }")]
     [Arguments("public partial class H(int value) { private static string Handle(Ping request) => \"\"; }")]
-    [Arguments("public abstract class Base { protected Base(int value) { } } public partial class H : Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
     public async Task KRX007_Constructor(string source, CancellationToken cancellationToken)
     {
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Ping + source, cancellationToken);
@@ -360,16 +360,111 @@ public class HandlerAnalyzerTests : AnalyzerTest
         await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX007"]);
     }
 
+    /// <summary>
+    ///     A handler class derives from object directly (owner decision 57, OQ-84): no base, interfaces only, a record class without a base
+    ///     record, and a static class, with and without injected parameters, in a library and in a host.
+    /// </summary>
     [Test]
-    [Arguments("public abstract class Base { protected Base() { } } public partial class H : Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
-    [Arguments("public abstract class Base { protected Base(int value = 0) { } } public partial class H : Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
-    [Arguments("public abstract class Base { protected Base(int value) { } } public partial class H : Base { private static string Handle(Ping request) => \"\"; }")]
-    [Arguments("public partial record H { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
-    public async Task KRX007_Allowed_Constructors_And_Base_Types(string source, CancellationToken cancellationToken)
+    [Arguments(false, "public partial class H { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
+    [Arguments(false, "public partial class H { private static string Handle(Ping request) => \"\"; }")]
+    [Arguments(false, "public interface IMarker { } public interface IOther : IMarker { } public partial class H : IOther, IComparable { public int CompareTo(object? other) => 0; private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
+    [Arguments(false, "public partial record H { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
+    [Arguments(false, "public sealed partial record H : IComparable { public int CompareTo(object? other) => 0; private static string Handle(Ping request) => \"\"; }")]
+    [Arguments(false, "public static partial class H { private static string Handle(Ping request) => \"\"; }")]
+    [Arguments(true, "public partial class H { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
+    [Arguments(true, "public interface IMarker { } public partial class H : IMarker { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
+    [Arguments(true, "public static partial class H { private static string Handle(Ping request) => \"\"; }")]
+    public async Task KRX007_A_Handler_Class_That_Derives_From_Object_Is_Allowed(bool host, string source, CancellationToken cancellationToken)
     {
-        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Ping + source, cancellationToken);
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + source)
+                          .Build()
+                          .GenerateAsync(cancellationToken);
 
-        await Assert.That(Ids(diagnostics)).IsEmpty();
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+        await Assert.That(result.Results[typeof(HandlerGenerator)].SyntaxTrees.Select(static t => Path.GetFileName(t.FilePath))).Contains(static name => name.StartsWith("H.", StringComparison.Ordinal));
+        result.AssertCompilationWasSuccessful();
+    }
+
+    /// <summary>
+    ///     A handler class (or record class) with any base class other than object is KRX007, which names the base (owner decision 57, OQ-84):
+    ///     a user base class (one with members named like generated ones among them), another handler class, an abstract base, a base record,
+    ///     a framework class and a base from a referenced assembly, with and without injected parameters, in a library and in a host. The
+    ///     generator skips the class, so nothing generated fails to compile (CS0108 on a generated member that hides an inherited one).
+    /// </summary>
+    [Test]
+    [Arguments(false, "public class Base { } public partial class H : Base { private static string Handle(Ping request) => \"\"; }", "Base")]
+    [Arguments(false, "public class Base { public void InvokeAsync() { } protected IServiceProvider __keryx_p_services = null!; } public partial class H : Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "Base")]
+    [Arguments(false, "public partial class BaseHandler { private static ValueTask Handle(Rang notification) => default; } public partial class H : BaseHandler { private static ValueTask Handle(Rang notification, IServiceProvider services) => default; }", "BaseHandler")]
+    [Arguments(false, "public abstract class Base { public required int Count; } public partial class H : Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "Base")]
+    [Arguments(false, "public abstract record BaseRecord; public sealed partial record H : BaseRecord { private static string Handle(Ping request) => \"\"; }", "BaseRecord")]
+    [Arguments(false, "public partial class H : Exception, IComparable { public int CompareTo(object? other) => 0; private static string Handle(Ping request) => \"\"; }", "Exception")]
+    [Arguments(true, "public class Base { } public partial class H : Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "Base")]
+    [Arguments(true, "internal partial class BaseHandler { private static ValueTask Handle(Rang notification) => default; } internal partial class H : BaseHandler { private static ValueTask Handle(Rang notification) => default; }", "BaseHandler")]
+    [Arguments(true, "public abstract class Base { } public partial class H : Base { private static string Handle(Ping request) => \"\"; }", "Base")]
+    public async Task KRX007_A_Handler_Class_With_A_Base_Class(bool host, string source, string baseName, CancellationToken cancellationToken)
+    {
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + "public sealed record Rang : INotification;\n" + source)
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+
+        await AssertBaseClassReportedAsync(result, baseName);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task KRX007_A_Handler_Class_With_A_Base_Class_From_A_Referenced_Assembly(bool host, CancellationToken cancellationToken)
+    {
+        var bases = await CompileLibraryAsync("Bases", "namespace Bases; public abstract class Base { }", cancellationToken, kind: LibraryKind.Plain);
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .AddCompilationReferences(bases)
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + "public partial class H : Bases.Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+
+        await AssertBaseClassReportedAsync(result, "Base");
+    }
+
+    /// <summary>
+    ///     A handler class whose base class does not resolve (an error type) is invalidated without a diagnostic of its own (owner decision
+    ///     57, OQ-84): the compiler reports CS0246, HandlerAnalyzer reports nothing, the generator skips the class, and in a host its request
+    ///     still counts as handled (no KRX030).
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task KRX007_Not_Reported_For_An_Unresolved_Base_Class(bool host, CancellationToken cancellationToken)
+    {
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + "public partial class H : MissingBase { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+        await Assert.That(result.Results[typeof(HandlerGenerator)].SyntaxTrees.Select(static t => Path.GetFileName(t.FilePath))).DoesNotContain(static name => name.StartsWith("H.", StringComparison.Ordinal));
+        await Assert.That(result.FinalDiagnostics.Select(static d => d.Id)).DoesNotContain("KRX030");
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.Id)).IsEquivalentTo(["CS0246"]);
+    }
+
+    private static async Task AssertBaseClassReportedAsync(GeneratorTestResults result, string baseName)
+    {
+        var diagnostics = result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics;
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX007"]);
+        await Assert.That(Messages(diagnostics, "KRX007"))
+                    .IsEquivalentTo(
+                         [
+                             $"'H' derives from '{baseName}', but a handler class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor",
+                         ]
+                     );
+        // The generator skips the class, and KRX007 is the only error: nothing generated fails to compile.
+        await Assert.That(result.Results[typeof(HandlerGenerator)].SyntaxTrees.Select(static t => Path.GetFileName(t.FilePath))).DoesNotContain(static name => name.StartsWith("H.", StringComparison.Ordinal));
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.Id)).IsEquivalentTo(["KRX007"]);
     }
 
     [Test]
@@ -382,8 +477,8 @@ public class HandlerAnalyzerTests : AnalyzerTest
         "'H' has injected parameters, so a host constructs it, but it has required members ('Name') that the generated constructor does not set"
     )]
     [Arguments(
-        "public abstract class Base { public required int Count; } public partial class H : Base { private static string Handle(Ping request, IServiceProvider services) => \"\"; }",
-        "'H' has injected parameters, so a host constructs it, but it has required members ('Count') that the generated constructor does not set"
+        "public partial record H { public required int Count; public required string Name { get; init; } private static string Handle(Ping request, IServiceProvider services) => \"\"; }",
+        "'H' has injected parameters, so a host constructs it, but it has required members ('Count', 'Name') that the generated constructor does not set"
     )]
     public async Task KRX007_A_Constructed_Handler_Class_Is_Abstract_Or_Has_Required_Members(string source, string message, CancellationToken cancellationToken)
     {
@@ -500,10 +595,10 @@ public class HandlerAnalyzerTests : AnalyzerTest
     }
 
     [Test]
-    [Arguments("public void InvokeAsync() { }")]
-    [Arguments("private int __keryx_value;")]
-    [Arguments("public int InvokeAsync { get; set; }")]
-    public async Task KRX015_Reserved_Member(string member, CancellationToken cancellationToken)
+    [Arguments("public void InvokeAsync() { }", "InvokeAsync")]
+    [Arguments("private int __keryx_value;", "__keryx_value")]
+    [Arguments("public int InvokeAsync { get; set; }", "InvokeAsync")]
+    public async Task KRX015_Reserved_Member(string member, string name, CancellationToken cancellationToken)
     {
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
             Ping + $"public partial class H {{ {member} private static string Handle(Ping request, IServiceProvider services) => \"\"; }}",
@@ -511,6 +606,59 @@ public class HandlerAnalyzerTests : AnalyzerTest
         );
 
         await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX015"]);
+        await Assert.That(Messages(diagnostics, "KRX015")).IsEquivalentTo([$"'H' declares '{name}', a name Keryx generates in handler classes"]);
+    }
+
+    /// <summary>
+    ///     A handler class named like a member Keryx generates in it is KRX015 (owner decision 55, OQ-83), since a member cannot be named like
+    ///     its enclosing type (CS0542): <c>InvokeAsync</c> with and without injected parameters, <c>__keryx_p_&lt;parameter&gt;</c> and
+    ///     <c>__keryx_InvokeAsync</c>, in a library and in a host (where <c>__keryx_InvokeAsync</c> is the static entry). The generator
+    ///     skips the class, so KRX015 is the only error.
+    /// </summary>
+    [Test]
+    [Arguments(false, "public partial class InvokeAsync { private static string Handle(Ping request, IServiceProvider sp) => \"\"; }", "InvokeAsync")]
+    [Arguments(true, "public partial class InvokeAsync { private static string Handle(Ping request, IServiceProvider sp) => \"\"; }", "InvokeAsync")]
+    [Arguments(false, "public static partial class InvokeAsync { private static string Handle(Ping request) => \"\"; }", "InvokeAsync")]
+    [Arguments(true, "public static partial class InvokeAsync { private static string Handle(Ping request) => \"\"; }", "InvokeAsync")]
+    [Arguments(false, "public partial class __keryx_p_sp { private static string Handle(Ping request, IServiceProvider sp) => \"\"; }", "__keryx_p_sp")]
+    [Arguments(true, "public partial class __keryx_p_sp { private static string Handle(Ping request, IServiceProvider sp) => \"\"; }", "__keryx_p_sp")]
+    [Arguments(false, "public partial class __keryx_InvokeAsync { private static string Handle(Ping request, IServiceProvider sp) => \"\"; }", "__keryx_InvokeAsync")]
+    [Arguments(true, "public partial class __keryx_InvokeAsync { private static string Handle(Ping request, IServiceProvider sp) => \"\"; }", "__keryx_InvokeAsync")]
+    [Arguments(true, "public static partial class Outer { public static partial class __keryx_anything { private static string Handle(Ping request) => \"\"; } }", "Outer.__keryx_anything")]
+    public async Task KRX015_Handler_Class_Named_Like_A_Generated_Member(bool host, string source, string className, CancellationToken cancellationToken)
+    {
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + source)
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+        var diagnostics = result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics;
+
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX015"]);
+        await Assert.That(Messages(diagnostics, "KRX015")).IsEquivalentTo([$"'{className}' is named like a member Keryx generates in handler classes; rename it"]);
+        await Assert.That(diagnostics.Single().Location.SourceSpan).IsEqualTo(result.FinalCompilation.GetTypeByMetadataName(className.Replace('.', '+'))!.Locations.Single().SourceSpan);
+        // The generator skips the class: no CS0542 in a generated partial, and its request counts as handled (no KRX030 in a host).
+        await Assert.That(result.Results[typeof(HandlerGenerator)].SyntaxTrees.Select(static t => Path.GetFileName(t.FilePath))).IsEquivalentTo(["KeryxManifest.g.cs"]);
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.Id)).IsEquivalentTo(["KRX015"]);
+    }
+
+    /// <summary>A class name is reserved only when it is <c>InvokeAsync</c> or starts with <c>__keryx_</c> (owner decision 55, OQ-83).</summary>
+    [Test]
+    [Arguments(false, "Invoke")]
+    [Arguments(true, "Invoke")]
+    [Arguments(false, "InvokeAsyncHandler")]
+    [Arguments(false, "_keryx_Handler")]
+    [Arguments(true, "Keryx_InvokeAsync")]
+    public async Task KRX015_Not_Reported_For_Other_Handler_Class_Names(bool host, string className, CancellationToken cancellationToken)
+    {
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + $"public partial class {className} {{ private static string Handle(Ping request, IServiceProvider sp) => \"\"; }}")
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+        result.AssertCompilationWasSuccessful();
     }
 
     /// <summary>
@@ -712,13 +860,12 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Test]
     [Arguments(false, "public partial class H : IDisposable { public void Dispose() { } private static string Handle(Ping request) => \"\"; }", "System.IDisposable")]
     [Arguments(false, "public partial class H : IAsyncDisposable { public ValueTask DisposeAsync() => default; private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "System.IAsyncDisposable")]
-    [Arguments(false, "public abstract class Owner : IDisposable { public void Dispose() { } } public partial class H : Owner { private static string Handle(Ping request) => \"\"; }", "System.IDisposable")]
     [Arguments(false, "public interface IResource : IAsyncDisposable { } public partial class H : IResource { public ValueTask DisposeAsync() => default; private static ValueTask Handle(Rang notification) => default; }", "System.IAsyncDisposable")]
     [Arguments(true, "public partial class H : IDisposable { public void Dispose() { } private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "System.IDisposable")]
     public async Task KRX025_Disposable_Handler_Class(bool host, string source, string disposable, CancellationToken cancellationToken)
     {
-        // Directly, through a base class or through another interface, with and without injected parameters, in a library and in a host:
-        // Keryx never disposes a handler object (owner decision 45).
+        // Directly or through another interface (a handler class has no base class, KRX007), with and without injected parameters, in a
+        // library and in a host: Keryx never disposes a handler object (owner decision 45).
         var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
                           .WithAnalyzer<HandlerAnalyzer>()
                           .AddSources(Usings + Ping + "public sealed record Rang : INotification;\n" + source)
@@ -832,6 +979,13 @@ public class HandlerAnalyzerTests : AnalyzerTest
                                {
                                    public void Dispose() { }
                                    private static string Handle(Ping request) => "";
+                               }
+
+                               public sealed record Rang : INotification;
+
+                               public partial class InvokeAsync : Exception
+                               {
+                                   private static ValueTask Handle(Rang notification) => default;
                                }
                                """
                            )

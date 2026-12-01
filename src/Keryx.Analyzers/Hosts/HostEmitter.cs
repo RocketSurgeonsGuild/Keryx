@@ -156,6 +156,11 @@ internal static partial class HostEmitter
         writer.Line(CodeWriter.NoInliningAttribute);
         writer.Arrow("private static global::Keryx.KeryxHandlerNotFoundException __HandlerNotFound(global::System.Type requestType)", "new(requestType)");
 
+        // The exception of generic Send's and Stream's null check (WriteRequestNullCheck).
+        writer.Member();
+        writer.Line(CodeWriter.NoInliningAttribute);
+        writer.Arrow("private static global::System.ArgumentNullException __RequestIsNull()", "new(\"request\")");
+
         if (contextFields.Count > 0)
         {
             WriteResolveState(writer);
@@ -265,7 +270,7 @@ internal static partial class HostEmitter
         writer.Documentation("<inheritdoc />");
         writer.Line($"public {ValueTask}<TResponse> Send<TResponse>(global::Keryx.IRequest<TResponse> request, {OptionalTokenParameter})");
         writer.Open();
-        writer.Line($"{ThrowIfNull}(request);");
+        WriteRequestNullCheck(writer);
         WriteRequestDispatch(writer, requests, "__RequestIndex", static (_, i, request) => $"{DispatchName(i)}<TResponse>({request}, cancellationToken)");
         writer.Close();
 
@@ -278,6 +283,23 @@ internal static partial class HostEmitter
         {
             WriteDispatchArm(writer, requests[i], i);
         }
+    }
+
+    /// <summary>
+    ///     The null check that starts generic <c>Send</c> and <c>Stream</c>: <c>if (request is null) { throw __RequestIsNull(); }</c>, which
+    ///     throws what <c>ArgumentNullException.ThrowIfNull(request)</c> throws (an <c>ArgumentNullException</c> for the parameter
+    ///     <c>request</c>, with its message) and compiles to the check that call inlines to. Not a call of <c>ThrowIfNull</c>: in a dispatching
+    ///     method with many request types neither the JIT nor ILC inlines it (at 1,000 types both called it on every <c>Send</c>; up to 100
+    ///     they inlined it), and that call measured about 3 ns per call under the JIT at 1,000 types. The exception comes from the non-inlined
+    ///     <c>__RequestIsNull()</c>, not a <c>new</c> in the dispatching method, whose cold throw block then made the JIT save a register in
+    ///     the prolog and restore it before every arm's tail call (owner decision 58, open-questions OQ-88).
+    /// </summary>
+    private static void WriteRequestNullCheck(CodeWriter writer)
+    {
+        writer.Line("if (request is null)");
+        writer.Open();
+        writer.Line("throw __RequestIsNull();");
+        writer.CloseStatement();
     }
 
     /// <summary>
@@ -438,7 +460,13 @@ internal static partial class HostEmitter
     /// <remarks>
     ///     Each arm is its own method, not inlined, so the dispatching method holds no address-taken locals: with one <c>Unsafe.As(ref ...)</c>
     ///     local per arm (or an <c>out</c> lookup local) in one method, the JIT zeroes every arm's <c>ValueTask</c> in the prolog of each call
-    ///     and cannot tail-call the arms, which measured about 45 ns per <c>Send</c> under Dynamic PGO whatever the arm taken (OQ-15).
+    ///     and cannot tail-call the arms, which measured about 45 ns per <c>Send</c> under Dynamic PGO whatever the arm taken (OQ-15). Inline
+    ///     sections that reinterpret the core's result with <c>Unsafe.BitCast</c> instead were measured and rejected on both runtimes, so the
+    ///     arms are the one shape, with no NativeAOT variant (owner decision 66, OQ-90). ILC inlines each core into the dispatching method and
+    ///     builds its result in a stack frame it zeroes on every call: generic <c>Send</c> in the comparison benchmark host's
+    ///     <c>SendSyncDepth0</c> and <c>SendSyncDepth8</c> measured 5.6 ns against 2.6 to 2.9 ns with the arms, and 4.84 against 4.46 and 4.49
+    ///     ns at 20 request types. Under the JIT they measured as the arms at 20 types and slower in those two cases (3.9 to 4.6 against 2.5 to
+    ///     3.0 ns). A hand-written dispatch of that shape measured 290 to 350 ns per call at 1,000 types (owner decision 58, OQ-88).
     /// </remarks>
     private static void WriteDispatchArm(CodeWriter writer, HostHandlerModel request, int index)
     {

@@ -115,7 +115,7 @@ public abstract class HostTest : GeneratorTest
     /// <summary>
     ///     The one snapshot shape of host-generator output (testing-library review, convention 10): the generated mediator and
     ///     <c>AddKeryx()</c> as one object, in one <c>.verified.txt</c>. Every test that snapshots what the host generator emits goes through
-    ///     it (or through <see cref="VerifyMediator" />, its mediator half). Diagnostics are asserted by the test, not snapshotted, and the handler partials have their own snapshots (HandlerGeneratorTests).
+    ///     it (or through <see cref="VerifyMediator" />, its mediator half, or <see cref="VerifyInterceptors" />, its interceptors file). Diagnostics are asserted by the test, not snapshotted, and the handler partials have their own snapshots (HandlerGeneratorTests).
     /// </summary>
     protected static SettingsTask VerifyHost(GeneratorTestResults result, [CallerFilePath] string sourceFile = "") =>
         Verify(
@@ -133,6 +133,13 @@ public abstract class HostTest : GeneratorTest
     /// </summary>
     protected static SettingsTask VerifyMediator(GeneratorTestResults result, [CallerFilePath] string sourceFile = "") =>
         Verify(new { Mediator = TestSources.HostSource(result, HostEmitter.MediatorHintName) }, sourceFile: sourceFile);
+
+    /// <summary>
+    ///     The host generator's interceptors file alone (<c>HostEmitter.InterceptorsHintName</c>), in the same shape as
+    ///     <see cref="VerifyHost" />, for the interceptor tests (owner decision 61).
+    /// </summary>
+    protected static SettingsTask VerifyInterceptors(GeneratorTestResults result, [CallerFilePath] string sourceFile = "") =>
+        Verify(new { Interceptors = TestSources.HostSource(result, HostEmitter.InterceptorsHintName) }, sourceFile: sourceFile);
 
     /// <summary>
     ///     A root provider with <c>AddKeryx()</c> applied (twice, which must change nothing) plus the test's own registrations. Scopes are

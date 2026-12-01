@@ -452,9 +452,11 @@ public class HostGeneratorTests : HostTest
     [Arguments("public abstract partial class Constructed { private static int Handle(A1 r, IClock clock) => 1; }")]
     [Arguments("public partial class Constructed { public required string Name { get; init; } private static int Handle(A1 r, IClock clock) => 1; }")]
     [Arguments("public abstract class WithRequired { public required string Name { get; init; } } public partial class Constructed : WithRequired { private static int Handle(A1 r, IClock clock) => 1; }")]
+    [Arguments("public class Base { public int InvokeAsync => 0; } public partial class Constructed : Base { private static int Handle(A1 r, IClock clock) => 1; }")]
     public async Task A_Handler_Class_The_Host_Cannot_Construct_Is_KRX007_And_Not_Generated(string handler, CancellationToken cancellationToken)
     {
-        // OQ-34: without KRX007, `new Constructed(...)` in AddKeryx would fail with CS0144 or CS9035 in generated code.
+        // OQ-34: without KRX007, `new Constructed(...)` in AddKeryx would fail with CS0144 or CS9035 in generated code. A base class is
+        // KRX007 too (OQ-84): the generated InvokeAsync would hide the inherited one (CS0108).
         var result = await HostBuilder.WithAnalyzer<HandlerAnalyzer>()
                                       .AddSources(Usings + "namespace Sample;\npublic interface IClock { }\npublic sealed record A1 : IRequest<int>;\n" + handler)
                                       .Build()

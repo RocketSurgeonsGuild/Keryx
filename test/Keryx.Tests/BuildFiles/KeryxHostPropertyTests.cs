@@ -10,7 +10,8 @@ namespace Keryx.Tests.BuildFiles;
 ///     project body) and the targets from <c>obj/Consumer.csproj.nuget.g.targets</c> (after the project body and after the .NET SDK has inferred
 ///     <c>TargetFrameworkIdentifier</c> and <c>TargetFrameworkVersion</c>). Executables, test projects and Android apps that target .NET 10 or
 ///     later are hosts (OQ-61, OQ-62), everything else is not, and a value the project sets wins, through <c>build/</c> and through
-///     <c>buildTransitive/</c> alike. <c>build/Keryx.props</c> makes it compiler visible.
+///     <c>buildTransitive/</c> alike. <c>build/Keryx.props</c> makes it compiler visible. The same files default <c>KeryxInterceptCalls</c>
+///     and add the interceptors namespace in a host (owner decision 61).
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class KeryxHostPropertyTests
@@ -129,7 +130,7 @@ public class KeryxHostPropertyTests
     [Test]
     [Arguments("build")]
     [Arguments("buildTransitive")]
-    public async Task KeryxHost_Is_Compiler_Visible(string folder, CancellationToken cancellationToken)
+    public async Task KeryxHost_And_KeryxInterceptCalls_Are_Compiler_Visible(string folder, CancellationToken cancellationToken)
     {
         using var project = new TestProject(folder, "<OutputType>Exe</OutputType>");
 
@@ -141,10 +142,57 @@ public class KeryxHostPropertyTests
                                .Select(static item => item.GetProperty("Identity").GetString()!)
                                .ToArray();
         // Alongside the ones the .NET SDK's own analyzers ask for; each listed once (a property listed twice is written to the file twice).
-        foreach (var property in (string[])["KeryxHost", "RootNamespace", "TargetFrameworkIdentifier", "TargetFrameworkVersion"])
+        foreach (var property in (string[])["KeryxHost", "KeryxInterceptCalls", "RootNamespace", "TargetFrameworkIdentifier", "TargetFrameworkVersion"])
         {
             await Assert.That(visible.Count(name => name == property)).IsEqualTo(1).Because(property);
         }
+    }
+
+    /// <summary>
+    ///     Owner decision 61: <c>KeryxInterceptCalls</c> defaults to <c>true</c>, and a value the project sets wins; a host adds
+    ///     <c>Keryx.Generated</c> to <c>InterceptorsNamespaces</c>, after the namespaces the project lists and only once, unless
+    ///     <c>KeryxInterceptCalls</c> is <c>false</c>; a project that is not a host adds nothing. Through <c>build/</c> and
+    ///     <c>buildTransitive/</c> alike.
+    /// </summary>
+    [Test]
+    [Arguments("build", "<OutputType>Exe</OutputType>", "true", "Keryx.Generated")]
+    [Arguments("build", "<OutputType>Exe</OutputType><KeryxInterceptCalls>false</KeryxInterceptCalls>", "false", "")]
+    [Arguments("build", "<OutputType>Exe</OutputType><KeryxInterceptCalls>False</KeryxInterceptCalls>", "False", "")]
+    [Arguments("build", "<OutputType>Exe</OutputType><KeryxInterceptCalls>true</KeryxInterceptCalls>", "true", "Keryx.Generated")]
+    [Arguments("build", "<OutputType>Exe</OutputType><InterceptorsNamespaces>My.Interceptors</InterceptorsNamespaces>", "true", "My.Interceptors;Keryx.Generated")]
+    [Arguments("build", "<OutputType>Exe</OutputType><InterceptorsNamespaces>Keryx.Generated</InterceptorsNamespaces>", "true", "Keryx.Generated")]
+    [Arguments("build", "<OutputType>Library</OutputType>", "true", "")]
+    [Arguments("build", "<OutputType>Exe</OutputType><KeryxHost>false</KeryxHost>", "true", "")]
+    [Arguments("build", "<KeryxHost>true</KeryxHost>", "true", "Keryx.Generated")]
+    [Arguments("buildTransitive", "<OutputType>Exe</OutputType>", "true", "Keryx.Generated")]
+    [Arguments("buildTransitive", "<OutputType>Exe</OutputType><KeryxInterceptCalls>false</KeryxInterceptCalls>", "false", "")]
+    [Arguments("buildTransitive", "<OutputType>Library</OutputType>", "true", "")]
+    public async Task A_Host_Adds_The_Interceptors_Namespace_Unless_KeryxInterceptCalls_Is_False(
+        string folder,
+        string properties,
+        string interceptCalls,
+        string namespaces,
+        CancellationToken cancellationToken
+    )
+    {
+        using var project = new TestProject(folder, properties);
+
+        var evaluated = await project.EvaluateAsync(cancellationToken, "-getProperty:KeryxInterceptCalls", "-getProperty:InterceptorsNamespaces");
+
+        var values = evaluated.GetProperty("Properties");
+        await Assert.That(values.GetProperty("KeryxInterceptCalls").GetString()).IsEqualTo(interceptCalls);
+        await Assert.That(values.GetProperty("InterceptorsNamespaces").GetString()!.Trim(';')).IsEqualTo(namespaces);
+    }
+
+    [Test]
+    public async Task A_KeryxInterceptCalls_From_Directory_Build_Props_Wins(CancellationToken cancellationToken)
+    {
+        using var project = new TestProject("build", "<OutputType>Exe</OutputType>", "<PropertyGroup><KeryxInterceptCalls>false</KeryxInterceptCalls></PropertyGroup>");
+
+        var evaluated = await project.EvaluateAsync(cancellationToken, "-getProperty:KeryxInterceptCalls", "-getProperty:InterceptorsNamespaces");
+
+        await Assert.That(evaluated.GetProperty("Properties").GetProperty("KeryxInterceptCalls").GetString()).IsEqualTo("false");
+        await Assert.That(evaluated.GetProperty("Properties").GetProperty("InterceptorsNamespaces").GetString()).IsEqualTo("");
     }
 
     /// <summary>

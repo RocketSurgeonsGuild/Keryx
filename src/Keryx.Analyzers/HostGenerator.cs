@@ -14,7 +14,9 @@ namespace Keryx.Analyzers;
 ///     0001, Cross-assembly discovery), and reports the host-only rules. Active only in a host (<c>build_property.KeryxHost</c> is
 ///     <c>true</c>, ADR 0001, Opting in); it emits and reports nothing below C# 14, so KRX022 stays the only error there, and it emits nothing in
 ///     a host that targets a framework older than <c>net10.0</c>, where it reports KRX031 (OQ-32). Diagnostics are reported on the syntax
-///     tree of their source location, so per-file analyzer config (<c>.editorconfig</c>) applies to them (OQ-35).
+///     tree of their source location, so per-file analyzer config (<c>.editorconfig</c>) applies to them (OQ-35). It also intercepts the host's
+///     own calls through <c>ISender</c>, <c>IPublisher</c> and <c>IMediator</c> whose argument type has a typed overload, routing them to it
+///     (ADR 0001, Typed overloads; owner decision 61).
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class HostGenerator : IIncrementalGenerator
@@ -100,6 +102,57 @@ public sealed class HostGenerator : IIncrementalGenerator
                          .WithTrackingName(TrackingNames.HostSources);
 
         context.RegisterSourceOutput(composition, static (production, model) => Produce(production, model));
+
+        // Interceptors (owner decision 61): the host's own ISender/IPublisher/IMediator calls whose argument type has a typed overload, routed
+        // to it. Only when KeryxInterceptCalls is not false and the parse options allow the Keryx.Generated namespace, so a project whose
+        // InterceptorsNamespaces lost it gets no interceptors rather than CS9137.
+        var interception = context
+                          .ParseOptionsProvider.Select(static (options, _) => InterceptedCalls.NamespaceEnabled(options))
+                          .WithTrackingName(TrackingNames.HostInterceptorsNamespace)
+                          .Combine(
+                               context
+                                  .AnalyzerConfigOptionsProvider.Select(static (options, _) => KeryxBuildProperties.InterceptCalls(options.GlobalOptions))
+                                  .WithTrackingName(TrackingNames.HostInterceptCallsProperty)
+                           )
+                          .WithTrackingName(TrackingNames.HostInterceptionInputs)
+                          .Select(static (inputs, _) => inputs.Left && inputs.Right)
+                          .WithTrackingName(TrackingNames.HostInterception);
+
+        // The predicate also checks the tree's parse options for the namespace, so a project that is not a host or opted out (whose build
+        // files add no Keryx.Generated) does no semantic work per call.
+        var calls = context
+                   .SyntaxProvider.CreateSyntaxProvider(
+                        static (node, _) => InterceptedCalls.IsCandidateSyntax(node),
+                        static (syntaxContext, cancellationToken) => InterceptedCalls.Create(syntaxContext, cancellationToken)
+                    )
+                   .WithTrackingName(TrackingNames.HostCallCandidates)
+                   .Where(static call => call is not null)
+                   .WithTrackingName(TrackingNames.HostCallModels)
+                   .Select(static (call, _) => call!)
+                   .WithTrackingName(TrackingNames.HostCalls);
+
+        // The interceptors depend on the typed overloads only, projected from the host model, so an edit that only moves locations in the
+        // host model stops at the projection.
+        var typedOverloads = composition.Select(static (model, _) => TypedOverloadsModel.Create(model)).WithTrackingName(TrackingNames.HostTypedOverloads);
+
+        var interceptors = typedOverloads
+                          .Combine(calls.Collect().WithTrackingName(TrackingNames.HostCallList))
+                          .WithTrackingName(TrackingNames.HostTypedOverloadsAndCalls)
+                          .Combine(interception)
+                          .WithTrackingName(TrackingNames.HostInterceptorInputs)
+                          .Select(static (inputs, _) => InterceptedCalls.Create(inputs.Left.Left, inputs.Left.Right, inputs.Right))
+                          .WithTrackingName(TrackingNames.HostInterceptors);
+
+        context.RegisterSourceOutput(
+            interceptors,
+            static (production, model) =>
+            {
+                if (model.Interceptors.Count > 0)
+                {
+                    production.AddSource(HostEmitter.InterceptorsHintName, HostEmitter.Interceptors(model));
+                }
+            }
+        );
 
         // Diagnostics have their own output: they are computed from the cached models, and only reporting them reads the compilation, to
         // put each one on its syntax tree so per-file .editorconfig severity applies (OQ-35). The source output above stays cached.

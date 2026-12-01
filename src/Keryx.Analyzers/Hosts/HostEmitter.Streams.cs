@@ -46,7 +46,7 @@ internal static partial class HostEmitter
         writer.Documentation("<inheritdoc />");
         writer.Line($"public {AsyncEnumerable}<TItem> Stream<TItem>(global::Keryx.IStreamRequest<TItem> request, {OptionalTokenParameter})");
         writer.Open();
-        writer.Line($"{ThrowIfNull}(request);");
+        WriteRequestNullCheck(writer);
         WriteRequestDispatch(writer, streams, "__StreamRequestIndex", static (stream, i, request) => StreamArm(stream, i, request));
         writer.Close();
 

@@ -75,7 +75,7 @@ public sealed class HandlerAnalyzer : DiagnosticAnalyzer
                 signatures.Add(HandlerAnalysis.AnalyzeMethod(candidate, symbols, issues));
             }
 
-            HandlerAnalysis.AnalyzeClass(type, signatures, symbols, issues);
+            HandlerAnalysis.AnalyzeClass(type, signatures, issues);
         }
 
         issues.ReportTo(context.ReportDiagnostic, isHost);

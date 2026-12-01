@@ -95,12 +95,12 @@ internal static class Descriptors
 
     public static readonly DiagnosticDescriptor InvalidHandlerConstructor = new(
         "KRX007",
-        "Handler class declares a constructor, or its base type has no accessible parameterless constructor",
+        "Handler class declares a constructor, derives from a base class, or cannot be constructed",
         "'{0}' {1}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx generates the constructor of a handler class from the handler's injected parameters. The class declares no instance constructor (a record primary constructor counts as one). With injected parameters the class is constructed (by a host that references it, and by unit tests), so it is not abstract, it and its base types declare no required members, and its base type has an accessible parameterless constructor.",
+        description: "Keryx generates the constructor of a handler class from the handler's injected parameters. The class declares no instance constructor (a record primary constructor counts as one) and derives from object directly (it may implement interfaces). With injected parameters the class is constructed (by a host that references it, and by unit tests), so it is not abstract and declares no required members.",
         helpLinkUri: HelpLinkBase + "krx007"
     );
 
@@ -185,12 +185,12 @@ internal static class Descriptors
 
     public static readonly DiagnosticDescriptor ReservedHandlerMember = new(
         "KRX015",
-        "Handler class declares a member name Keryx generates",
-        "'{0}' declares '{1}', a name Keryx generates in handler classes",
+        "Handler class declares a member name Keryx generates, or is named like one",
+        "'{0}' {1}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync.",
+        description: "Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type.",
         helpLinkUri: HelpLinkBase + "krx015"
     );
 

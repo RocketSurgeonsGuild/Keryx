@@ -11,14 +11,14 @@ KRX003  | Keryx    | Error    | HandlerAnalyzer, no single concrete request or n
 KRX004  | Keryx    | Error    | HandlerAnalyzer, handler class or containing type not partial, not public (narrower than internal in a host), file-local, or not a class
 KRX005  | Keryx    | Error    | MissingHandlerAnalyzer, request with more than one handler in its assembly
 KRX006  | Keryx    | Error    | HandlerAnalyzer, class with more than one handler
-KRX007  | Keryx    | Error    | HandlerAnalyzer, handler class constructor or base constructor
+KRX007  | Keryx    | Error    | HandlerAnalyzer, handler class constructor, base class other than object, or a constructed handler class that is abstract or has required members
 KRX008  | Keryx    | Error    | BehaviorAnalyzer and HostGenerator, behavior ordering cycle or RunsAfter/RunsBefore contradicting phase or order
 KRX009  | Keryx    | Error    | BehaviorAnalyzer and HostGenerator, attached behavior does not fit its target (in the host: behaviors a referenced handler's manifest attaches or a referenced notification type carries)
 KRX011  | Keryx    | Error    | MessageTypeAnalyzer, conflicting request or notification interfaces
 KRX012  | Keryx    | Error    | MessageTypeAnalyzer and HandlerAnalyzer, generic or ref struct request, generic handler class
 KRX013  | Keryx    | Error    | HandlerAnalyzer and BehaviorAnalyzer, ref/in/out/params handler or behavior method parameter, ref struct or pointer service, or second CancellationToken
 KRX014  | Keryx    | Error    | HandlerAnalyzer, static handler class with injected parameters
-KRX015  | Keryx    | Error    | HandlerAnalyzer, reserved member name in a handler class
+KRX015  | Keryx    | Error    | HandlerAnalyzer, reserved member name in a handler class, or a handler class named like a generated member
 KRX016  | Keryx    | Error    | MessageTypeAnalyzer, HandlerAnalyzer and BehaviorAnalyzer, type, behavior class or behavior method a pipeline needs is not public outside a host, or narrower than internal in a host
 KRX017  | Keryx    | Warning  | HandlerAnalyzer, response type differs only in nullability
 KRX018  | Keryx    | Error    | HandlerAnalyzer and BehaviorAnalyzer, keyed service key is not a constant
