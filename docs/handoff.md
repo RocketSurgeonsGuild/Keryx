@@ -554,40 +554,42 @@ fan-out projects of their own, one per library and configuration (`test/benchmar
 generated code or scope state changes; OQ-78), whose code and benchmark classes `test/benchmark-subjects/GenerateFanOut.cs` writes from one
 list (`dotnet run --file test/benchmark-subjects/GenerateFanOut.cs`; CI runs it with `-- --check`); `Subjects` builds their containers only
 for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut` (open-questions, "Publish
-to 25, 50 and 100 handlers"). `DispatchScale{20,50,100,1000}` (owner decision 54) send a fixed-seed sequence of 1,024 requests over that
-many request types through each library's generic entry point, from one project per library and size
-(`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written with the classes by `test/benchmark-subjects/GenerateDispatchScale.cs`,
-which CI also runs with `-- --check`, failing also on files, folders and `Keryx.slnx` entries in the subject folders it does not write),
-against a hand-written dispatch of Keryx's shape as the floor; `--verify` also runs the whole sequence and checks that every call reaches
-its own request type's handler (`Probe.TakeLastHandler`) and each handler's hits; ZeroAlloc.Mediator, whose `IMediator` has a `Send`
-overload per request type and no generic one, is n/a there, as Immediate.Handlers is (owner decision 59, OQ-86); the NativeAOT Dry job's
-non-zero bytes for some Keryx rows are the benchmark process's floor, not Keryx's code: the runtime's finalizer thread trims each
-`ArrayPool<T>.Shared` the process has used (336 B a pool; 672 B at 20 types, 1,008 B where a `FrozenDictionary` adds `ArrayPool<int>`) while
-BenchmarkDotNet's allocation window is open, so a NativeAOT row's bytes are its GC line's less that floor (owner decision 60, OQ-87).
+to 25, 50 and 100 handlers"). `DispatchScale{20,50,1000}` (owner decision 54; owner decision 68 dropped the 100-type host, which measured
+Keryx the same as 50) send a fixed-seed sequence of 1,024 requests over that many request types through each library's generic entry point,
+from one project per library and size (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written with the classes by
+`test/benchmark-subjects/GenerateDispatchScale.cs`, which CI also runs with `-- --check`, failing also on files, folders and `Keryx.slnx`
+entries in the subject folders it does not write), against a hand-written dispatch of Keryx's shape as the floor; `--verify` also runs the
+whole sequence and checks that every call reaches its own request type's handler (`Probe.TakeLastHandler`) and each handler's hits;
+ZeroAlloc.Mediator, whose `IMediator` has a `Send` overload per request type and no generic one, is n/a there, as Immediate.Handlers is
+(owner decision 59, OQ-86); the NativeAOT Dry job's non-zero bytes for some Keryx rows are the benchmark process's floor, not Keryx's code:
+the runtime's finalizer thread trims each `ArrayPool<T>.Shared` the process has used (336 B a pool; 672 B at 20 types, 1,008 B where a
+`FrozenDictionary` adds `ArrayPool<int>`) while BenchmarkDotNet's allocation window is open, so a NativeAOT row's bytes are its GC line's
+less that floor (owner decision 60, OQ-87).
 Measured 2026-11-28 at 5d005c2, class by class under the JIT and then NativeAOT with the README's job and the quiet-machine guard (each
 class that another process overlapped ran again), and again for owner decision 58 (2026-11-29, before and after its change, interleaved),
-whose run the README's table per size shows with both runtimes: Keryx allocates 0 B per call at every size under both, measures 1.10 to 1.32
-times the floor under the JIT up to 100 types and 1.77 at 1,000 (2.15 before decision 58's null check); decision 58 found the rest outside
-the generated code (the caller's resolution of the generic virtual `Send`, and under NativeAOT a call from the arm to a handler ILC did not
-inline; OQ-88), the second because the benchmark handlers called the verification probe, whose body the benchmark builds compiled out but
-not its call. Owner decision 62 (OQ-89, decided) drops the call: ILC now inlines those handlers into Keryx's arms, and under NativeAOT Keryx
-measures 1.15 times the floor at 20 types (4.65 against 13.2 ns before, in an adjacent pair) and 0.90 to 0.99 times above the threshold
-(inline dispatch sections, which measured faster under NativeAOT while the probe call was there, are rejected for both runtimes by owner
-decision 66, OQ-90, decided 2026-11-30: re-measured for owner decision 63 at dccae16, they are slower than the arms under NativeAOT, 4.84
-against 4.46 and 4.49 ns at 20 types and 5.6 against 2.6 to 2.9 ns in the comparison host's generic `Send` (`SendSyncDepth0` and
-`SendSyncDepth8`), because ILC builds each inlined core's result in a zeroed stack frame, and under the JIT in those two, while at 20
+whose run the README's table per size shows with both runtimes: Keryx allocates 0 B per call at every size under both, measures 1.14 and
+1.32 times the floor under the JIT at 20 and 50 types and 1.77 at 1,000 (2.15 before decision 58's null check); decision 58 found the rest
+outside the generated code (the caller's resolution of the generic virtual `Send`, and under NativeAOT a call from the arm to a handler ILC
+did not inline; OQ-88), the second because the benchmark handlers called the verification probe, whose body the benchmark builds compiled
+out but not its call. Owner decision 62 (OQ-89, decided) drops the call: ILC now inlines those handlers into Keryx's arms, and under
+NativeAOT Keryx measures 1.15 times the floor at 20 types (4.65 against 13.2 ns before, in an adjacent pair) and 0.99 and 0.98 times above
+the threshold (inline dispatch sections, which measured faster under NativeAOT while the probe call was there, are rejected for both
+runtimes by owner decision 66, OQ-90, decided 2026-11-30: re-measured for owner decision 63 at dccae16, they are slower than the arms under
+NativeAOT, 4.84 against 4.46 and 4.49 ns at 20 types and 5.6 against 2.6 to 2.9 ns in the comparison host's generic `Send` (`SendSyncDepth0`
+and `SendSyncDepth8`), because ILC builds each inlined core's result in a zeroed stack frame, and under the JIT in those two, while at 20
 types under the JIT they measure as the arms; no `PublishAot` variant, which BenchmarkDotNet's NativeAOT toolchain would not have measured
-since it sets `PublishAot` only in its generated project, not in the subjects it references; the generated code is unchanged); from 20
-types (type-pattern switch) to 50 (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to 20.9 ns under
-NativeAOT (Keryx 4.41 to 12.0 and 4.65 to 20.8 ns), and since these sizes change the shape and the number of types together they do not
-show how much of that step is the shape; Keryx's is the fastest generic entry point at every size under the JIT and at 20, 100 and 1,000
-types under NativeAOT, and at 50 types under NativeAOT it measures what Mediator singleton's does (20.8 against 20.9 ns, in the adjacent
-re-pair), which was faster there before decision 62 (21.1 against 32.8 ns). Decisions 54, 58, 62, 63 and 66 are done (63: OQ-90
-re-measured; 66: OQ-90 decided, the arms kept). `SendSyncDepth0.Keryx_Intercepted` (owner decision 61) measures an intercepted
-`IMediator.Send`: since owner decision 65 (OQ-91, decided 2026-11-30) 0.31 and 0.32 ns under the JIT and 1.49 and 1.51 ns under NativeAOT
-(1.90 and 1.89 ns before, in adjacent pairs), against the typed overload's 0.00 and 0.51 ns; the NativeAOT remainder is accepted as a
-matter of ILC's code generation, with no generator change (owner decision 67, OQ-92, decided 2026-11-30).
-The same bodies in every subject, 104 real-world benchmarks that `--verify` counts (373 comparison benchmarks in all with the fan-out and
+since it sets `PublishAot` only in its generated project, not in the subjects it references; the generated code is unchanged); from 20 types
+(type-pattern switch) to 50 (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to 20.9 ns under NativeAOT (Keryx
+4.41 to 12.0 and 4.65 to 20.8 ns), and since these sizes change the shape and the number of types together they do not show how much of that
+step is the shape; Keryx's is the fastest generic entry point at every size under the JIT and at 20 and 1,000 types under NativeAOT, and at
+50 types under NativeAOT it measures what Mediator singleton's does (20.8 against 20.9 ns, in the adjacent re-pair), which was faster there
+before decision 62 (21.1 against 32.8 ns). Decisions 54, 58, 62, 63, 66 and 68 are done (63: OQ-90 re-measured; 66: OQ-90 decided, the arms
+kept; 68, 2026-12-01: the 100-type host and its five subject projects removed, no re-measurement). `SendSyncDepth0.Keryx_Intercepted` (owner
+decision 61) measures an intercepted `IMediator.Send`: since owner decision 65 (OQ-91, decided 2026-11-30) 0.31 and 0.32 ns under the JIT
+and 1.49 and 1.51 ns under NativeAOT (1.90 and 1.89 ns before, in adjacent pairs), against the typed overload's 0.00 and 0.51 ns; the
+NativeAOT remainder is accepted as a matter of ILC's code generation, with no generator change (owner decision 67, OQ-92, decided
+2026-11-30).
+The same bodies in every subject, 104 real-world benchmarks that `--verify` counts (368 comparison benchmarks in all with the fan-out and
 dispatch-scaling ones and `SendSyncDepth0.Keryx_Intercepted`, owner decision 61), the setup
 confirmed by the owner (decision 33, OQ-72) and written in the ADR's Benchmarks section ("Real-world setup rules"); every logging
 behavior and the baseline read the message type's name once per type through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36,

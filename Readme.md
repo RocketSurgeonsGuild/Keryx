@@ -571,7 +571,7 @@ JIT and then under NativeAOT ([below](#nativeaot)), with the settings below, one
 no build, test or benchmark busy on the machine and was watched every 3 s while it ran, to be run again if one started; none did.
 "Decision 37's run" in the notes is the previous full run (2026-11-27, at `3575a50`, on the same machine, before decisions 41 to 46), and
 "decision 32's run" the one before it (`1652e50`). The dispatch-scaling tables come from a later run of those classes alone, for owner
-decision 58 ([below](#send-across-20-50-100-and-1000-request-types)), and the NativeAOT times, in the NativeAOT tables and the
+decision 58 ([below](#send-across-20-50-and-1000-request-types)), and the NativeAOT times, in the NativeAOT tables and the
 dispatch-scaling NativeAOT columns, from a NativeAOT run of every class for owner decision 62 (2026-11-29 and 30, at `68f4e36` with the
 verification probe's calls removed from the benchmark builds; [below](#nativeaot)).
 
@@ -900,10 +900,10 @@ with 100 the direct call measures 197 ns and Keryx 272 and 277 ns, against Media
 path's 291 ns. Every subject allocates 0 B except ZeroAlloc.Mediator's `IMediator` (600, 1,200 and 2,400 B) and MediatR (6,944, 13,472
 and 26,512 B).
 
-### Send across 20, 50, 100 and 1,000 request types
+### Send across 20, 50 and 1,000 request types
 
-`DispatchScale20`, `DispatchScale50`, `DispatchScale100` and `DispatchScale1000` (owner decision 54) send through each library's generic
-entry point in a host with that many request types, each a `sealed record` with its own synchronous handler and the same handler body,
+`DispatchScale20`, `DispatchScale50` and `DispatchScale1000` (owner decisions 54 and 68) send through each library's generic entry
+point in a host with that many request types, each a `sealed record` with its own synchronous handler and the same handler body,
 so only the dispatch differs. Requests only: no streams, notifications or behaviors. Each call sends the next of 1,024 requests from a
 sequence generated in setup from a fixed seed (every type once, random picks over the types for the rest, shuffled), the same sequence
 for every library at a given size, so the branch predictor cannot learn one target; the times are per call, from the long-lived scope
@@ -911,7 +911,7 @@ for every library at a given size, so the branch predictor cannot learn one targ
 size is a compilation of its own per library (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written by
 `test/benchmark-subjects/GenerateDispatchScale.cs`), since the dispatch a generator writes depends on how many requests there are:
 Keryx's generic `Send` tests a type pattern per sealed request type up to 32 types (`DispatchThreshold`) and above that looks the type
-up in a `FrozenDictionary<Type, int>` and jumps on the index, so 20 is below the threshold and 50, 100 and 1,000 are above it. Mediator
+up in a `FrozenDictionary<Type, int>` and jumps on the index, so 20 is below the threshold and 50 and 1,000 are above it. Mediator
 looks the request's handler wrapper up in a `FrozenDictionary<Type, object>` at every size, and MediatR in a `ConcurrentDictionary`. The
 subjects are Keryx's `IMediator`, Mediator's `IMediator` scoped and singleton and MediatR's `IMediator`. The floor is a hand-written
 dispatch, unlike the single typed direct call in the other tables: a static `Send(object)` per
@@ -922,7 +922,7 @@ n/a here: neither has a generic entry point (ZeroAlloc.Mediator's `IMediator` ha
 time), so a request whose type is known only at run time, as every request of the sequence is, cannot be sent through either without a
 dispatch the caller writes (owner decision 59, open-questions OQ-86).
 
-These four classes were measured in a run of their own, after the tables above, for owner decision 58 (open-questions OQ-88), which
+These classes were measured in a run of their own, after the tables above, for owner decision 58 (open-questions OQ-88), which
 changed Keryx's generic `Send` above (its null check): on 2026-11-29, from two `git worktree` copies of commit `990e62a` on the same
 machine with the same job, one as committed ("before") and one with decision 58's generator change ("after", whose `--verify` passed under
 the JIT first), each class run on the one and then on the other before the next class, under the JIT and then under NativeAOT on its own
@@ -937,11 +937,13 @@ off for the benchmark builds. No NativeAOT pilot failed, so none of these benchm
 that run's "after" runs, every row, since every row ran again. The NativeAOT columns are from a later run, for owner decision 62
 (open-questions OQ-89), which removed the verification probe's calls from the benchmark builds: from two `git worktree` copies of commit
 `68f4e36`, one as committed and one with that change, each class run on the one and then on the other under the same guard, and the
-tables show the changed copy's runs. The 100-type pair ran on 2026-11-29, its two runs 5 minutes apart; the first pairs of the 20, 50
-and 1,000-type classes had measurements 39, 48 and 18 minutes apart, so those classes ran again on the morning of 2026-11-30 as
-adjacent pairs, the two runs of each 3 minutes apart, and the tables show those. The machine was in use and busy with macOS background
-work, so a run counted only when nothing overlapped BenchmarkDotNet's benchmark processes (the build before them excluded). The JIT pairs
-of that step measured the same as before, so the JIT columns stay.
+tables show the changed copy's runs. The first pairs of the 20, 50 and 1,000-type classes had measurements 39, 48 and 18 minutes apart, so
+those classes ran again on the morning of 2026-11-30 as adjacent pairs, the two runs of each 3 minutes apart, and the tables show those. The
+machine was in use and busy with macOS background work, so a run counted only when nothing overlapped BenchmarkDotNet's benchmark processes
+(the build before them excluded). The JIT pairs of that step measured the same as before, so the JIT columns stay. Those runs also measured
+a 100-type host; owner decision 68 (2026-12-01) dropped it from the suite, since Keryx measured the same there as at 50 types under both
+runtimes (12.2 against 12.0 ns under the JIT, 20.6 against 20.8 ns under NativeAOT), and 1,000 types shows how the other libraries scale
+more clearly.
 
 Each cell is the mean time per call and the bytes allocated per call, from BenchmarkDotNet's GC lines (total bytes over operations); the
 ratio is BenchmarkDotNet's, against the floor of the same run. Under NativeAOT the rows with 0 B have GC lines of 672 or 1,008 B over the
@@ -974,17 +976,6 @@ every scenario ([below](#nativeaot)).
 | MediatR 15.0.0, `IMediator` | 117 ns · 262 B | 12.90 | n/a | n/a |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
-100 request types (Keryx's `FrozenDictionary` index switch):
-
-| Subject | JIT | Ratio | NativeAOT | Ratio |
-| --- | ---: | ---: | ---: | ---: |
-| Hand-written dispatch (the floor) | 11.1 ns · 0 B | 1.00 | 23.0 ns · 0 B | 1.00 |
-| **Keryx**, `IMediator` | 12.2 ns · 0 B | 1.10 | 20.6 ns · 0 B | 0.90 |
-| Mediator 3.0.2 scoped, `IMediator` | 140 ns · 64 B | 12.66 | 144 ns · 48 B | 6.25 |
-| Mediator 3.0.2 singleton, `IMediator` | 18.1 ns · 0 B | 1.64 | 36.3 ns · 0 B | 1.58 |
-| MediatR 15.0.0, `IMediator` | 159 ns · 263 B | 14.38 | n/a | n/a |
-| ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
-
 1,000 request types (Keryx's `FrozenDictionary` index switch):
 
 | Subject | JIT | Ratio | NativeAOT | Ratio |
@@ -996,27 +987,27 @@ every scenario ([below](#nativeaot)).
 | MediatR 15.0.0, `IMediator` | 179 ns · 264 B | 13.69 | n/a | n/a |
 | ZeroAlloc.Mediator 7.0.1, `IMediator` (no generic entry point) | n/a | n/a | n/a | n/a |
 
-- **Where the threshold sits.** `DispatchThreshold` is 32, so the 20-type host is the type-pattern switch and the 50, 100 and 1,000-type
-  hosts are the index switch, for Keryx and for the floor, which has Keryx's shape at each size. From 20 types (type switch) to 50
-  (index switch) the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to 20.9 ns under NativeAOT, and Keryx from 4.41 to
-  12.0 ns and from 4.65 to 20.8 ns. These sizes change the shape and the number of types together, so they do not show how much of the
-  step is the shape: Mediator singleton, the same `FrozenDictionary` lookup at every size, also goes from 16.4 to 17.4 ns under the JIT
-  and from 16.3 to 20.9 ns under NativeAOT. From 50 to 1,000 types (20 times as many) the floor measures 9.10, 11.1 and 13.1 ns under
-  the JIT and 20.9, 23.0 and 24.7 ns under NativeAOT, and Keryx 12.0, 12.2 and 23.1 ns and 20.8, 20.6 and 24.1 ns. These sizes do
-  not show at what count between 20 and 50 the two shapes cost the same; that was not measured here. The floor's 3.87 ns at 20 types is
-  partly the branch predictor learning the 1,024-request sequence, which repeats: with 65,536 requests over the same 20 types (a probe,
-  OQ-88) the floor measured 9.6 ns under the JIT and 9.7 ns under NativeAOT.
-- **Keryx** allocates 0 B per call at every size under both runtimes. Under the JIT it measures 1.10 to 1.32 times the floor up to 100
-  types (0.5 to 2.9 ns more) and 1.77 times at 1,000 types (23.1 against 13.1 ns). Under NativeAOT it measures 1.15 times the floor at
-  20 types (4.65 against 4.03 ns) and 0.90 to 0.99 times above the threshold. Until owner decision 62 it measured 9 to 13 ns above the
-  floor at every size under NativeAOT; owner decision 58 (OQ-88) looked for where that time went, with disassembly of both runtimes' code
-  and hand-written dispatches that add one of Keryx's steps at a time (in the same process, with the same sequence):
+- **Where the threshold sits.** `DispatchThreshold` is 32, so the 20-type host is the type-pattern switch and the 50 and 1,000-type hosts
+  are the index switch, for Keryx and for the floor, which has Keryx's shape at each size. From 20 types (type switch) to 50 (index switch)
+  the floor goes from 3.87 to 9.10 ns under the JIT and from 4.03 to 20.9 ns under NativeAOT, and Keryx from 4.41 to 12.0 ns and from 4.65
+  to 20.8 ns. These sizes change the shape and the number of types together, so they do not show how much of the step is the shape: Mediator
+  singleton, the same `FrozenDictionary` lookup at every size, also goes from 16.4 to 17.4 ns under the JIT and from 16.3 to 20.9 ns under
+  NativeAOT. From 50 to 1,000 types (20 times as many) the floor goes from 9.10 to 13.1 ns under the JIT and from 20.9 to 24.7 ns under
+  NativeAOT, and Keryx from 12.0 to 23.1 ns and from 20.8 to 24.1 ns. These sizes do not show at what count between 20 and 50 the two shapes
+  cost the same; that was not measured here. The floor's 3.87 ns at 20 types is partly the branch predictor learning the 1,024-request
+  sequence, which repeats: with 65,536 requests over the same 20 types (a probe, OQ-88) the floor measured 9.6 ns under the JIT and 9.7 ns
+  under NativeAOT.
+- **Keryx** allocates 0 B per call at every size under both runtimes. Under the JIT it measures 1.14 times the floor at 20 types and 1.32 at
+  50 (0.5 and 2.9 ns more) and 1.77 times at 1,000 types (23.1 against 13.1 ns). Under NativeAOT it measures 1.15 times the floor at 20
+  types (4.65 against 4.03 ns) and 0.99 and 0.98 times above the threshold. Until owner decision 62 it measured 9 to 13 ns above the floor
+  at every size under NativeAOT; owner decision 58 (OQ-88) looked for where that time went, with disassembly of both runtimes' code and
+  hand-written dispatches that add one of Keryx's steps at a time (in the same process, with the same sequence):
     - **The null check** (changed). At 1,000 types neither the JIT nor ILC inlined `ArgumentNullException.ThrowIfNull(request)` into
-      the generic `Send` (up to 100 types both did), so every `Send` called it. The generated `Send` now checks with an `if` and throws
+      the generic `Send` (at 20 and 50 types both did), so every `Send` called it. The generated `Send` now checks with an `if` and throws
       the same exception from a helper. In the interleaved run Keryx went from 27.6 to 23.1 ns under the JIT at 1,000 types (2.15 to
       1.77 times the floor); the other sizes, whose machine code did not change on the path a request takes, and NativeAOT, where the call
-      measured nothing, stayed within noise (JIT 4.92, 10.5 and 11.5 ns before, 4.41, 12.0 and 12.2 ns after; NativeAOT, with the probe
-      call below still there, 13.3, 33.8, 34.8 and 36.9 ns before, 13.2, 32.8, 33.9 and 36.0 ns after).
+      measured nothing, stayed within noise (JIT 4.92 and 10.5 ns before, 4.41 and 12.0 ns after; NativeAOT, with the probe call below
+      still there, 13.3, 33.8 and 36.9 ns before, 13.2, 32.8 and 36.0 ns after, at 20, 50 and 1,000 types).
     - **The interface call** (outside the generated code). `IMediator.Send<TResponse>` is a generic virtual method, so the caller
       resolves it through the runtime's cache on every call: under the JIT a helper call (the call site is not devirtualized), under
       NativeAOT `GVMLookupForSlot`. Calling the mediator's class directly instead saved 1.6 ns at 20 types and 2.4 ns at 1,000 under the
@@ -1029,37 +1020,36 @@ every scenario ([below](#nativeaot)).
       called the verification probe (empty in the benchmark builds, but a call), so under NativeAOT `Send` called the arm and the arm
       called the handler: a hand-written dispatch with that extra hop measured 7.8 ns more than the floor at 20 types and 10 ns more at
       1,000 (8.6 and 11.6 ns under the JIT). The benchmark builds now drop the probe's calls, ILC inlines every handler into its arm, and
-      in adjacent before/after pairs Keryx went from 13.2 to 4.65 ns at 20 types and from 33.5, 33.4 and 35.9 ns to 20.8, 20.6 and
-      24.1 ns at 50, 100 and 1,000 types (the floor 4.03, 20.9, 23.0 and 24.7 ns after). A handler ILC does not inline (an `async` one,
-      or one that does real work) still pays the arm's call. Arms written inline in `Send` instead (with `Unsafe.BitCast`, no
-      address-taken local) were measured and not shipped, for either runtime (owner decision 66, OQ-90): with inline sections ILC inlines
-      each core into `Send` and builds every inlined result in a stack frame of `Send` that it zeroes on every call, and in interleaved
-      pairs the inline shape measured 4.84 ns against the arms' 4.46 and 4.49 ns at 20 types under NativeAOT, and 5.6 against 2.6 to 2.9
-      ns for the comparison host's generic `Send` in `SendSyncDepth0` and `SendSyncDepth8` there (3.9 to 4.6 against 2.5 to 3.0 ns under
-      the JIT); at 20 types under the JIT it measured as the arms.
+      in adjacent before/after pairs Keryx went from 13.2 to 4.65 ns at 20 types and from 33.5 and 35.9 ns to 20.8 and 24.1 ns at 50 and
+      1,000 types (the floor 4.03, 20.9 and 24.7 ns after). A handler ILC does not inline (an `async` one, or one that does real work) still
+      pays the arm's call. Arms written inline in `Send` instead (with `Unsafe.BitCast`, no address-taken local) were measured and not
+      shipped, for either runtime (owner decision 66, OQ-90): with inline sections ILC inlines each core into `Send` and builds every
+      inlined result in a stack frame of `Send` that it zeroes on every call, and in interleaved pairs the inline shape measured 4.84 ns
+      against the arms' 4.46 and 4.49 ns at 20 types under NativeAOT, and 5.6 against 2.6 to 2.9 ns for the comparison host's generic `Send`
+      in `SendSyncDepth0` and `SendSyncDepth8` there (3.9 to 4.6 against 2.5 to 3.0 ns under the JIT); at 20 types under the JIT it measured
+      as the arms.
     - **Code layout.** At 1,000 types an exact copy of the floor's code measured 3.0 ns slower than the floor itself under the JIT
       (17.2 against 14.2 ns), so differences of a few nanoseconds at that size are partly where the code lands.
   With the 65,536-request sequence, where the predictor cannot learn the order, Keryx measured 9.4 ns under the JIT against the floor's
   9.6 ns, and 20.0 ns under NativeAOT against 9.7 ns while the extra call was there (not measured since). What is left under NativeAOT
   at 20 types, 0.6 ns, is the interface call, as under the JIT; why Keryx measured below the floor above the threshold was not
   investigated (the code layout note above applies). Keryx's is the fastest generic entry point at every size under the JIT, and under
-  NativeAOT at 20, 100 and 1,000 types (4.65 against Mediator singleton's 16.3, 20.6 against 36.3, 24.1 against 85.2 ns); at 50 types
-  it measures as Mediator singleton's does (20.8 against 20.9 ns), which measured faster than Keryx's there before decision 62.
-- **Mediator 3.0.2** looks up a `FrozenDictionary` at every size. Singleton measures 16.4, 17.4, 18.1 and 32.7 ns under the JIT and
-  16.3, 20.9, 36.3 and 85.2 ns under NativeAOT (at 50 types it equals the floor there, 20.9 ns), 0 B. Scoped allocates 64 B per call
-  under the JIT and 48 B under NativeAOT at every size and grows from 70.8 to 228 ns (JIT) and from 90.7 to 295 ns (NativeAOT) between
-  20 and 1,000 types.
-- **MediatR 15.0.0** grows from 70.3 to 179 ns between 20 and 1,000 types, 12.90 to 18.18 times the floor, and allocates 260.8, 262,
-  263.3 and 263.9 B per call at 20, 50, 100 and 1,000 types (exact, from the GC lines).
+  NativeAOT at 20 and 1,000 types (4.65 against Mediator singleton's 16.3, 24.1 against 85.2 ns); at 50 types it measures as Mediator
+  singleton's does (20.8 against 20.9 ns), which measured faster than Keryx's there before decision 62.
+- **Mediator 3.0.2** looks up a `FrozenDictionary` at every size. Singleton measures 16.4, 17.4 and 32.7 ns under the JIT and 16.3, 20.9 and
+  85.2 ns under NativeAOT (at 50 types it equals the floor there, 20.9 ns), 0 B. Scoped allocates 64 B per call under the JIT and 48 B under
+  NativeAOT at every size and grows from 70.8 to 228 ns (JIT) and from 90.7 to 295 ns (NativeAOT) between 20 and 1,000 types.
+- **MediatR 15.0.0** grows from 70.3 to 179 ns between 20 and 1,000 types, 12.90 to 18.18 times the floor, and allocates 260.8, 262 and
+  263.9 B per call at 20, 50 and 1,000 types (exact, from the GC lines).
 - **ZeroAlloc.Mediator 7.0.1** is n/a, as Immediate.Handlers is: it has no generic entry point (above). The run at `5d005c2` (decision
   54's) measured it behind the floor's hand-written dispatch, its typed `IMediator` overload in each arm; that row and its subject
   projects were removed afterwards (owner decision 59, OQ-86).
-- At 50 types and above the floor's and Keryx's rows have a standard deviation of 2.6 to 6.2% of the mean (under 2% at 20 types), and
+- At 50 and 1,000 types the floor's and Keryx's rows have a standard deviation of 2.6 to 6.0% of the mean (under 2% at 20 types), and
   runs of the same code move by more: under the JIT the two `DispatchScale50` runs of this run measured the floor at 9.89 and 9.10 ns
-  and Keryx at 10.5 and 12.0 ns (before and after decision 58, whose JIT code on a request's path is the same at 20, 50 and 100 types,
-  where it was compared). Two more interleaved pairs of that class measured Keryx at 10.4 and 11.6 ns and at 10.7 and 9.92 ns (the
-  floor 9.10 and 9.32, 8.61 and 9.71 ns), so after the change it measured 9.92 to 12.0 ns over three runs and before it 10.4 to 10.7 ns,
-  0.6 ns slower on average with the same code at other addresses (OQ-88). Compare those rows to within a nanosecond or two.
+  and Keryx at 10.5 and 12.0 ns (before and after decision 58, whose JIT code on a request's path is the same at 20 and 50 types, where it
+  was compared). Two more interleaved pairs of that class measured Keryx at 10.4 and 11.6 ns and at 10.7 and 9.92 ns (the floor 9.10 and
+  9.32, 8.61 and 9.71 ns), so after the change it measured 9.92 to 12.0 ns over three runs and before it 10.4 to 10.7 ns, 0.6 ns slower on
+  average with the same code at other addresses (OQ-88). Compare those rows to within a nanosecond or two.
 
 Run them on their own with `--filter '*Comparison.DispatchScale*'` (and `--runtimes nativeaot10.0` for NativeAOT); each class took about
 70 s under the JIT and 120 to 130 s under NativeAOT in this run, which builds a native executable per class.
@@ -1090,7 +1080,7 @@ A library that cannot run under NativeAOT is n/a there, with the reason found by
 every scenario**. With the suite's behaviors, `AddMediatR` throws at startup (`AddOpenStreamBehavior`: "StreamPass1`2 must implement
 MediatR.IStreamPipelineBehavior`2"), and without any behaviors the container cannot construct MediatR's `Mediator`; MediatR.dll also
 produces trim and AOT warnings (IL2104, IL3053). Every other subject runs every scenario it runs under the JIT, and `--verify` checks them
-in a NativeAOT build of the suite (334 benchmarks pass, MediatR's 39 are listed as n/a). The setup is recorded in
+in a NativeAOT build of the suite (330 benchmarks pass, MediatR's 38 are listed as n/a). The setup is recorded in
 [open-questions.md](docs/adr/open-questions.md) ("NativeAOT benchmark run").
 
 Each cell is the JIT time and the NativeAOT time, then the bytes allocated (both, when they differ). Read the NativeAOT numbers with
@@ -1116,7 +1106,7 @@ four things in mind:
   in that step's adjacent pairs the direct call's synchronous `Send` went from 1.38 to 0.49 ns at depths 0 and 8, Keryx's typed one
   from 1.44 to 0.56 ns at depth 0 (1.43 and 1.45 ns at depth 8) and its `IMediator` one from 3.22 to 2.73 ns at depth 0 and from 3.22
   to 2.86 ns at depth 8, Immediate.Handlers from 20.8 to 18.7 ns and from 24.8 to 23.2 ns, and Keryx's dispatch-scaling rows lost their
-  extra call ([above](#send-across-20-50-100-and-1000-request-types)); every other row of the six classes measured both ways
+  extra call ([above](#send-across-20-50-and-1000-request-types)); every other row of the six classes measured both ways
   (`SendSyncDepth0` and `8`, `PublishTo1`, `RealWorldPing`, `RealWorldBehaviors`, `StreamDepth0`) stayed within its run-to-run spread,
   for every library. Decision 32's run had the whole probe under NativeAOT: each handler and behavior
   call carried a field load and a branch, so Keryx's typed `Send` grew from 1.59 to 2.67 ns between depth 0 and depth 8 and its
@@ -1230,7 +1220,7 @@ Publish to 25, 50 and 100 synchronous handlers:
 | ZeroAlloc.Mediator 7.0.1, `IMediator` | 283 ns → 750 ns · 600 B | 619 ns → 1,716 ns · 1,200 B | 1,205 ns → 3,645 ns · 2,400 B |
 
 The dispatch-scaling classes' NativeAOT rows are in their own tables, beside the JIT rows
-([above](#send-across-20-50-100-and-1000-request-types)).
+([above](#send-across-20-50-and-1000-request-types)).
 
 Real-world requests (`Ping`, from the long-lived scope and per request, the behavior pair and the SQLite query):
 

@@ -55,7 +55,8 @@ owner the same day (decision 62: the benchmark builds drop the verification prob
 "Hosts intercept their own calls" (owner decision 61, 2026-11-29) comes after OQ-89; OQ-91 was raised while implementing it.
 OQ-90, re-measured for owner decision 63 and decided by the owner on 2026-11-30 (decision 66: the arms stay, on both runtimes), follows,
 then OQ-91, decided by the owner the same day (decision 65: the interceptors inline, their fallback in a helper); OQ-92, raised while
-implementing it and decided by the owner the same day (decision 67: the NativeAOT gap is accepted), comes last.
+implementing it and decided by the owner the same day (decision 67: the NativeAOT gap is accepted), follows. "Dispatch-scaling sizes"
+(owner decision 68, 2026-12-01: the 100-type host dropped) comes last.
 
 ## Open
 
@@ -3847,6 +3848,9 @@ Folded into the ADR (status, twenty-eighth amendment, and the twenty-fifth's not
 brief (Benchmarks), the README ("Send across 20, 50, 100 and 1,000 request types": the subjects, the four tables and the notes; the
 NativeAOT section's `--verify` count) and whats-left.md. No term changes (CONTEXT.md has no dispatch-scaling term).
 
+**Update** (2026-12-01, owner decision 68): the suite now measures 20, 50 and 1,000 request types; the 100-type host and its subject
+projects are gone ("Dispatch-scaling sizes", at the end). The text above is the record of the four-size suite.
+
 ### OQ-87: What allocates the NativeAOT benchmark process's per-iteration floor is not known (2026-11-28)
 
 Raised by the review of owner decision 54's code. The NativeAOT Dry job reported 720 B for `DispatchScale1000.Keryx_Generic` (0 B for
@@ -4141,6 +4145,9 @@ notification), the shape whose cold block made the JIT save and restore a regist
   `KeryxHost55`, a count of its notification types that included `Padding.cs` (32, behind `KERYX_DISPATCH_PADDING`) and
   `ContextPadding.cs` (13, behind `KERYX_CONTEXT_PADDING`), neither of which the harness built; the first version of this update and
   commit `dbb35b1` repeated that count as "20, 40 and 55 types".
+
+**Update** (2026-12-01, owner decision 68): the 100-type host is no longer in the suite ("Dispatch-scaling sizes", at the end); the
+measurements above at 100 types are kept as the record, and the README's tables are now 20, 50 and 1,000 types.
 
 ### OQ-89: The verification probe's call still keeps ILC from inlining the benchmark handlers (2026-11-29)
 
@@ -4632,3 +4639,22 @@ against 0.00 ns, as before the change).
 - **Folded** into the ADR (status, the thirty-fifth amendment's sentence on the gap and a thirty-sixth amendment; Mediator, the
   interceptors paragraph's measured sentence; Benchmarks, the intercepted row's last sentence), the README (the note on the synchronous
   `Send` tables' intercepted row), handoff.md, whats-left.md and OQ-91 (a line). No term changes.
+
+### Dispatch-scaling sizes (2026-12-01)
+
+Owner decision 68 (2026-12-01: "Drop 100, keep 1,000"): the dispatch-scaling benchmarks measure hosts with 20, 50 and 1,000 request
+types. 20 is below `DispatchThreshold` (32), 50 just above it, and 1,000 is the stress point: Keryx's largest ratio to the floor under the
+JIT (1.77 times) and where decision 58's `ThrowIfNull` cost showed (OQ-88). The 100-type host told nothing the 50-type one does not:
+Keryx measured the same at both under both runtimes (JIT 12.0 and 12.2 ns, NativeAOT 20.8 and 20.6 ns, in the README's runs), and
+1,000 types shows how the other libraries scale more clearly.
+
+- **Removed:** `DispatchScale100` and the five `Keryx.Benchmarks.Dispatch100.*` subject projects (Baseline, KeryxHost, MediatorScoped,
+  MediatorSingleton, MediatRHandlers). `GenerateDispatchScale.cs` generates 20, 50 and 1,000 only, so its output
+  (`DispatchScaleSubjects.props`, `Comparison/DispatchScaleBenchmarks.cs`) and `Keryx.slnx` no longer list them, and its `--check` would
+  report a leftover `Dispatch100` folder or `Keryx.slnx` entry. `Verification.Scenarios` drops the class; `--verify` counts 368
+  comparison benchmarks under the JIT (373 before).
+- **Measured:** nothing. The README's 20, 50 and 1,000-type tables keep their numbers; its notes that quoted the 100-type column now
+  quote the 50 and 1,000-type ones. Earlier entries' 100-type measurements (OQ-86, OQ-87, OQ-88, OQ-89) stay as the record.
+- **Folded** into the ADR (status, a thirty-seventh amendment, and a line on the twenty-fifth; Benchmarks, the scenario list and dispatch
+  scaling), the README ("Send across 20, 50 and 1,000 request types"), handoff.md, whats-left.md, the CI workflow's comment and the
+  benchmark project's comments. No term changes.

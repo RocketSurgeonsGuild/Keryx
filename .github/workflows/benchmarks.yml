@@ -47,8 +47,8 @@ jobs:
                   experimental: true
                   github_token: ${{ secrets.GITHUB_TOKEN }}
             - name: 🧬 Check the generated fan-out and dispatch-scaling subjects
-              # The 25, 50 and 100 handler subjects and scenarios (owner decision 41) and the 20, 50, 100 and 1,000 request type subjects and
-              # scenarios (owner decision 54) are each written by one program; fails when they differ.
+              # The 25, 50 and 100 handler subjects and scenarios (owner decision 41) and the 20, 50 and 1,000 request type subjects and
+              # scenarios (owner decisions 54 and 68) are each written by one program; fails when they differ.
               run: |
                   dotnet run --file test/benchmark-subjects/GenerateFanOut.cs -- --check
                   dotnet run --file test/benchmark-subjects/GenerateDispatchScale.cs -- --check
