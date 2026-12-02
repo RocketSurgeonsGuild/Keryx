@@ -14,11 +14,6 @@ using K50 = Keryx.Benchmarks.Dispatch50.KeryxHost;
 using MR50 = Keryx.Benchmarks.Dispatch50.MediatRHandlers;
 using MS50 = Keryx.Benchmarks.Dispatch50.MediatorScoped;
 using MSi50 = Keryx.Benchmarks.Dispatch50.MediatorSingleton;
-using B100 = Keryx.Benchmarks.Dispatch100.Baseline;
-using K100 = Keryx.Benchmarks.Dispatch100.KeryxHost;
-using MR100 = Keryx.Benchmarks.Dispatch100.MediatRHandlers;
-using MS100 = Keryx.Benchmarks.Dispatch100.MediatorScoped;
-using MSi100 = Keryx.Benchmarks.Dispatch100.MediatorSingleton;
 using B1000 = Keryx.Benchmarks.Dispatch1000.Baseline;
 using K1000 = Keryx.Benchmarks.Dispatch1000.KeryxHost;
 using MR1000 = Keryx.Benchmarks.Dispatch1000.MediatRHandlers;
@@ -129,64 +124,6 @@ public class DispatchScale50 : DispatchScaleBenchmark
 
     [Benchmark(Baseline = true)]
     public ValueTask<int> Baseline() => B50.Handlers.Send(_baseline[Next()]);
-
-    [Benchmark]
-    public ValueTask<int> Keryx_Generic() => _keryxMediator.Send(_keryx[Next()]);
-
-    [Benchmark]
-    public ValueTask<int> MediatorScoped_Generic() => _mediatorScopedMediator.Send(_mediatorScoped[Next()]);
-
-    [Benchmark]
-    public ValueTask<int> MediatorSingleton_Generic() => _mediatorSingletonMediator.Send(_mediatorSingleton[Next()]);
-
-    [Benchmark]
-    public Task<int> MediatR_Generic() => _mediatrMediator.Send(_mediatr[Next()]);
-}
-
-/// <summary>
-///     <c>Send</c> of the next of 1,024 requests over 100 request types, a synchronous handler each, through each library's generic entry
-///     point: above Keryx's <c>DispatchThreshold</c> (32), so Keryx's generic <c>Send</c> is the <c>FrozenDictionary</c> index switch.
-///     The baseline is the hand-written dispatch of the same shape calling the handlers directly (the floor). ZeroAlloc.Mediator and
-///     Immediate.Handlers have no generic entry point and are n/a (owner decision 59, OQ-86).
-/// </summary>
-[Expect(Result = DispatchSequence.Result, Hits = 1)]
-public class DispatchScale100 : DispatchScaleBenchmark
-{
-    private object[] _baseline = null!;
-    private IRequest<int>[] _keryx = null!;
-    private Mediator.IRequest<int>[] _mediatorScoped = null!;
-    private Mediator.IRequest<int>[] _mediatorSingleton = null!;
-    private MediatR.IRequest<int>[] _mediatr = null!;
-    private IMediator _keryxMediator = null!;
-    private Mediator.IMediator _mediatorScopedMediator = null!;
-    private Mediator.IMediator _mediatorSingletonMediator = null!;
-    private MediatR.IMediator _mediatrMediator = null!;
-
-    internal override int Size => 100;
-
-    private protected override void ResolveDispatch(Subjects subjects)
-    {
-        _baseline = Sequence(B100.Requests.Create);
-        _keryx = Sequence(K100.Requests.Create);
-        _mediatorScoped = Sequence(MS100.Requests.Create);
-        _mediatorSingleton = Sequence(MSi100.Requests.Create);
-        _mediatr = Sequence(MR100.Requests.Create);
-        _keryxMediator = subjects.Dispatch(Library.KeryxDispatch, K100.KeryxDispatchSetup.AddKeryxDispatchBenchmarks(new ServiceCollection()))
-           .GetRequiredService<IMediator>();
-        _mediatorScopedMediator = subjects.Dispatch(Library.MediatorScopedDispatch, MS100.MediatorScopedDispatchSetup.AddMediatorScopedDispatchBenchmarks(new ServiceCollection()))
-           .GetRequiredService<Mediator.IMediator>();
-        // A singleton, resolved from the root as an application would.
-        _ = subjects.Dispatch(Library.MediatorSingletonDispatch, MSi100.MediatorSingletonDispatchSetup.AddMediatorSingletonDispatchBenchmarks(new ServiceCollection()));
-        _mediatorSingletonMediator = subjects.Root(Library.MediatorSingletonDispatch).GetRequiredService<Mediator.IMediator>();
-        if (!NativeAot.Skips(Library.MediatRDispatch))
-        {
-            _mediatrMediator = subjects.Dispatch(Library.MediatRDispatch, MR100.MediatRDispatchSetup.AddMediatRDispatchBenchmarks(new ServiceCollection()))
-               .GetRequiredService<MediatR.IMediator>();
-        }
-    }
-
-    [Benchmark(Baseline = true)]
-    public ValueTask<int> Baseline() => B100.Handlers.Send(_baseline[Next()]);
 
     [Benchmark]
     public ValueTask<int> Keryx_Generic() => _keryxMediator.Send(_keryx[Next()]);

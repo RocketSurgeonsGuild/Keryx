@@ -78,11 +78,6 @@
     <File Path="test/benchmark-subjects/GenerateFanOut.cs" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Baseline/Keryx.Benchmarks.Baseline.csproj" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Common/Keryx.Benchmarks.Common.csproj" />
-    <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch100.Baseline/Keryx.Benchmarks.Dispatch100.Baseline.csproj" />
-    <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch100.KeryxHost/Keryx.Benchmarks.Dispatch100.KeryxHost.csproj" />
-    <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch100.MediatorScoped/Keryx.Benchmarks.Dispatch100.MediatorScoped.csproj" />
-    <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch100.MediatorSingleton/Keryx.Benchmarks.Dispatch100.MediatorSingleton.csproj" />
-    <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch100.MediatRHandlers/Keryx.Benchmarks.Dispatch100.MediatRHandlers.csproj" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch1000.Baseline/Keryx.Benchmarks.Dispatch1000.Baseline.csproj" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch1000.KeryxHost/Keryx.Benchmarks.Dispatch1000.KeryxHost.csproj" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.Dispatch1000.MediatorScoped/Keryx.Benchmarks.Dispatch1000.MediatorScoped.csproj" />

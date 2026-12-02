@@ -24,7 +24,6 @@ internal static class Verification
     /// </summary>
     public static readonly IReadOnlyList<Scenario> Scenarios =
     [
-        Scenario.Of<DispatchScale100>(),
         Scenario.Of<DispatchScale1000>(),
         Scenario.Of<DispatchScale20>(),
         Scenario.Of<DispatchScale50>(),
