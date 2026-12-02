@@ -1,4 +1,4 @@
-// Writes the dispatch-scaling benchmark subjects (owner decision 54): hosts with 20, 50, 100 and 1,000 distinct sealed request types, each
+// Writes the dispatch-scaling benchmark subjects (owner decision 54): hosts with 20, 50 and 1,000 distinct sealed request types, each
 // with its own synchronous handler doing the same work (Value * 2), so only the dispatch differs. Every size is its own compilation per
 // library (test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*), because what a source generator emits depends on how many requests
 // the assembly has (Keryx: a type-pattern switch up to DispatchThreshold, 32, a FrozenDictionary index switch above it). ZeroAlloc.Mediator
@@ -12,7 +12,9 @@
 // those. Either way it fails when Keryx.slnx misses a subject project or lists a Dispatch project the script does not write.
 using System.Text;
 
-int[] sizes = [20, 50, 100, 1000];
+// 20 is below Keryx's DispatchThreshold (32), 50 just above it and 1,000 the stress point. Owner decision 68 dropped 100: Keryx measured the
+// same at 50 and 100 on both runtimes.
+int[] sizes = [20, 50, 1000];
 var check = args is ["--check"];
 if (args.Length > 0 && !check)
 {

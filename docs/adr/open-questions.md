@@ -16,8 +16,8 @@ reference to OQ-1 to OQ-92, or to one of those entries' headings, is to an entry
 "open-questions-v1". This file keeps the **Open** section and the entries decided after v0.1.0, and numbering continues here, from
 OQ-93. They were split on 2026-12-01, when this file outgrew the 500 KB limit of the pre-commit large-files check.
 
-"Static containers and instance handler classes" (owner decisions 69 to 81, 2026-12-01) is the first entry decided after
-v0.1.0; OQ-93 to OQ-104 were raised while writing those decisions into the ADR, OQ-105 while implementing static containers,
+"Dispatch-scaling sizes" (owner decision 68, 2026-12-01) and "Static containers and instance handler classes" (owner decisions 69 to
+81, 2026-12-01) were decided after v0.1.0; OQ-93 to OQ-104 were raised while writing the latter decisions into the ADR, OQ-105 while implementing static containers,
 OQ-106 to OQ-108 while implementing instance handler classes, and OQ-109 to OQ-111 while implementing disposal, lazy publish
 construction, KRX027 and the code fixes, which also closed OQ-106 and OQ-107 (Decided, below).
 
@@ -400,6 +400,25 @@ constructor injection' both ways)".
 
 ## Decided
 
+### Dispatch-scaling sizes (2026-12-01)
+
+Owner decision 68 (2026-12-01: "Drop 100, keep 1,000"): the dispatch-scaling benchmarks measure hosts with 20, 50 and 1,000 request
+types. 20 is below `DispatchThreshold` (32), 50 just above it, and 1,000 is the stress point: Keryx's largest ratio to the floor under the
+JIT (1.77 times) and where decision 58's `ThrowIfNull` cost showed (OQ-88). The 100-type host told nothing the 50-type one does not:
+Keryx measured the same at both under both runtimes (JIT 12.0 and 12.2 ns, NativeAOT 20.8 and 20.6 ns, in the README's runs), and
+1,000 types shows how the other libraries scale more clearly.
+
+- **Removed:** `DispatchScale100` and the five `Keryx.Benchmarks.Dispatch100.*` subject projects (Baseline, KeryxHost, MediatorScoped,
+  MediatorSingleton, MediatRHandlers). `GenerateDispatchScale.cs` generates 20, 50 and 1,000 only, so its output
+  (`DispatchScaleSubjects.props`, `Comparison/DispatchScaleBenchmarks.cs`) and `Keryx.slnx` no longer list them, and its `--check` would
+  report a leftover `Dispatch100` folder or `Keryx.slnx` entry. `Verification.Scenarios` drops the class; `--verify` counts 368
+  comparison benchmarks under the JIT (373 before).
+- **Measured:** nothing. The README's 20, 50 and 1,000-type tables keep their numbers; its notes that quoted the 100-type column now
+  quote the 50 and 1,000-type ones. Earlier entries' 100-type measurements (OQ-86, OQ-87, OQ-88, OQ-89) stay as the record.
+- **Folded** into the ADR (status, a thirty-seventh amendment, and a line on the twenty-fifth; Benchmarks, the scenario list and dispatch
+  scaling), the README ("Send across 20, 50 and 1,000 request types"), handoff.md, whats-left.md, the CI workflow's comment and the
+  benchmark project's comments. No term changes.
+
 ### OQ-106: KRX025 for instance handler classes until the disposable scope state exists (2026-12-01)
 
 Owner decision 79 lifts KRX025 for instance handler classes together with a disposable scope state that disposes the handler instances
@@ -500,7 +519,7 @@ JIT and 1.03 to 1.06 ns under NativeAOT, 0 B; an instance handler built by the c
 +24 B, +4.7 ns (JIT) and +5.7 ns (NativeAOT) per scope; a handler resolved from DI once per scope +17.1 and +32.0 ns per scope; a
 transient resolved per call 32 B per `Send`; a class built per call 32 B per `Send` under NativeAOT. Async handlers were not measured.
 
-- **Spec** (this entry's step, docs only): folded into the ADR (status, a thirty-seventh amendment; the decision paragraph; Handlers:
+- **Spec** (this entry's step, docs only): folded into the ADR (status, a thirty-eighth amendment; the decision paragraph; Handlers:
   candidates, rules, classes, the example with both new shapes, a new "Instance handler classes" subsection, Injected parameters;
   Diagnostics: KRX001, KRX002, KRX003, KRX007, KRX013, KRX014 retired, KRX015, KRX016, KRX018, KRX025, KRX034, KRX036, new KRX026 and
   KRX027, the code fixes; Generated pipeline shape; Notifications; Mediator; DI registration; Cross-assembly discovery: manifest, how the

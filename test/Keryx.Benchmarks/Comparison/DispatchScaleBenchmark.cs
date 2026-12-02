@@ -2,11 +2,12 @@ namespace Keryx.Benchmarks.Comparison;
 
 /// <summary>
 ///     The base of the dispatch-scaling scenarios (owner decision 54; DispatchScaleBenchmarks.cs, written by
-///     test/benchmark-subjects/GenerateDispatchScale.cs): hosts with 20, 50, 100 and 1,000 request types, one project per library and size
-///     (test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*), each type with its own synchronous handler doing the same work, so only the
-///     dispatch differs. Every benchmark sends the next request of <see cref="DispatchSequence" />'s sequence through the library's generic
-///     entry point, so the branch predictor cannot learn one target; one request per call, so the times are per call. The derived class
-///     builds its size's containers (<see cref="Subjects.Dispatch" />), which no other scenario builds, and its request arrays, in setup.
+///     test/benchmark-subjects/GenerateDispatchScale.cs): hosts with 20, 50 and 1,000 request types (owner decision 68 dropped 100), one
+///     project per library and size (test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*), each type with its own synchronous handler
+///     doing the same work, so only the dispatch differs. Every benchmark sends the next request of <see cref="DispatchSequence" />'s
+///     sequence through the library's generic entry point, so the branch predictor cannot learn one target; one request per call, so the
+///     times are per call. The derived class builds its size's containers (<see cref="Subjects.Dispatch" />), which no other scenario
+///     builds, and its request arrays, in setup.
 /// </summary>
 public abstract class DispatchScaleBenchmark : ComparisonBenchmark
 {

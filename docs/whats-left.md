@@ -34,7 +34,8 @@ recorded in OQ-88); updated for decision 63 (2026-11-30: the inline dispatch sec
 recommendation; OQ-90 stays open); updated for owner decision 66 (2026-11-30: OQ-90 decided, the arms kept on both runtimes with no
 `PublishAot` variant; comments and docs only); updated for owner decision 65 (2026-11-30: the interceptors inline, their fallback in a
 non-inlined helper; OQ-91 decided, OQ-92 raised); updated for owner decision 67 (2026-11-30: OQ-92 decided, the NativeAOT gap between
-an intercepted `Send` and the typed overload accepted; docs only); updated for owner decisions 69 to 81 (2026-12-01: static containers
+an intercepted `Send` and the typed overload accepted; docs only); updated for owner decision 68 (2026-12-01: the dispatch-scaling
+benchmarks measure 20, 50 and 1,000 request types, the 100-type host removed; no re-measurement); updated for owner decisions 69 to 81 (2026-12-01: static containers
 and instance handler classes written into the ADR; OQ-93 to OQ-104 raised; the implementation is planned below); updated for the
 static containers step (2026-12-01: decisions 69 to 71 implemented; OQ-105 raised); updated for the instance handler step (2026-12-01:
 decisions 72 to 75, 78 and 80 implemented, without disposal, lazy publish construction and KRX027; OQ-106 to OQ-108 raised); updated for
@@ -753,7 +754,7 @@ The owner decided on 2026-12-01 to support two more handler shapes, both additiv
 whose static handler injects services, with a generated nested `Invoker`; KRX014 lifted) and an **instance handler class** (an
 instance `Handle` with constructor injection, built by its pipeline context once per scope and pipeline). The research is in the session
 scratchpad's `instance-handlers.noindex` folder; the decisions are recorded in open-questions.md ("Static containers and instance handler
-classes", at the end) and the design is in the ADR (thirty-seventh amendment; Handlers, Instance handler classes; Diagnostics;
+classes") and the design is in the ADR (thirty-eighth amendment; Handlers, Instance handler classes; Diagnostics;
 Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; Performance contract). The steps of this run, in order:
 
 1. **Spec** (done, docs only): the ADR, open-questions.md (the Decided entry, OQ-93 to OQ-104 Open with their interim choices),
@@ -898,6 +899,19 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
 8. **Docs**: the README (handler shapes, testing, diagnostics table, benchmarks), the samples' READMEs, handoff.md and this file; the
    decisions' Decided entry updated with what shipped.
 
+## Done: the dispatch-scaling sizes are 20, 50 and 1,000 (owner decision 68, 2026-12-01)
+
+The owner dropped the 100-type dispatch-scaling host ("Drop 100, keep 1,000"): Keryx measured the same there as at 50 types under both
+runtimes (JIT 12.2 against 12.0 ns, NativeAOT 20.6 against 20.8 ns), and 1,000 types, Keryx's largest JIT ratio to the floor (1.77),
+shows how the other libraries scale more clearly. `DispatchScale100` and the five `Keryx.Benchmarks.Dispatch100.*` subject projects are
+removed; `GenerateDispatchScale.cs` generates 20, 50 and 1,000 only, and its output (`DispatchScaleSubjects.props`,
+`Comparison/DispatchScaleBenchmarks.cs`), `Keryx.slnx` and `Verification.Scenarios` follow. Nothing was re-measured: the README keeps its
+20, 50 and 1,000-type tables and its notes quote those columns. The ADR (a thirty-seventh amendment; Benchmarks), the README, handoff.md,
+the CI workflow's comment and open-questions ("Dispatch-scaling sizes", Decided) say so. Build and 1,772
+tests pass; `--verify` passes 368 benchmarks under the JIT (net10.0 and net11.0; 373 before) and 330 with 38 n/a in the NativeAOT publish
+(334 and 39 before); both generators' `--check` pass; a Dry job of `*DispatchScale*` under the JIT ran the 15 benchmarks of the three
+classes.
+
 ## Decisions for the owner
 
 OQ-93 to OQ-105 and OQ-108 to OQ-111 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81
@@ -921,6 +935,7 @@ handled, the static clause unchanged), OQ-102 (`required` members; interim: decl
 members; interim: not reported) and OQ-105 (`ExcludeHandler` naming the host's own static container's `Invoker`; interim: as naming the
 container, KRX039 for a request or stream request handler, on each attribute when the container and its `Invoker` both name it).
 
+Decision 68 (the dispatch-scaling sizes: 20, 50 and 1,000) is done (above).
 Decision 67 (OQ-92 decided: the NativeAOT gap accepted) is done (above).
 Decision 65 (OQ-91 decided: the interceptors inline, their fallback in a helper) is done (above).
 Decision 66 (OQ-90 decided: the dispatch arms kept on both runtimes) and decision 63 (the inline dispatch sections re-measured) are
@@ -979,9 +994,10 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   at startup with the suite's behaviors; without behaviors the container cannot construct MediatR's `Mediator`), and every other subject
   runs every scenario it runs under the JIT; `Comparison/NativeAot.cs` holds the reason, `Subjects` skips MediatR's containers there and the
   runner's config leaves its benchmarks out of NativeAOT jobs. `--verify` runs in the suite published with NativeAOT
-  (`-p:KeryxBenchmarksNativeAot=true`): 333 benchmarks pass and 39 are listed n/a since owner decision 59 (317 and 35 after the fan-out
-  classes of decision 41, 337 and 39 after decision 54's dispatch-scaling classes; 215 and 23 n/a when the NativeAOT job was added); its
-  scenarios are listed (no assembly scan, no trim warnings), and a benchmark run fails when one is missing from the list. No trim or AOT
+  (`-p:KeryxBenchmarksNativeAot=true`): 330 benchmarks pass and 38 are listed n/a since owner decision 68 (334 and 39 before it, with
+  decision 61's intercepted row; 333 and 39 after owner decision 59; 317 and 35 after the fan-out classes of decision 41, 337 and 39 after
+  decision 54's dispatch-scaling classes; 215 and 23 n/a when the NativeAOT job was added); its scenarios are listed (no assembly scan, no
+  trim warnings), and a benchmark run fails when one is missing from the list. No trim or AOT
   warning in Keryx's own code, none suppressed; the benchmark and subject projects build with the trim, AOT and single-file analyzers. The
   Phase 4 prototype is JIT-only (left out of NativeAOT jobs: BenchmarkDotNet rejects its Linux `DisassemblyDiagnoser` there). Local Dry
   runs of every benchmark pass under NativeAOT (242) and the JIT (271), and the NativeAOT job's
@@ -996,8 +1012,9 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   machine); a `Stream` with no behaviors allocates what the handler's iterator allocates, and with behaviors one iterator per stream
   behavior. The one generated async path, `UnitAdapter.ToUnit`, is checked by `SendUnitYieldValueTask` and `SendUnitYieldTask`: typed
   and `IMediator` both allocate 96 B, the same as the handler awaited directly, so the adapter adds 0 B in steady state. The generic
-  `Send` allocates 0 B per call in hosts with 20, 50, 100 and 1,000 request types too, below and above `DispatchThreshold`, under the
-  JIT and NativeAOT (the dispatch-scaling runs, 2026-11-28 at 5d005c2 and 2026-11-29 for owner decision 58; owner decision 54). The numbers
+  `Send` allocates 0 B per call in hosts with 20, 50 and 1,000 request types too (and with 100, measured before owner decision 68), below
+  and above `DispatchThreshold`, under the JIT and NativeAOT (the dispatch-scaling runs, 2026-11-28 at 5d005c2 and 2026-11-29 for owner
+  decision 58; owner decision 54). The numbers
   come from one machine (Apple M4 Max) with a 15-iteration job, not BenchmarkDotNet's default job; re-run on other hardware before
   quoting them. Generic `Send` with a synchronous handler measures 2.44 to 2.68 ns (2.69 to 3.37 ns in decision 37's run, 3.22 to
   3.51 ns before the type patterns), three stream behaviors allocate 648 B (OQ-65), and the typed `Publish` measures 0.50 and 0.33 ns
