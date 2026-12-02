@@ -8,7 +8,8 @@ namespace Keryx.Tests.Notifications;
 ///     scope, a sequential publish and a parallel publish whose handlers complete synchronously allocate 0 bytes, on the typed
 ///     overload and the generic entry point, for class and struct notifications, with and without static notification behaviors (one that
 ///     takes an injected service, and an <c>async</c> one, compiled with optimizations as a Release build ships it), with and without a
-///     pipeline context (a pipeline whose handlers are all static and whose behaviors inject nothing has none, OQ-70). The one documented
+///     pipeline context (a pipeline whose handlers are all static and whose behaviors inject nothing has none, OQ-70), and with instance handler
+///     classes (one built by the publish context, one shared parameterless instance; owner decisions 73 and 78). The one documented
 ///     exception, a struct delivered to an interface-typed handler, allocates exactly one box per publish (OQ-17, KRX037).
 /// </summary>
 /// <remarks>Measured like <see cref="HostAllocationTests" />: inside the compiled host, smallest of several regions, not in parallel.</remarks>
@@ -104,6 +105,18 @@ public class NotificationAllocationTests : HostTest
         public static partial class OnSpreadWrapped1 { private static ValueTask Handle(SpreadWrapped notification) => default; }
         public static partial class OnSpreadWrapped2 { private static ValueTask Handle(SpreadWrapped notification) => default; }
 
+        /// <summary>A per-scope instance handler and a shared parameterless one (owner decisions 73 and 78), sequential and parallel.</summary>
+        public sealed record Stamped : INotification;
+
+        [PublishStrategy(PublishStrategy.Parallel)]
+        public sealed record StampedFanout : INotification;
+
+        public sealed partial class OnStamped(object service) { private ValueTask Handle(Stamped notification) { GC.KeepAlive(service); return default; } }
+        public sealed partial class OnStampedShared { private ValueTask Handle(Stamped notification) => default; }
+
+        public sealed partial class OnStampedFanout(object service) { private ValueTask Handle(StampedFanout notification) { GC.KeepAlive(service); return default; } }
+        public sealed partial class OnStampedFanoutShared { private ValueTask Handle(StampedFanout notification) => default; }
+
         public static class Probe
         {
             private static object? _sink;
@@ -122,6 +135,8 @@ public class NotificationAllocationTests : HostTest
                 var quiet = new Quiet();
                 var spread = new Spread();
                 var spreadWrapped = new SpreadWrapped();
+                var stamped = new Stamped();
+                var stampedFanout = new StampedFanout();
 
                 return new()
                 {
@@ -143,6 +158,10 @@ public class NotificationAllocationTests : HostTest
                     ["parallel, generic, without a context"] = Region(() => publisher.Publish(spread)),
                     ["parallel, typed, behavior without a context"] = Region(() => mediator.Publish(spreadWrapped)),
                     ["parallel, generic, behavior without a context"] = Region(() => publisher.Publish(spreadWrapped)),
+                    ["sequential, typed, instance handlers"] = Region(() => mediator.Publish(stamped)),
+                    ["sequential, generic, instance handlers"] = Region(() => publisher.Publish(stamped)),
+                    ["parallel, typed, instance handlers"] = Region(() => mediator.Publish(stampedFanout)),
+                    ["parallel, generic, instance handlers"] = Region(() => publisher.Publish(stampedFanout)),
                     ["boxed, typed struct"] = Region(() => mediator.Publish(tock)),
                     ["boxed, generic struct"] = Region(() => publisher.Publish(tock)),
                     ["one box"] = Region(() =>
@@ -193,7 +212,7 @@ public class NotificationAllocationTests : HostTest
 
         var allocated = Call<Dictionary<string, long>>(host, "Sample.Probe", "Measure", scope.ServiceProvider);
 
-        await Assert.That(allocated.Count).IsEqualTo(21);
+        await Assert.That(allocated.Count).IsEqualTo(25);
         var oneBox = allocated["one box"];
         await Assert.That(oneBox).IsGreaterThan(0L);
         foreach (var (scenario, bytes) in allocated)

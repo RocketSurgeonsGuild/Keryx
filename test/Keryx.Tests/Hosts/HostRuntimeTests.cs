@@ -866,6 +866,266 @@ public class HostRuntimeTests : HostTest
         }
     }
 
+    /// <summary>
+    ///     Static containers whose handlers inject services (owner decisions 69 and 70), in a library: a request, a stream request and a
+    ///     notification handler, each answering with the <c>Stamp</c> its pipeline context resolved.
+    /// </summary>
+    private const string StaticContainerLibrary = """
+        #nullable enable
+        using System.Collections.Generic;
+        using System.Runtime.CompilerServices;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using Keryx;
+
+        namespace Lib;
+
+        public sealed class Stamp
+        {
+            private static int _next;
+            public int Id { get; } = Interlocked.Increment(ref _next);
+        }
+
+        public static partial class Fetch
+        {
+            public sealed record Query : IRequest<int>;
+
+            private static int Handle(Query request, Stamp stamp) => stamp.Id;
+        }
+
+        public static partial class Count
+        {
+            public sealed record Query : IStreamRequest<int>;
+
+            private static async IAsyncEnumerable<int> Handle(Query request, Stamp stamp, [EnumeratorCancellation] CancellationToken cancellationToken)
+            {
+                await Task.Yield();
+                yield return stamp.Id;
+            }
+        }
+
+        public sealed record Fetched(System.Collections.Concurrent.ConcurrentQueue<int> Ids) : INotification;
+
+        public static partial class RecordFetched
+        {
+            private static ValueTask Handle(Fetched notification, Stamp stamp)
+            {
+                notification.Ids.Enqueue(stamp.Id);
+                return default;
+            }
+        }
+        """;
+
+    /// <summary>
+    ///     The host of <see cref="A_Hosts_Own_Static_Containers_Use_The_Static_Entry_And_Referenced_Ones_Their_Invoker" />: its own static
+    ///     containers of the same shapes, an own handler of the library's notification, and the unit tests the ADR shows, which construct
+    ///     an <c>Invoker</c> with a fake and call it (owner decision 70).
+    /// </summary>
+    private const string StaticContainerHost = """
+        namespace Sample;
+
+        public static partial class Own
+        {
+            public sealed record Query : IRequest<int>;
+
+            private static int Handle(Query request, Lib.Stamp stamp) => stamp.Id;
+        }
+
+        public static partial class OwnCount
+        {
+            public sealed record Query : IStreamRequest<int>;
+
+            private static async IAsyncEnumerable<int> Handle(Query request, Lib.Stamp stamp, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+            {
+                await Task.Yield();
+                yield return stamp.Id;
+            }
+        }
+
+        public static partial class OnFetched
+        {
+            private static ValueTask Handle(Lib.Fetched notification, Lib.Stamp stamp)
+            {
+                notification.Ids.Enqueue(-stamp.Id);
+                return default;
+            }
+        }
+
+        public static class UnitTests
+        {
+            public static int FetchWith(Lib.Stamp fake) => new Lib.Fetch.Invoker(fake).InvokeAsync(new Lib.Fetch.Query(), CancellationToken.None).Result;
+
+            public static int OwnWith(Lib.Stamp fake) => new Own.Invoker(fake).InvokeAsync(new Own.Query(), CancellationToken.None).Result;
+        }
+        """;
+
+    [Test]
+    public async Task A_Hosts_Own_Static_Containers_Use_The_Static_Entry_And_Referenced_Ones_Their_Invoker(CancellationToken cancellationToken)
+    {
+        // Owner decision 70: a host's own static container's handler is called through its static entry with the services its pipeline
+        // context resolved (decision 44), so its Invoker is never constructed; a referenced static container's Invoker is constructed by
+        // the pipeline context, once per scope, exactly as a referenced handler class is (decision 42). Either way the context resolves the
+        // handler's services once per scope, so both calls of a scope see the same Stamp and every scope and pipeline its own.
+        var library = await CompileLibraryAsync("Lib", StaticContainerLibrary, cancellationToken);
+        var hostResult = await HostBuilder.AddCompilationReferences(library).AddSources(Usings + StaticContainerHost).Build().GenerateAsync(cancellationToken);
+        hostResult.AssertCompilationWasSuccessful();
+        var host = hostResult.Assembly!;
+        var lib = library.Assembly!;
+
+        var mediatorSource = TestSources.HostSource(hostResult, Analyzers.Hosts.HostEmitter.MediatorHintName);
+        await Assert.That(mediatorSource).Contains("new global::Lib.Fetch.Invoker(");
+        await Assert.That(mediatorSource).Contains("new global::Lib.Count.Invoker(");
+        await Assert.That(mediatorSource).Contains("new global::Lib.RecordFetched.Invoker(");
+        await Assert.That(mediatorSource).Contains("global::Sample.Own.__keryx_InvokeAsync(");
+        await Assert.That(mediatorSource).Contains("global::Sample.OwnCount.__keryx_InvokeAsync(");
+        await Assert.That(mediatorSource).Contains("global::Sample.OnFetched.__keryx_InvokeAsync(");
+        await Assert.That(mediatorSource).DoesNotContain("global::Sample.Own.Invoker");
+        await Assert.That(mediatorSource).DoesNotContain("global::Sample.OwnCount.Invoker");
+        await Assert.That(mediatorSource).DoesNotContain("global::Sample.OnFetched.Invoker");
+        // The host's own Invoker stays public, with [KeryxHandler], for the hosts that reference this one; the container carries none.
+        var ownInvoker = host.GetType("Sample.Own+Invoker", throwOnError: true)!;
+        await Assert.That(ownInvoker.IsNestedPublic).IsTrue();
+        await Assert.That(ownInvoker.GetCustomAttribute<Keryx.Internal.KeryxHandlerAttribute>()).IsNotNull();
+        await Assert.That(host.GetType("Sample.Own", throwOnError: true)!.GetCustomAttribute<Keryx.Internal.KeryxHandlerAttribute>()).IsNull();
+
+        var stampType = lib.GetType("Lib.Stamp", throwOnError: true)!;
+        await using var provider = BuildProvider(host, services => services.AddTransient(stampType));
+        var scopes = new List<int[]>();
+        for (var i = 0; i < 2; i++)
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+            var fetched = new System.Collections.Concurrent.ConcurrentQueue<int>();
+            int[] ids =
+            [
+                await mediator.Send((IRequest<int>)Create(lib, "Lib.Fetch+Query"), cancellationToken),
+                await mediator.Send((IRequest<int>)Create(lib, "Lib.Fetch+Query"), cancellationToken),
+                await mediator.Send((IRequest<int>)Create(host, "Sample.Own+Query"), cancellationToken),
+                await mediator.Send((IRequest<int>)Create(host, "Sample.Own+Query"), cancellationToken),
+                await Single(mediator.Stream((IStreamRequest<int>)Create(lib, "Lib.Count+Query"), cancellationToken)),
+                await Single(mediator.Stream((IStreamRequest<int>)Create(lib, "Lib.Count+Query"), cancellationToken)),
+                await Single(mediator.Stream((IStreamRequest<int>)Create(host, "Sample.OwnCount+Query"), cancellationToken)),
+                await Single(mediator.Stream((IStreamRequest<int>)Create(host, "Sample.OwnCount+Query"), cancellationToken)),
+            ];
+            await mediator.Publish((INotification)Create(lib, "Lib.Fetched", fetched), cancellationToken);
+            await mediator.Publish((INotification)Create(lib, "Lib.Fetched", fetched), cancellationToken);
+
+            for (var pair = 0; pair < ids.Length; pair += 2)
+            {
+                await Assert.That(ids[pair + 1]).IsEqualTo(ids[pair]).Because($"pipeline {pair / 2} resolves its Stamp once per scope");
+            }
+
+            // One publish context: the referenced Invoker and the own static entry share its one Stamp (owner decision 43).
+            var published = fetched.ToArray();
+            await Assert.That(published.Length).IsEqualTo(4);
+            await Assert.That(published.Select(Math.Abs).Distinct()).HasSingleItem();
+            await Assert.That(published.Count(static id => id > 0)).IsEqualTo(2);
+            scopes.Add([ids[0], ids[2], ids[4], ids[6], Math.Abs(published[0])]);
+        }
+
+        await Assert.That(scopes.SelectMany(static ids => ids).Distinct().Count()).IsEqualTo(10);
+
+        // Unit tests construct an Invoker with a fake and call it: new Lib.Fetch.Invoker(fake).InvokeAsync(query, ct).
+        var fake = Activator.CreateInstance(stampType)!;
+        var fakeId = (int)stampType.GetProperty("Id")!.GetValue(fake)!;
+        await Assert.That(Call<int>(host, "Sample.UnitTests", "FetchWith", fake)).IsEqualTo(fakeId);
+        await Assert.That(Call<int>(host, "Sample.UnitTests", "OwnWith", fake)).IsEqualTo(fakeId);
+
+        static async Task<int> Single(IAsyncEnumerable<int> items)
+        {
+            var all = new List<int>();
+            await foreach (var item in items)
+            {
+                all.Add(item);
+            }
+
+            return all.Single();
+        }
+    }
+
+    [Test]
+    public async Task Injected_Parameter_Names_Never_Collide_With_A_Static_Containers_Invoker(CancellationToken cancellationToken)
+    {
+        // The handlers of Injected_Parameter_Names_Never_Collide_With_Generated_Members as static containers (owner decision 70): the
+        // fields, the constructor and InvokeAsync go on the generated Invoker, whose constructor parameters keep the handler method's
+        // names (one of them named Invoker here) and assign through this., and the host's own containers get the static entry.
+        const string usings = """
+            #nullable enable
+            using System.Collections.Generic;
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Keryx;
+
+            """;
+        var handlers = OddNameHandlers.Replace("public partial class Odd", "public static partial class Odd", StringComparison.Ordinal)
+                                      .Replace("S7 @class,", "S7 Invoker,", StringComparison.Ordinal)
+                                      .Replace("Handle, @class);", "Handle, Invoker);", StringComparison.Ordinal);
+        await Assert.That(handlers).Contains("S7 Invoker,");
+        var library = await CompileLibraryAsync("Lib", usings + "namespace Lib;\n\n" + OddNames + handlers, cancellationToken);
+        var hostResult = await HostBuilder.AddCompilationReferences(library)
+                                          .AddSources(Usings + "namespace Sample\n{\n    using Lib;\n\n" + handlers + "\n}\n")
+                                          .Build()
+                                          .GenerateAsync(cancellationToken);
+        hostResult.AssertCompilationWasSuccessful();
+        var host = hostResult.Assembly!;
+        var lib = library.Assembly!;
+
+        var libSend = library.Results[typeof(Analyzers.HandlerGenerator)].SyntaxTrees.Single(static t => t.FilePath.Contains("Lib.OddSendHandler.", StringComparison.Ordinal)).ToString();
+        var ownSend = hostResult.Results[typeof(Analyzers.HandlerGenerator)].SyntaxTrees.Single(static t => t.FilePath.Contains("Sample.OddSendHandler.", StringComparison.Ordinal)).ToString();
+        foreach (var partial in (string[])[libSend, ownSend])
+        {
+            await Assert.That(partial).Contains("public sealed class Invoker");
+            await Assert.That(partial).Contains("private readonly global::Lib.S7 __keryx_p_Invoker;");
+            await Assert.That(partial).Contains("                this.__keryx_p_Invoker = Invoker;\n");
+            await Assert.That(partial).Contains("                this.__keryx_p___keryx_p_InvokeAsync = __keryx_p_InvokeAsync;\n");
+            await Assert.That(partial).Contains("this.__keryx_p_InvokeAsync, this.__keryx_p___keryx_InvokeAsync, ");
+        }
+
+        await Assert.That(libSend).DoesNotContain(" __keryx_InvokeAsync(");
+        await Assert.That(ownSend).Contains("internal static global::System.Threading.Tasks.ValueTask<string> __keryx_InvokeAsync(global::Sample.OddSend request, global::Lib.S1 __keryx_p_InvokeAsync, ");
+
+        await using var provider = BuildProvider(
+            host,
+            services =>
+            {
+                foreach (var name in (string[])["S1", "S2", "S3", "S4", "S5", "S6", "S7"])
+                {
+                    services.AddTransient(lib.GetType("Lib." + name, throwOnError: true)!);
+                }
+            }
+        );
+        await using var scope = provider.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        foreach (var (assembly, ns) in ((Assembly Assembly, string Namespace)[])[(lib, "Lib"), (host, "Sample")])
+        {
+            var sent = await mediator.Send((IRequest<string>)Create(assembly, ns + ".OddSend", ns + ":"), cancellationToken);
+            await Assert.That(sent).IsEqualTo(ns + ":1234567");
+
+            var seen = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            await mediator.Publish((INotification)Create(assembly, ns + ".OddPublish", seen), cancellationToken);
+            await Assert.That(seen).IsEquivalentTo(["1234567"]);
+
+            var streamed = new List<string>();
+            await foreach (var item in mediator.Stream((IStreamRequest<string>)Create(assembly, ns + ".OddStream"), cancellationToken))
+            {
+                streamed.Add(item);
+            }
+
+            await Assert.That(streamed).IsEquivalentTo(["1234567"]);
+        }
+
+        // The Invoker's public constructor and InvokeAsync, which a unit test calls, take the services in the handler method's order.
+        var services = Enumerable.Range(1, 7).Select(i => Activator.CreateInstance(lib.GetType("Lib.S" + i, throwOnError: true)!)!).ToArray();
+        foreach (var assembly in (Assembly[])[lib, host])
+        {
+            var invokerType = assembly.GetTypes().Single(static t => t is { Name: "Invoker", DeclaringType.Name: "OddSendHandler" });
+            var invoker = Activator.CreateInstance(invokerType, services)!;
+            var request = Activator.CreateInstance(assembly.GetTypes().Single(static t => t.Name == "OddSend"), "unit:")!;
+            var invoked = await (ValueTask<string>)invokerType.GetMethod("InvokeAsync")!.Invoke(invoker, [request, cancellationToken])!;
+            await Assert.That(invoked).IsEqualTo("unit:1234567");
+        }
+    }
+
     [Test]
     public async Task FrozenDictionary_Dispatch_Sends_Each_Request_To_Its_Own_Handler(CancellationToken cancellationToken)
     {

@@ -4,7 +4,8 @@ using Keryx.Analyzers.Diagnostics;
 namespace Keryx.Tests.CodeFixes;
 
 /// <summary>
-///     KRX001: add a handler stub (nested and top-level requests, every request kind, in a library and in a host). Before/after snapshots.
+///     KRX001: add a handler stub, and add an instance handler class (owner decisions 72 and 75; nested and top-level requests, every request
+///     kind, in a library and in a host). Before/after snapshots of both actions.
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class MissingHandlerCodeFixTests : CodeFixTest
@@ -81,6 +82,29 @@ public class MissingHandlerCodeFixTests : CodeFixTest
             """,
             cancellationToken,
             host: true
+        );
+
+        await Verify(result);
+    }
+
+    [Test]
+    public async Task Should_Add_A_Handler_Class_With_A_Suffix_When_Handler_Is_Taken(CancellationToken cancellationToken)
+    {
+        // A nested request's container that already has a member named Handler gets Handler2 (the stub action is unaffected).
+        var result = await FixAsync<MissingHandlerAnalyzer, MissingHandlerCodeFixProvider>(
+            """
+            using Keryx;
+
+            namespace Sample;
+
+            public static partial class Ship
+            {
+                public sealed record Command(int Id) : IRequest<int>;
+
+                public static string Handler => "taken";
+            }
+            """,
+            cancellationToken
         );
 
         await Verify(result);

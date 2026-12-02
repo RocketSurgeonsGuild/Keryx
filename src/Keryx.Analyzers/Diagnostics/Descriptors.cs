@@ -19,6 +19,9 @@ internal static class Descriptors
     public const string ModifiersReason = "Modifiers";
     public const string ReturnTypeReason = "ReturnType";
 
+    /// <summary>Diagnostic property on KRX026: the name of the parameter the instance handler injects.</summary>
+    public const string ParameterNameProperty = "Parameter";
+
     /// <summary>Diagnostic property on KRX004: <c>"true"</c> when the type lacks <c>partial</c>.</summary>
     public const string AddPartialProperty = "AddPartial";
 
@@ -38,12 +41,12 @@ internal static class Descriptors
 
     public static readonly DiagnosticDescriptor InvalidHandlerSignature = new(
         "KRX002",
-        "Handler is not private static, or returns a type its request kind does not allow",
+        "Handler is not private, or returns a type its request kind does not allow",
         "Handler '{0}' {1}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A handler is a private static method. A request handler returns ValueTask<T>, Task<T> or T; an IRequest handler may also return ValueTask, Task or void (not async void); a stream request handler returns IAsyncEnumerable<T>; a notification handler returns ValueTask or Task.",
+        description: "A handler is a private method, static (its services are its injected parameters) or instance (its services are its class's constructor parameters). A request handler returns ValueTask<T>, Task<T> or T; an IRequest handler may also return ValueTask, Task or void (not async void); a stream request handler returns IAsyncEnumerable<T>; a notification handler returns ValueTask or Task.",
         helpLinkUri: HelpLinkBase + "krx002"
     );
 
@@ -99,7 +102,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx generates the constructor of a handler class from the handler's injected parameters. The class declares no instance constructor (a record primary constructor counts as one) and derives from object directly (it may implement interfaces). With injected parameters the class is constructed (by a host that references it, and by unit tests), so it is not abstract and declares no required members.",
+        description: "Keryx generates the constructor of a static handler's class from the handler's injected parameters. Such a class declares no instance constructor (a record primary constructor counts as one) and derives from object directly (it may implement interfaces). With injected parameters the class is constructed (by a host that references it, and by unit tests), so it is not abstract and declares no required members. An instance handler class declares the constructor a host calls: exactly one non-private constructor (or none, for the implicit parameterless one), public outside a host, not protected; it is not abstract, has no required members, declared or inherited, and is not a positional record class.",
         helpLinkUri: HelpLinkBase + "krx007"
     );
 
@@ -155,7 +158,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Handler and behavior method parameters are passed by value. A handler or behavior method takes at most one CancellationToken. An injected service is stored in a field (of the handler class, or of the pipeline context for a behavior method), so it cannot be a ref struct or a pointer.",
+        description: "Handler and behavior method parameters, and the constructor parameters of an instance handler class, are passed by value. A handler or behavior method takes at most one CancellationToken, and an instance handler class's constructor takes none (the token is per call). An injected service is stored in a field (of the handler class, or of the pipeline context for a behavior method or a constructor), so it cannot be a ref struct or a pointer.",
         helpLinkUri: HelpLinkBase + "krx013"
     );
 
@@ -171,16 +174,8 @@ internal static class Descriptors
         helpLinkUri: HelpLinkBase + "krx013"
     );
 
-    public static readonly DiagnosticDescriptor StaticHandlerClassWithDependencies = new(
-        "KRX014",
-        "Static handler class has injected parameters",
-        "'{0}' is static, but its handler injects {1}; remove 'static' so Keryx can generate a constructor",
-        Category,
-        DiagnosticSeverity.Error,
-        isEnabledByDefault: true,
-        description: "A static handler class is allowed only when the handler has no injected parameters, because the injected services are passed to a generated constructor.",
-        helpLinkUri: HelpLinkBase + "krx014"
-    );
+    // KRX014 ("static handler class has injected parameters") is retired: a static container may hold a handler that injects services,
+    // and the handler generator gives it a nested Invoker (owner decision 69).
 
     public static readonly DiagnosticDescriptor ReservedHandlerMember = new(
         "KRX015",
@@ -189,7 +184,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type.",
+        description: "Keryx generates InvokeAsync in every handler class, and members whose names start with __keryx_: a field __keryx_p_<parameter> for each injected parameter and, in a host, the static entry __keryx_InvokeAsync. A handler class declares no member with such a name, and is not named InvokeAsync or __keryx_<anything> itself, since a member cannot be named like its enclosing type; an instance handler class does not inherit one from a base class either, since the generated InvokeAsync would hide it. In a static container whose handler injects services, Keryx generates a nested class named Invoker, so such a container declares no member named Invoker and is not named Invoker itself.",
         helpLinkUri: HelpLinkBase + "krx015"
     );
 
@@ -290,13 +285,35 @@ internal static class Descriptors
 
     public static readonly DiagnosticDescriptor DisposableHandlerClass = new(
         "KRX025",
-        "Handler class is disposable",
-        "Handler class '{0}' implements '{1}'; a handler class is stateless and is never disposed, so inject the disposable service instead",
+        "Static handler's class is disposable",
+        "Handler class '{0}' implements '{1}'; a static handler's class is stateless and is never disposed, so inject the disposable service instead, or make 'Handle' an instance method (an instance handler class may be disposable)",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx never disposes a handler object: a host calls its own handlers through a static entry without constructing them, and constructs a referenced handler with new in a pipeline context that nothing disposes. A handler class that implements IDisposable or IAsyncDisposable, directly or through a base type or interface, would leak what it holds. Inject the disposable service into the handler method instead; the container that created it disposes it.",
+        description: "Keryx never disposes the object of a static handler's class: a host calls its own static handlers through a static entry without constructing them, and constructs a referenced one with new in a pipeline context that does not dispose it. Such a class that implements IDisposable or IAsyncDisposable, directly or through a base type or interface, would leak what it holds. Inject the disposable service into the handler method instead; the container that created it disposes it. An instance handler class (an instance Handle with constructor injection) may be disposable: the host disposes each instance it builds with the scope.",
         helpLinkUri: HelpLinkBase + "krx025"
+    );
+
+    public static readonly DiagnosticDescriptor InstanceHandlerInjects = new(
+        "KRX026",
+        "Instance handler method injects a service",
+        "Handler '{0}' is an instance method and injects '{1}'; an instance handler takes its services through its class's constructor",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "An instance handler method takes only its request or notification and an optional CancellationToken. Its services are its class's constructor parameters: the pipeline context resolves them once per scope and constructs the class, and the generated InvokeAsync(request, cancellationToken), which referencing hosts and unit tests call, has no slot for method services. Move the parameter to the constructor, or make the handler static to inject it into the method.",
+        helpLinkUri: HelpLinkBase + "krx026"
+    );
+
+    public static readonly DiagnosticDescriptor MutableInstanceHandlerState = new(
+        "KRX027",
+        "Instance handler class has mutable state",
+        "Instance handler class '{0}' {1}; one instance serves every call of its pipeline in a scope (every call in the process when its constructor has no parameters), concurrent calls included, so it should hold only what its constructor assigns",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A host's pipeline context builds an instance handler class once per scope and pipeline and uses that instance for every call of the pipeline in the scope, concurrent calls included; one without constructor parameters is one instance for the whole process. Under concurrent first use its constructor can run twice. A non-readonly instance field, a field-like instance event, an instance property with a set accessor (init is fine) or a primary-constructor parameter that a member body writes (outside a field or property initializer) is state those calls share. Keep per-call state in locals of Handle, and make the class hold only what its constructor assigns. Static members are not reported.",
+        helpLinkUri: HelpLinkBase + "krx027"
     );
 
     public static readonly DiagnosticDescriptor UnhandledRequestInHost = new(

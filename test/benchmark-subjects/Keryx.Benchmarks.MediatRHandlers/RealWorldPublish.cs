@@ -9,7 +9,7 @@ namespace Keryx.Benchmarks.MediatRHandlers;
 // handlers look the pong up in the scoped repository and log it (published with a scope per request); QueryPinged's handlers await the
 // SQLite query and log, published sequentially by the default container (ForeachAwaitPublisher) and in parallel by the container
 // MediatRSetup.AddMediatRParallelBenchmarks builds (TaskWhenAllPublisher). No notification logging behavior: MediatR's pipeline behaviors
-// wrap Send only, and Publish hands the handlers to its INotificationPublisher directly (open-questions OQ-72).
+// wrap Send only, and Publish hands the handlers to its INotificationPublisher directly (open-questions-v1 OQ-72).
 
 public sealed record TypicalPinged1(int Id) : INotification;
 

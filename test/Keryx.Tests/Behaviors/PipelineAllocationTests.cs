@@ -11,7 +11,8 @@ namespace Keryx.Tests.Behaviors;
 ///     reference-type responses, with static behaviors that take an injected service and pass <c>next</c>'s task on and with <c>async</c>
 ///     behaviors that complete synchronously (compiled with optimizations, as a Release build ships them). It also covers pipelines without a
 ///     context (OQ-65): a static handler whose behaviors inject nothing, with <c>async</c> behaviors and with synchronous pass-through ones,
-///     on both entry points.
+///     on both entry points, and instance handler classes behind behaviors: one built by its context (behaviors that inject a service) and
+///     a shared parameterless one (behaviors that inject nothing; owner decisions 73 and 78).
 /// </summary>
 /// <remarks>Measured like <see cref="HostAllocationTests" />: inside the compiled host, smallest of several regions, not in parallel.</remarks>
 [Timeout(ModuleInitializer.TestTimeout)]
@@ -31,7 +32,7 @@ public class PipelineAllocationTests : HostTest
 
         var allocated = Call<Dictionary<string, long>>(host, "Sample.Probe", "Measure", scope.ServiceProvider);
 
-        await Assert.That(allocated.Count).IsEqualTo(10);
+        await Assert.That(allocated.Count).IsEqualTo(14);
         foreach (var (scenario, bytes) in allocated)
         {
             await Assert.That(bytes).IsEqualTo(0L).Because($"depth {depth}: {scenario}");
@@ -43,7 +44,8 @@ public class PipelineAllocationTests : HostTest
     ///     <c>IServiceProvider</c> (the context's <c>ServiceProvider</c> field, OQ-63) for <c>Ping</c>
     ///     (reference response, injected handler), <c>Add</c> (value response, static handler) and the struct <c>Tick</c>; <c>async</c> behaviors that complete synchronously
     ///     for <c>Echo</c>; pass-through behaviors that inject nothing for <c>Hop</c> (static handler: with <c>Echo</c>, a pipeline without a
-    ///     context); and <c>Touch</c> (<c>IRequest</c>, void handler).
+    ///     context); <c>Touch</c> (<c>IRequest</c>, void handler); <c>Stamp</c>, an instance handler class with a constructor parameter, behind
+    ///     the injecting behaviors, and <c>Shared</c>, a parameterless one, behind the behaviors that inject nothing.
     /// </summary>
     private static string Source(int depth)
     {
@@ -144,6 +146,24 @@ public class PipelineAllocationTests : HostTest
               {{Attributes("Pass")}}    private static void Handle(Touch request) { }
               }
 
+              public sealed record Stamp(int Value) : IRequest<int>;
+              public static partial class StampHandler
+              {
+                  public sealed partial class Handler(object service)
+                  {
+              {{Attributes("Pass")}}        private int Handle(Stamp request) => service is null ? 0 : request.Value;
+                  }
+              }
+
+              public sealed record Shared(int Value) : IRequest<int>;
+              public static partial class SharedHandler
+              {
+                  public sealed partial class Handler
+                  {
+              {{Attributes("Bare")}}        private int Handle(Shared request) => request.Value;
+                  }
+              }
+
               public static class Probe
               {
                   public static Dictionary<string, long> Measure(IServiceProvider services)
@@ -156,6 +176,8 @@ public class PipelineAllocationTests : HostTest
                       var echo = new Echo("echo");
                       var hop = new Hop(1);
                       var touch = new Touch();
+                      var stamp = new Stamp(1);
+                      var shared = new Shared(1);
 
                       return new()
                       {
@@ -169,6 +191,10 @@ public class PipelineAllocationTests : HostTest
                           ["generic class, value response"] = Region(() => sender.Send(add)),
                           ["generic class, async behaviors completing synchronously (no context)"] = Region(() => sender.Send(echo)),
                           ["generic class, pass-through behaviors that inject nothing (no context)"] = Region(() => sender.Send(hop)),
+                          ["typed class, instance handler built by its context"] = Region(() => mediator.Send(stamp)),
+                          ["generic class, instance handler built by its context"] = Region(() => sender.Send(stamp)),
+                          ["typed class, shared instance handler, behaviors that inject nothing"] = Region(() => mediator.Send(shared)),
+                          ["generic class, shared instance handler, behaviors that inject nothing"] = Region(() => sender.Send(shared)),
                       };
                   }
 

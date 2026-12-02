@@ -6,8 +6,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Keryx.Analyzers.Diagnostics;
 
 /// <summary>
-///     The rules on handlers and handler classes: KRX002, KRX003, KRX004, KRX006, KRX007, KRX012 (handler classes), KRX013, KRX014, KRX015,
-///     KRX016 (handler parameters and attached behaviors outside a host), KRX017, KRX018, KRX023 and KRX040.
+///     The rules on handlers and handler classes: KRX002, KRX003, KRX004, KRX006, KRX007, KRX012 (handler classes), KRX013, KRX015,
+///     KRX016 (handler parameters, instance handler constructor parameters and attached behaviors), KRX017, KRX018, KRX023, KRX025 (static
+///     handlers' classes), KRX026, KRX027 (mutable state of instance handler classes) and KRX040.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class HandlerAnalyzer : DiagnosticAnalyzer
@@ -22,13 +23,14 @@ public sealed class HandlerAnalyzer : DiagnosticAnalyzer
         Descriptors.InvalidHandlerConstructor,
         Descriptors.UnsupportedTypeShape,
         Descriptors.InvalidHandlerParameterKind,
-        Descriptors.StaticHandlerClassWithDependencies,
         Descriptors.ReservedHandlerMember,
         Descriptors.NotEffectivelyPublic,
         Descriptors.ResponseNullabilityMismatch,
         Descriptors.InvalidServiceKey,
         Descriptors.ForeignRequestHandler,
         Descriptors.DisposableHandlerClass,
+        Descriptors.InstanceHandlerInjects,
+        Descriptors.MutableInstanceHandlerState,
         Descriptors.MisplacedHandlerOrder,
     ];
 
@@ -75,7 +77,11 @@ public sealed class HandlerAnalyzer : DiagnosticAnalyzer
                 signatures.Add(HandlerAnalysis.AnalyzeMethod(candidate, symbols, issues));
             }
 
-            HandlerAnalysis.AnalyzeClass(type, signatures, issues);
+            HandlerAnalysis.AnalyzeClass(type, signatures, symbols, issues);
+            if (HandlerAnalysis.IsInstanceHandlerClass(type, candidates))
+            {
+                HandlerAnalysis.AnalyzeMutableState(type, issues);
+            }
         }
 
         issues.ReportTo(context.ReportDiagnostic, isHost);

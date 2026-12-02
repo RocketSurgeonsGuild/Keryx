@@ -10,7 +10,7 @@ namespace Keryx.Benchmarks.Comparison;
 /// <summary>
 ///     The base of the fan-out scenarios (owner decision 41; FanOutBenchmarks.cs, written by test/benchmark-subjects/GenerateFanOut.cs): the
 ///     notifications with 25, 50 and 100 handlers live in each library's fan-out project (test/benchmark-subjects/Keryx.Benchmarks.FanOut.*),
-///     so they change nothing in the projects the other scenarios measure (for Keryx, its scope state and dispatch: open-questions OQ-78).
+///     so they change nothing in the projects the other scenarios measure (for Keryx, its scope state and dispatch: open-questions-v1 OQ-78).
 ///     <see cref="Subjects" /> builds those projects' containers only for these scenarios, and this class copies their mediators and scope
 ///     factories into fields, as <see cref="ComparisonBenchmark" /> does for the other subjects.
 /// </summary>

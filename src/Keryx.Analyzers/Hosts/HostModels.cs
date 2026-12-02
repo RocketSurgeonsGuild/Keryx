@@ -54,6 +54,29 @@ namespace Keryx.Analyzers.Hosts;
 ///     <c>IServiceProvider</c>. Empty for a notification handler (its slots are its publish context's,
 ///     <see cref="NotificationHandlerPipeline.ServiceSlots" />) and for a static invoker.
 /// </param>
+/// <param name="SortName">
+///     The name the handler order's tie break uses when it is not <paramref name="HandlerClass" />: for a referenced static container's
+///     generated <c>Invoker</c>, the container, fully qualified with <c>global::</c> (OQ-100), so moving a handler between a non-static class
+///     and a static container of the same name keeps its order. <see langword="null" /> otherwise.
+/// </param>
+/// <param name="Shared">
+///     Whether the handler is an instance handler class with no constructor parameters, own or referenced (owner decision 78): one instance
+///     per process, in a generated holder (<c>__SharedHandler{n}</c>, OQ-97), so no pipeline context holds it and it costs nothing per scope.
+///     Its <paramref name="StaticInvoker" /> and <paramref name="StaticEntry" /> are <see langword="false" />.
+/// </param>
+/// <param name="Instance">
+///     Whether the handler is an instance handler class (owner decisions 72 and 73), own or referenced (OQ-99): built by its pipeline context
+///     with the constructor its author wrote, or shared (<paramref name="Shared" />).
+/// </param>
+/// <param name="SharedIndex">
+///     The number of a <paramref name="Shared" /> handler's holder, assigned by the composition over the host's shared handler classes in
+///     ordinal order (<see cref="HostComposition.SharedHandlers" />); -1 until then and for any other handler.
+/// </param>
+/// <param name="Disposable">
+///     Whether the handler is an instance handler class that implements <c>IDisposable</c>, directly or through a base type or interface
+///     (owner decision 79): each instance its contexts build is disposed with the scope. Never true for any other handler (KRX025, KRX034).
+/// </param>
+/// <param name="AsyncDisposable">Whether the handler is an instance handler class that implements <c>IAsyncDisposable</c> (owner decision 79).</param>
 internal sealed record HostHandlerModel(
     string HandlerClass,
     HandlerKind Kind,
@@ -69,8 +92,43 @@ internal sealed record HostHandlerModel(
     EquatableArray<HostNotificationModel> Deliveries = default,
     EquatableArray<ContextServiceModel> ContextServices = default,
     bool ContextServiceProvider = false,
-    EquatableArray<int> ServiceSlots = default
-);
+    EquatableArray<int> ServiceSlots = default,
+    string? SortName = null,
+    bool Shared = false,
+    int SharedIndex = -1,
+    bool Instance = false,
+    bool Disposable = false,
+    bool AsyncDisposable = false
+)
+{
+    /// <summary>
+    ///     Whether the pipeline context holds the handler or its services, so the end of its pipeline reads the context: the handler is
+    ///     constructed by the context (a referenced handler, a static container's <c>Invoker</c> or an instance handler class with
+    ///     constructor parameters) or called through its static entry with the context's services. A static invoker and a shared instance
+    ///     handler need nothing from it.
+    /// </summary>
+    public bool ReadsContext => !StaticInvoker && !Shared;
+
+    /// <summary>
+    ///     Whether the pipeline context constructs the handler with <c>new</c> and holds it in a field (owner decisions 42 and 73): a referenced
+    ///     handler with injected parameters (a static container's <c>Invoker</c> included) or an instance handler class, own or referenced,
+    ///     with constructor parameters.
+    /// </summary>
+    public bool Constructed => !StaticInvoker && !StaticEntry && !Shared;
+
+    /// <summary>
+    ///     Whether each instance of this handler its pipeline contexts build is disposed with the scope, through a handler disposer (owner
+    ///     decision 79; open-questions OQ-95): a disposable instance handler class, which is never shared (OQ-94).
+    /// </summary>
+    public bool DisposedWithScope => Instance && !Shared && ( Disposable || AsyncDisposable );
+
+    /// <summary>
+    ///     Whether a publish pipeline context builds this handler lazily, inside the handler's slot of the publish strategy, on first use
+    ///     (owner decision 76): an instance handler class with constructor parameters, or a disposable one (OQ-94). A request or stream pipeline
+    ///     context builds such a handler in its constructor.
+    /// </summary>
+    public bool BuiltOnFirstUse => Instance && !Shared;
+}
 
 /// <summary>
 ///     A concrete notification type the host knows (ADR 0001, Notifications): its publish strategy and its notification behaviors, composed

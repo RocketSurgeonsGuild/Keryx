@@ -9,7 +9,7 @@ namespace Keryx.Benchmarks.MediatorScoped;
 // handlers (scoped, like every handler of this subject) look the pong up in the scoped repository and log it (published with a scope per
 // request); QueryPinged's handlers await the SQLite query and log (published sequentially, Mediator's default ForeachAwaitPublisher). No
 // notification logging behavior: Mediator's pipeline behaviors wrap requests only, and Publish calls the notification publisher directly
-// (open-questions OQ-72).
+// (open-questions-v1 OQ-72).
 
 public sealed record TypicalPinged1(int Id) : INotification;
 

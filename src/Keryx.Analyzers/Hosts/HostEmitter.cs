@@ -167,6 +167,11 @@ internal static partial class HostEmitter
             WriteScopeState(writer, contextFields);
         }
 
+        if (composition.HasDisposableHandlers)
+        {
+            WriteHandlerDisposer(writer);
+        }
+
         for (var i = 0; i < requests.Length; i++)
         {
             if (HasContext(requests[i]) || !requests[i].Behaviors.IsEmpty)
@@ -188,6 +193,8 @@ internal static partial class HostEmitter
             WriteNotificationContext(writer, notifications[i], i);
         }
 
+        WriteSharedHandlers(writer, composition.SharedHandlers);
+
         writer.Close();
         writer.Close();
         return writer.ToSourceText();
@@ -203,17 +210,33 @@ internal static partial class HostEmitter
         writer.Line("internal static class KeryxServiceCollectionExtensions");
         writer.Open();
         writer.Member();
+        string[] handlersText = composition.HasInstanceHandlers
+            ?
+            [
+                "    services they inject, call this host's own static handlers through their static entries, and construct referenced handlers",
+                "    and instance handler classes (one without constructor parameters is one shared instance).",
+            ]
+            : ["    services they inject, call this host's own handlers through their static entries and construct referenced handlers."];
         writer.Documentation(
+        [
             "<summary>",
             "    Registers <see cref=\"KeryxMediator\" />, <see cref=\"global::Keryx.IMediator\" />, <see cref=\"global::Keryx.ISender\" /> and",
             "    <see cref=\"global::Keryx.IPublisher\" /> as transient factories that each create a mediator over the provider that resolves",
             "    it, and, when a pipeline has a context, the scope state that holds the pipeline contexts (scoped: one per scope, shared by every",
             "    mediator of the scope), with generated factories. Handlers and behaviors are not registered: the pipeline contexts resolve the",
-            "    services they inject, call this host's own handlers through their static entries and construct referenced handlers.",
+            .. handlersText,
+            .. ( composition.HasDisposableHandlers
+                ?
+                [
+                    "    The handler disposer is registered transient: the pipeline context that builds a disposable instance handler resolves one",
+                    "    for it, so the scope disposes the handler with its other disposable services.",
+                ]
+                : (string[])[] ),
             "    Registrations that already exist are kept, so a second call does nothing.",
             "</summary>",
             "<param name=\"services\">The service collection.</param>",
-            "<returns>The same service collection.</returns>"
+            "<returns>The same service collection.</returns>",
+        ]
         );
         writer.Line($"public static {ServiceCollection} AddKeryx(this {ServiceCollection} services)");
         writer.Open();
@@ -230,6 +253,12 @@ internal static partial class HostEmitter
         if (HasScopeState(composition))
         {
             writer.Line($"{DescriptorExtensions}.TryAddScoped(services, {Factory($"new KeryxMediator.{ScopeStateName}()")});");
+        }
+
+        if (composition.HasDisposableHandlers)
+        {
+            // Owner decision 79: transient and disposable, so the container tracks each one a context resolves with the scope's disposables.
+            writer.Line($"{DescriptorExtensions}.TryAddTransient(services, {Factory($"new KeryxMediator.{HandlerDisposerName}()")});");
         }
 
         writer.Line("return services;");
@@ -292,7 +321,7 @@ internal static partial class HostEmitter
     ///     method with many request types neither the JIT nor ILC inlines it (at 1,000 types both called it on every <c>Send</c>; up to 100
     ///     they inlined it), and that call measured about 3 ns per call under the JIT at 1,000 types. The exception comes from the non-inlined
     ///     <c>__RequestIsNull()</c>, not a <c>new</c> in the dispatching method, whose cold throw block then made the JIT save a register in
-    ///     the prolog and restore it before every arm's tail call (owner decision 58, open-questions OQ-88).
+    ///     the prolog and restore it before every arm's tail call (owner decision 58, open-questions-v1 OQ-88).
     /// </summary>
     private static void WriteRequestNullCheck(CodeWriter writer)
     {
@@ -598,9 +627,9 @@ internal static partial class HostEmitter
 
     /// <summary>
     ///     What the end of a request or stream pipeline reads: the request, and the context when it holds the handler or its services (the
-    ///     invoker is not static).
+    ///     invoker is not static and the handler is not a shared instance).
     /// </summary>
-    private static Captures End(HostPipeline pipeline) => Captures.Message | ( pipeline.Handler.StaticInvoker ? Captures.None : Captures.Pipeline );
+    private static Captures End(HostPipeline pipeline) => Captures.Message | ( pipeline.Handler.ReadsContext ? Captures.Pipeline : Captures.None );
 
     /// <summary>
     ///     What each link reads or passes on, outermost first: the last link what the end of the pipeline reads (<paramref name="end" />),
@@ -692,7 +721,7 @@ internal static partial class HostEmitter
     ///     The scope state (owner decision 46): the pipeline contexts of one scope, registered scoped by <c>AddKeryx()</c> and shared by every
     ///     mediator of the scope, one field per pipeline with a context. Owner decision 47 asked for a size-bounded layout chosen by
     ///     measurement; a cache of four write-once slots measured slower on the long-lived scope's generic <c>Send</c> with behaviors, so
-    ///     the fields stay one per pipeline (open-questions, "The mediator is transient over a scoped state"). Owner decision 49 (OQ-78)
+    ///     the fields stay one per pipeline (open-questions-v1, "The mediator is transient over a scoped state"). Owner decision 49 (OQ-78)
     ///     measured two bounded layouts above <see cref="DispatchThreshold" /> pipelines with a context, an inlined read of slot 0 only with
     ///     the rest found in the create method, and pages of 16 fields allocated on first use: the first slowed every pipeline but one, the
     ///     second the long-lived generic <c>Send</c>, so one field per pipeline holds at every size (8 B per pipeline with a context).
@@ -716,6 +745,126 @@ internal static partial class HostEmitter
 
         writer.Close();
     }
+
+    /// <summary>
+    ///     The disposer of disposable instance handler classes (owner decision 79; ADR 0001, Instance handler classes, Disposal; open-questions
+    ///     OQ-95), only in a host that composes one (<see cref="HostComposition.HasDisposableHandlers" />): <c>AddKeryx</c> registers it
+    ///     transient, and the pipeline context that builds such a handler resolves one from the scope right before it builds it, after the
+    ///     handler's services, and hands it the instance (<c>Set</c>). Microsoft's container tracks each disposable transient it resolves in a
+    ///     scope and disposes the scope's disposables in reverse order of resolution, so it disposes the handler before the services it was
+    ///     given, like any service; a scope that builds no disposable handler resolves no disposer and pays nothing, and the scope state is
+    ///     never disposable. Every instance a context builds gets its own, so one that loses a first-use race is disposed too. <c>Dispose</c>
+    ///     calls <c>Dispose()</c>, and throws <c>InvalidOperationException</c> for a handler that implements only <c>IAsyncDisposable</c>, as
+    ///     the container throws for such a service in a synchronously disposed scope; <c>DisposeAsync</c> awaits <c>DisposeAsync()</c> where
+    ///     the handler implements <c>IAsyncDisposable</c>, else calls <c>Dispose()</c>. Its first disposal wins. A failure is handled as the
+    ///     container handles any service's (Microsoft's container still disposes the scope's other disposables, then rethrows one failure as
+    ///     it is and several as one <c>AggregateException</c>). A handler handed over after the disposer was disposed
+    ///     (the scope ended while the handler was built) is disposed at once and <c>Set</c> throws <c>ObjectDisposedException</c>, as the
+    ///     container does for a service resolved while its scope is disposed; a disposer resolved after that never exists, since the container
+    ///     throws <c>ObjectDisposedException</c> first.
+    /// </summary>
+    private static void WriteHandlerDisposer(CodeWriter writer)
+    {
+        writer.Member();
+        writer.Documentation(
+            "<summary>",
+            "    Disposes one disposable instance handler with the scope that built it: resolved (transient, registered by",
+            "    <see cref=\"KeryxServiceCollectionExtensions.AddKeryx\" />) by the pipeline context that builds the handler, after the handler's",
+            "    services, so the container disposes it, and with it the handler, before them.",
+            "</summary>"
+        );
+        writer.Line($"internal sealed class {HandlerDisposerName} : global::System.IDisposable, global::System.IAsyncDisposable");
+        writer.Open();
+        writer.Member(plainField: true);
+        writer.Line("private object? __handler;");
+
+        writer.Member();
+        writer.Documentation("<summary>Marks <c>__handler</c> once the disposer is disposed.</summary>");
+        writer.Line("private static readonly object __Disposed = new();");
+
+        writer.Member();
+        writer.Documentation(
+            "<summary>",
+            "    Takes the handler a context built. When the scope was disposed meanwhile, disposes it at once and throws, as the container",
+            "    does for a service resolved while its scope is disposed.",
+            "</summary>"
+        );
+        writer.Line($"public void {DisposerSetName}(object handler)");
+        writer.Open();
+        writer.Line($"if ({Interlocked}.CompareExchange(ref __handler, handler, null) is not null)");
+        writer.Open();
+        writer.Line("__DisposeLate(handler);");
+        writer.Close();
+        writer.Close();
+
+        // Its own method: the lambda's closure over the handler would otherwise be allocated on every Set, at the method's entry.
+        writer.Member();
+        writer.Documentation(
+            "<summary>",
+            "    Disposes a handler handed over after the disposer was disposed, at once (blocking on <c>DisposeAsync</c> on the thread pool",
+            "    for one that implements only <c>IAsyncDisposable</c>, as the container does), then throws.",
+            "</summary>"
+        );
+        writer.Line(CodeWriter.NoInliningAttribute);
+        writer.Line("private static void __DisposeLate(object handler)");
+        writer.Open();
+        writer.Line("if (handler is global::System.IDisposable disposable)");
+        writer.Open();
+        writer.Line("disposable.Dispose();");
+        writer.Close();
+        writer.Line("else");
+        writer.Open();
+        writer.Line("global::System.Threading.Tasks.Task.Run(() => ((global::System.IAsyncDisposable)handler).DisposeAsync().AsTask()).GetAwaiter().GetResult();");
+        writer.CloseStatement();
+        writer.Line("throw new global::System.ObjectDisposedException(nameof(global::System.IServiceProvider));");
+        writer.Close();
+
+        writer.Member();
+        writer.Documentation("<summary>Disposes the handler synchronously; one that implements only <c>IAsyncDisposable</c> cannot be.</summary>");
+        writer.Line("public void Dispose()");
+        writer.Open();
+        writer.Line($"var handler = {Interlocked}.Exchange(ref __handler, __Disposed);");
+        writer.Line("if (handler is global::System.IDisposable disposable)");
+        writer.Open();
+        writer.Line("disposable.Dispose();");
+        writer.Close();
+        writer.Line("else if (handler is global::System.IAsyncDisposable)");
+        writer.Open();
+        writer.Line(
+            "throw new global::System.InvalidOperationException(\"'\" + handler.GetType() + \"' implements only IAsyncDisposable; dispose the scope with DisposeAsync.\");"
+        );
+        writer.Close();
+        writer.Close();
+
+        writer.Member();
+        writer.Documentation("<summary>Disposes the handler asynchronously when it implements <c>IAsyncDisposable</c>, else synchronously.</summary>");
+        writer.Line($"public {ValueTask} DisposeAsync()");
+        writer.Open();
+        writer.Line($"var handler = {Interlocked}.Exchange(ref __handler, __Disposed);");
+        writer.Line("if (handler is global::System.IAsyncDisposable asyncDisposable)");
+        writer.Open();
+        writer.Line("return asyncDisposable.DisposeAsync();");
+        writer.CloseStatement();
+        writer.Line("(handler as global::System.IDisposable)?.Dispose();");
+        writer.Line("return default;");
+        writer.Close();
+        writer.Close();
+    }
+
+    /// <summary>The disposer of disposable instance handler classes, nested in the mediator (<see cref="WriteHandlerDisposer" />).</summary>
+    private const string HandlerDisposerName = "__KeryxHandlerDisposer";
+
+    /// <summary>The disposer's method that takes the handler (<see cref="WriteHandlerDisposer" />).</summary>
+    private const string DisposerSetName = "Set";
+
+    /// <summary>A pipeline context's local, or a create method's, for the disposer of the handler it builds.</summary>
+    private const string DisposerLocal = "__disposer";
+
+    /// <summary>
+    ///     The resolution of a disposer (<see cref="WriteHandlerDisposer" />) from <paramref name="provider" />: as required, so a scope
+    ///     already disposed throws <c>ObjectDisposedException</c> before the handler is built.
+    /// </summary>
+    private static string ResolveDisposer(string provider) => $"{ServiceProviderExtensions}.GetRequiredService<{HandlerDisposerName}>({provider})";
 
     /// <summary>
     ///     The pipeline context of one request: the services its behavior methods and its handler inject, resolved once per scope and shared
@@ -759,7 +908,18 @@ internal static partial class HostEmitter
             writer.Open();
             var resolution = new List<string>(request.ContextServices.Count + 2);
             WriteServiceFields(writer, request.ContextServices, request.ContextServiceProvider, resolution);
+            if (request.DisposedWithScope)
+            {
+                // Owner decision 79: resolved after the handler's services, so the container disposes it, and the handler, before them.
+                resolution.Add($"var {DisposerLocal} = {ResolveDisposer(ServiceProviderName)};");
+            }
+
             WriteHandlerField(writer, request, request.ServiceSlots, request.ContextServices, HandlerFieldName, resolution);
+            if (request.DisposedWithScope)
+            {
+                resolution.Add($"{DisposerLocal}.{DisposerSetName}({HandlerFieldName});");
+            }
+
             WriteContextConstructor(writer, contextName, resolution);
         }
         else
@@ -797,9 +957,10 @@ internal static partial class HostEmitter
     }
 
     /// <summary>
-    ///     The field of a referenced handler, which the pipeline context constructs with <c>new</c> (owner decision 42) over the context's
-    ///     shared services (owner decision 43), with the statement that constructs it to <paramref name="resolution" />, after the services'.
-    ///     Nothing for a static invoker or the host's own handler, which the context calls through its static entry with its service fields.
+    ///     The field of a handler the pipeline context constructs with <c>new</c> (a referenced handler, owner decision 42, or an instance
+    ///     handler class, own or referenced, decision 73) over the context's shared services (owner decision 43), with the statement that
+    ///     constructs it to <paramref name="resolution" />, after the services'. Nothing for a static invoker, the host's own static handler,
+    ///     which the context calls through its static entry with its service fields, or a shared instance handler (decision 78).
     /// </summary>
     /// <param name="writer">The writer, in the context's body.</param>
     /// <param name="handler">The handler.</param>
@@ -816,7 +977,7 @@ internal static partial class HostEmitter
         List<string> resolution
     )
     {
-        if (handler.StaticInvoker || handler.StaticEntry)
+        if (!handler.Constructed)
         {
             return;
         }
@@ -833,9 +994,10 @@ internal static partial class HostEmitter
     }
 
     /// <summary>
-    ///     The call of a handler from a pipeline: a static invoker on the class; the host's own handler's static entry
-    ///     (<c>__keryx_InvokeAsync</c>) on the class, with the context's shared services it injects (owner decisions 43 and 44); a referenced
-    ///     handler's <c>InvokeAsync</c> on the instance the context holds.
+    ///     The call of a handler from a pipeline: a static invoker on the class; the host's own static handler's static entry
+    ///     (<c>__keryx_InvokeAsync</c>) on the class, with the context's shared services it injects (owner decisions 43 and 44); a shared
+    ///     instance handler's <c>InvokeAsync</c> on its holder's instance (owner decision 78); a constructed handler's <c>InvokeAsync</c> on the
+    ///     instance the context holds.
     /// </summary>
     /// <param name="handler">The handler.</param>
     /// <param name="slots">The context service each of its injected parameters receives.</param>
@@ -857,6 +1019,11 @@ internal static partial class HostEmitter
             return $"{handler.HandlerClass}.{HandlerAnalysis.InvokerName}({message}, cancellationToken)";
         }
 
+        if (handler.Shared)
+        {
+            return $"{SharedHandlerName(handler.SharedIndex)}.{SharedInstanceField}.{HandlerAnalysis.InvokerName}({message}, cancellationToken)";
+        }
+
         if (!handler.StaticEntry)
         {
             return $"{context}{field}.{HandlerAnalysis.InvokerName}({message}, cancellationToken)";
@@ -871,8 +1038,43 @@ internal static partial class HostEmitter
         return call.Append(", cancellationToken)").ToString();
     }
 
-    /// <summary>The context field of a request or stream request pipeline's referenced handler.</summary>
+    /// <summary>The context field of a request or stream request pipeline's constructed handler.</summary>
     private const string HandlerFieldName = "Handler";
+
+    /// <summary>The field of a shared handler's holder that holds the instance (<see cref="WriteSharedHandlers" />).</summary>
+    private const string SharedInstanceField = "Instance";
+
+    /// <summary>The holder of the shared instance handler at <paramref name="index" /> of <see cref="HostComposition.SharedHandlers" />.</summary>
+    private static string SharedHandlerName(int index) => "__SharedHandler" + Digits(index);
+
+    /// <summary>
+    ///     The holders of the shared instance handlers (owner decision 78, open-questions OQ-97): one <c>private static class</c> per handler
+    ///     class with a static readonly field that holds its one instance, created by the runtime at the field's first read. The explicit
+    ///     static constructor keeps the holder from being <c>beforefieldinit</c>, so that first read, inside the handler's call or its slot of
+    ///     the publish strategy, is exactly where the handler's constructor runs: a throwing constructor fails that handler only, with a
+    ///     <c>TypeInitializationException</c> on every use, and a publish collects it like any handler's exception (owner decision 76).
+    /// </summary>
+    private static void WriteSharedHandlers(CodeWriter writer, ImmutableArray<string> handlers)
+    {
+        for (var i = 0; i < handlers.Length; i++)
+        {
+            var holder = SharedHandlerName(i);
+            writer.Member();
+            writer.Documentation(
+                $"<summary>The one instance of <c>{Display(handlers[i])}</c>, an instance handler class without constructor parameters, shared by every pipeline that runs it.</summary>"
+            );
+            writer.Line($"private static class {holder}");
+            writer.Open();
+            writer.Member(plainField: true);
+            writer.Line($"public static readonly {handlers[i]} {SharedInstanceField} = new {handlers[i]}();");
+            writer.Member();
+            writer.Documentation("<summary>Not <c>beforefieldinit</c>: the handler is constructed at the first read of its instance, inside its call.</summary>");
+            writer.Line($"static {holder}()");
+            writer.Open();
+            writer.Close();
+            writer.Close();
+        }
+    }
 
     /// <summary>The constructor of a pipeline context, which resolves what it holds from the scope.</summary>
     private static void WriteContextConstructor(CodeWriter writer, string contextName, List<string> resolution)
@@ -1050,7 +1252,7 @@ internal static partial class HostEmitter
     {
         var handler = pipeline.Handler;
         var behaviors = pipeline.Behaviors.Any(static b => b.Services.Count > 0);
-        return handler.StaticInvoker ? "the injected services of its behaviors"
+        return handler.StaticInvoker || handler.Shared ? "the injected services of its behaviors"
             : handler.StaticEntry ? behaviors ? "the services its handler and its behaviors inject" : "the services its handler injects"
             : behaviors ? "its handler and the services it and its behaviors inject"
             : "its handler";
@@ -1171,13 +1373,13 @@ internal static partial class HostEmitter
 
     /// <summary>
     ///     Whether a request or stream pipeline has a context (created once per scope): it resolves something, its handler's services or its
-    ///     handler (the invoker is not static) or an injected service of its behaviors, or it holds the scope's provider for a behavior that injects the unkeyed
+    ///     handler (the invoker is not static and the handler is not a shared instance, owner decision 78) or an injected service of its behaviors, or it holds the scope's provider for a behavior that injects the unkeyed
     ///     <c>IServiceProvider</c> (ADR 0001, Generated pipeline shape; OQ-63). A pipeline with nothing to resolve or hold has none: without
     ///     behaviors it calls the static invoker directly, with behaviors it calls the outermost behavior method directly and its links,
     ///     nested in a static class, take only the request.
     /// </summary>
     private static bool HasContext(HostPipeline pipeline) =>
-        !pipeline.Handler.StaticInvoker || pipeline.Handler.ContextServices.Count > 0 || pipeline.Handler.ContextServiceProvider;
+        pipeline.Handler.ReadsContext || pipeline.Handler.ContextServices.Count > 0 || pipeline.Handler.ContextServiceProvider;
 
     /// <summary>The label of the switch section of jump-table position <paramref name="position" />.</summary>
     private static string Case(int position) => "case " + Digits(position) + ":";
@@ -1245,13 +1447,30 @@ internal sealed record HostPipeline(HostHandlerModel Handler, ImmutableArray<Pip
 ///     notification type.
 /// </param>
 /// <param name="Cycles">The behaviors left in a <c>RunsAfter</c>/<c>RunsBefore</c> cycle, per pipeline and bucket (for KRX008).</param>
+/// <param name="SharedHandlers">
+///     The shared instance handler classes (owner decision 78), fully qualified, in ordinal order: the one at index <c>n</c> is held by
+///     <c>KeryxMediator.__SharedHandler{n}</c> (<see cref="HostHandlerModel.SharedIndex" />), whichever pipelines run it.
+/// </param>
 internal sealed record HostComposition(
     ImmutableArray<HostPipeline> Requests,
     ImmutableArray<HostPipeline> Streams,
     ImmutableArray<NotificationPipeline> Notifications,
-    ImmutableArray<ImmutableArray<PipelineBehaviorModel>> Cycles
+    ImmutableArray<ImmutableArray<PipelineBehaviorModel>> Cycles,
+    ImmutableArray<string> SharedHandlers
 )
 {
+    /// <summary>Whether a pipeline runs an instance handler class, own or referenced (owner decisions 72 and 73).</summary>
+    public bool HasInstanceHandlers =>
+        Requests.Concat(Streams).Any(static p => p.Handler.Instance) || Notifications.Any(static n => n.Handlers.Any(static h => h.Handler.Instance));
+
+    /// <summary>
+    ///     Whether a pipeline context builds a disposable instance handler class, own or referenced (owner decision 79), so the host has the
+    ///     transient handler disposer that each such context resolves for the instance it builds (open-questions OQ-95).
+    /// </summary>
+    public bool HasDisposableHandlers =>
+        Requests.Concat(Streams).Any(static p => p.Handler.DisposedWithScope)
+     || Notifications.Any(static n => n.IsActive && n.Handlers.Any(static h => h.Handler.DisposedWithScope));
+
     /// <summary>Every sorted behavior list of every pipeline: requests, streams and publishes.</summary>
     public IEnumerable<ImmutableArray<PipelineBehaviorModel>> BehaviorLists =>
         Requests
@@ -1263,11 +1482,22 @@ internal sealed record HostComposition(
     {
         var all = handlers.ToArray();
 
+        // One holder per shared handler class (OQ-97): a polymorphic notification handler that several publish pipelines run, or a class
+        // the host would compose twice, shares one instance.
+        var shared = all.Where(static h => h.Shared).Select(static h => h.HandlerClass).Distinct(StringComparer.Ordinal).OrderBy(static c => c, StringComparer.Ordinal).ToImmutableArray();
+        for (var i = 0; i < all.Length; i++)
+        {
+            if (all[i].Shared)
+            {
+                all[i] = all[i] with { SharedIndex = shared.IndexOf(all[i].HandlerClass, StringComparer.Ordinal) };
+            }
+        }
+
         var cycles = new List<ImmutableArray<PipelineBehaviorModel>>();
         var requests = Pipelines(all, HandlerKind.Request, cycles);
         var streams = Pipelines(all, HandlerKind.Stream, cycles);
         var notificationPipelines = NotificationPipelines(all, notifications, cycles);
-        return new(requests, streams, notificationPipelines, [.. cycles]);
+        return new(requests, streams, notificationPipelines, [.. cycles], shared);
     }
 
     /// <summary>
@@ -1288,7 +1518,8 @@ internal sealed record HostComposition(
     /// <summary>
     ///     One pipeline per concrete notification type the host knows (declared in its source, or delivered to one of its handlers), ordered
     ///     by type: its notification behaviors sorted, and every handler that receives it (exact-type and polymorphic), ordered by
-    ///     <c>[HandlerOrder]</c>, then by the ordinal fully qualified handler class name (ADR 0001, Handler order).
+    ///     <c>[HandlerOrder]</c>, then by the ordinal fully qualified handler class name, a referenced static container's <c>Invoker</c> by
+    ///     its container's (ADR 0001, Handler order; OQ-100).
     /// </summary>
     private static ImmutableArray<NotificationPipeline> NotificationPipelines(
         HostHandlerModel[] all,
@@ -1307,7 +1538,7 @@ internal sealed record HostComposition(
         }
 
         var received = new Dictionary<string, List<NotificationHandlerPipeline>>(StringComparer.Ordinal);
-        foreach (var handler in handlers.OrderBy(static h => h.Order).ThenBy(static h => h.HandlerClass, StringComparer.Ordinal))
+        foreach (var handler in handlers.OrderBy(static h => h.Order).ThenBy(static h => h.SortName ?? h.HandlerClass, StringComparer.Ordinal))
         {
             foreach (var delivery in handler.Deliveries)
             {
@@ -1330,7 +1561,9 @@ internal sealed record HostComposition(
             var consumers = ImmutableArray.CreateBuilder<HandlerConsumer>(receivers.Count);
             foreach (var receiver in receivers)
             {
-                consumers.Add(new(receiver.Handler.Services, receiver.Handler.StaticEntry));
+                // An own handler's static entry reads its services on every call, and an instance handler class is built on first use inside
+                // the publish strategy (owner decision 76), after the context's constructor: the context holds what either takes (OQ-98).
+                consumers.Add(new(receiver.Handler.Services, receiver.Handler.StaticEntry || receiver.Handler.BuiltOnFirstUse));
             }
 
             var shared = PipelineBehaviors.ShareServices(Sorted(notification.Behaviors, cycles), consumers.MoveToImmutable());

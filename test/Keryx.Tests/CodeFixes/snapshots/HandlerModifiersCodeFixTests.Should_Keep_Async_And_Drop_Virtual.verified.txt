@@ -19,9 +19,9 @@ public partial class QueryHandler
   ],
   Actions: [
     {
-      Diagnostic: KRX002: Handler 'QueryHandler.HandleAsync(Query)' must be declared 'private static',
-      Title: Make the handler private static,
-      EquivalenceKey: Keryx.MakeHandlerPrivateStatic,
+      Diagnostic: KRX002: Handler 'QueryHandler.HandleAsync(Query)' must be declared 'private',
+      Title: Make the handler private,
+      EquivalenceKey: Keryx.MakeHandlerPrivate,
       After: {
         Input0.cs:
 using System.Threading.Tasks;
@@ -34,7 +34,7 @@ public sealed record Query : IRequest<string>;
 public partial class QueryHandler
 {
     // Handles the query.
-    private static async Task<string> HandleAsync(Query request)
+    private async Task<string> HandleAsync(Query request)
     {
         await Task.Yield();
         return "pong";

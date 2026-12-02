@@ -11,7 +11,7 @@
         <NoWarn>$(NoWarn);MSB3277</NoWarn>
         <!--
             RS1038: this assembly holds the generators and analyzers and also the code fixes, so it references
-            Microsoft.CodeAnalysis.CSharp.Workspaces. That is the maintainer's decision (2026-11-26, docs/adr/open-questions.md): one
+            Microsoft.CodeAnalysis.CSharp.Workspaces. That is the maintainer's decision (2026-11-26, docs/adr/open-questions-v1.md): one
             analyzer assembly instead of a separate Keryx.Analyzers.CodeFixes.
             The risk RS1038 guards against: the command-line compiler (csc, and dotnet build) does not ship Workspaces. It loads this
             assembly and runs the generators and analyzers, and only the IDE ever instantiates a CodeFixProvider. So code-fix types (the

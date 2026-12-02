@@ -1,0 +1,107 @@
+﻿{
+  Before: [
+    using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+public interface IClock { DateTimeOffset Now { get; } }
+public interface IOrders { }
+public static partial class Ship
+{
+    public sealed record Command : IRequest<int>;
+
+    public sealed partial class Handler
+    {
+        private readonly IOrders _orders;
+
+        public Handler(IOrders orders) => _orders = orders;
+
+        private int Handle(Command request, IClock clock, int retries = 2) => _orders is null || clock is null ? 0 : retries;
+    }
+}
+  ],
+  Actions: [
+    {
+      Diagnostic: KRX026: Handler 'Ship.Handler.Handle(Ship.Command, IClock, int)' is an instance method and injects 'clock'; an instance handler takes its services through its class's constructor,
+      Title: Move 'clock' to the constructor,
+      EquivalenceKey: Keryx.MoveToConstructor,
+      After: {
+        Input0.cs:
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+public interface IClock { DateTimeOffset Now { get; } }
+public interface IOrders { }
+public static partial class Ship
+{
+    public sealed record Command : IRequest<int>;
+
+    public sealed partial class Handler
+    {
+        private readonly IClock clock;
+        private readonly IOrders _orders;
+
+        public Handler(IOrders orders, IClock clock)
+        {
+            _orders = orders;
+            this.clock = clock;
+        }
+
+        private int Handle(Command request, int retries = 2) => _orders is null || clock is null ? 0 : retries;
+    }
+}
+      },
+      Remaining: [
+        KRX026: Handler 'Ship.Handler.Handle(Ship.Command, int)' is an instance method and injects 'retries'; an instance handler takes its services through its class's constructor
+      ]
+    },
+    {
+      Diagnostic: KRX026: Handler 'Ship.Handler.Handle(Ship.Command, IClock, int)' is an instance method and injects 'retries'; an instance handler takes its services through its class's constructor,
+      Title: Move 'retries' to the constructor,
+      EquivalenceKey: Keryx.MoveToConstructor,
+      After: {
+        Input0.cs:
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+public interface IClock { DateTimeOffset Now { get; } }
+public interface IOrders { }
+public static partial class Ship
+{
+    public sealed record Command : IRequest<int>;
+
+    public sealed partial class Handler
+    {
+        private readonly int retries;
+        private readonly IOrders _orders;
+
+        public Handler(IOrders orders, int retries = 2)
+        {
+            _orders = orders;
+            this.retries = retries;
+        }
+
+        private int Handle(Command request, IClock clock) => _orders is null || clock is null ? 0 : retries;
+    }
+}
+      },
+      Remaining: [
+        KRX026: Handler 'Ship.Handler.Handle(Ship.Command, IClock)' is an instance method and injects 'clock'; an instance handler takes its services through its class's constructor
+      ]
+    }
+  ]
+}

@@ -10,7 +10,7 @@ namespace Keryx.Benchmarks.ZeroAllocMediator;
 // Mediator class has no scope); QueryPinged's handlers await the SQLite query and log (published sequentially), and ParallelQueryPinged
 // has the same handlers under [ParallelNotification]. The static path gets these handlers, which have constructor dependencies, from the
 // factories ZeroAllocSetup.UseStaticFactories registers. No notification logging behavior: ZeroAlloc.Mediator's pipeline behaviors wrap
-// requests only (open-questions OQ-72).
+// requests only (open-questions-v1 OQ-72).
 
 public sealed record TypicalPinged1(int Id) : INotification;
 

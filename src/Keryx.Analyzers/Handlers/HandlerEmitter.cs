@@ -37,17 +37,19 @@ internal static class HandlerEmitter
     /// </summary>
     public static SourceText? Emit(HandlerModel model, bool isHost)
     {
-        // In a host, generated code outside the class must reach the class and every type its members mention (OQ-24, OQ-29).
-        if (isHost ? model.SignatureAccess == AccessLevel.Restricted || model.ClassAccess == AccessLevel.Restricted : !model.ValidOutsideHost)
+        // In a host, generated code outside the class must reach the class and every type its members mention (OQ-24, OQ-29), and the
+        // constructor of an instance handler class, which its pipeline context calls.
+        if (isHost ? !model.HostReachable : !model.ValidOutsideHost)
         {
             return null;
         }
 
         // Member accessibility follows the signature alone: a signature that mentions internal types gets internal members, which compile
         // in a class of any accessibility (a public or protected internal class's public members could not take an internal type). Such a
-        // handler stays out of the manifest with the host's other internal handlers.
+        // handler stays out of the manifest with the host's other internal handlers, as does an instance handler class whose constructor
+        // a referencing host could not call (OQ-103).
         var memberAccess = model.SignatureAccess == AccessLevel.Public ? "public" : "internal";
-        var inManifest = model is { ClassAccess: AccessLevel.Public, SignatureAccess: AccessLevel.Public };
+        var inManifest = model.InManifest;
 
         var writer = new CodeWriter(capacity: 2048);
         if (model.Namespace is { } ns)
@@ -55,11 +57,12 @@ internal static class HandlerEmitter
             writer.Namespace(ns);
         }
 
-        // The chain of partial declarations, outermost first; the last one is the handler class.
+        // The chain of partial declarations, outermost first; the last one is the handler class. A static container's manifest entry is on
+        // its generated Invoker instead (owner decision 70).
         for (var i = 0; i < model.Types.Count; i++)
         {
             writer.Member();
-            if (i == model.Types.Count - 1 && inManifest)
+            if (i == model.Types.Count - 1 && inManifest && !model.HasInvokerClass)
             {
                 WriteHandlerAttribute(writer, model);
             }
@@ -68,7 +71,19 @@ internal static class HandlerEmitter
             writer.Open();
         }
 
-        WriteMembers(writer, model, memberAccess, isHost);
+        if (model.HasInvokerClass)
+        {
+            WriteInvokerClass(writer, model, memberAccess, inManifest);
+        }
+        else
+        {
+            WriteMembers(writer, model, memberAccess);
+        }
+
+        if (isHost)
+        {
+            WriteStaticEntry(writer, model);
+        }
 
         for (var i = 0; i < model.Types.Count; i++)
         {
@@ -135,14 +150,13 @@ internal static class HandlerEmitter
     }
 
     /// <summary>
-    ///     The members of the handler class's generated half: the fields and constructor of an injecting handler, then the invoker, and in a
-    ///     host, for an injecting handler, the static entry its pipelines call (owner decision 44).
+    ///     The members of a non-static handler class's (or a static invoker's) generated half: the fields and constructor of an injecting
+    ///     handler, then the invoker. A non-static class keeps them on itself (owner decision 71). An instance handler class gets the instance
+    ///     invoker only: its services are its own constructor's (owner decision 72), so it has no injected parameters.
     /// </summary>
-    private static void WriteMembers(CodeWriter writer, HandlerModel model, string memberAccess, bool isHost)
+    private static void WriteMembers(CodeWriter writer, HandlerModel model, string memberAccess)
     {
-        var className = model.Types[^1].Name;
-        var injected = model.Parameters.Where(static p => p.Role == ParameterRole.Injected).ToArray();
-
+        var injected = Injected(model);
         foreach (var parameter in injected)
         {
             writer.Member();
@@ -155,38 +169,8 @@ internal static class HandlerEmitter
             writer.Member();
             writer.Documentation("<summary>Creates the handler with the services its handler method injects.</summary>");
             writer.Line(CodeWriter.GeneratedCodeAttribute);
-            writer.Parameters(memberAccess + " " + className, [.. injected.Select(ConstructorParameter)]);
-            writer.Open();
-            // The constructor's parameters keep the handler method's names, so one may be another's field name (a parameter named
-            // __keryx_p_clock next to one named clock): this. reaches the field past it (OQ-79).
-            foreach (var parameter in injected)
-            {
-                writer.Line($"this.{FieldName(parameter)} = {CSharpText.Identifier(parameter.Name)};");
-            }
-
-            writer.Close();
+            WriteConstructor(writer, memberAccess + " " + model.Types[^1].Name, injected);
         }
-
-        // The handler method's arguments: the invoker passes the fields; the static entry takes parameters with the fields' names, so the
-        // call reads the same in both.
-        var messageName = model.Kind == HandlerKind.Notification ? "notification" : "request";
-        var call = new StringBuilder(64).Append(model.MethodName).Append('(');
-        for (var i = 0; i < model.Parameters.Count; i++)
-        {
-            var parameter = model.Parameters[i];
-            call.Append(i == 0 ? "" : ", ")
-                .Append(
-                     parameter.Role switch
-                     {
-                         ParameterRole.Message => messageName,
-                         ParameterRole.CancellationToken => "cancellationToken",
-                         ParameterRole.Injected or ParameterRole.Invalid => FieldName(parameter),
-                         _ => FieldName(parameter),
-                     }
-                 );
-        }
-
-        var invocation = call.Append(')').ToString();
 
         writer.Member();
         writer.Documentation("<summary>Runs the handler only. No behaviors run.</summary>");
@@ -194,17 +178,80 @@ internal static class HandlerEmitter
         WriteInvoker(
             writer,
             model,
-            $"{memberAccess}{( model.StaticInvoker ? " static" : "" )} {InvokerReturnType(model)} {HandlerAnalysis.InvokerName}({model.MessageType} {messageName}, {CancellationToken} cancellationToken)",
-            invocation
+            $"{memberAccess}{( model.StaticInvoker ? " static" : "" )} {InvokerReturnType(model)} {HandlerAnalysis.InvokerName}({model.MessageType} {MessageName(model)}, {CancellationToken} cancellationToken)",
+            Invocation(model, "")
         );
+    }
 
-        if (!isHost || injected.Length == 0)
+    /// <summary>
+    ///     A static container's constructible part (owner decision 70): a nested <c>Invoker</c> class, which Keryx owns outright and so marks
+    ///     with <c>[GeneratedCode]</c> at type level, holding the fields, the constructor and the instance <c>InvokeAsync</c>, and carrying
+    ///     the manifest entry. <c>InvokeAsync</c> calls the container's private handler method, which a nested class can reach.
+    /// </summary>
+    private static void WriteInvokerClass(CodeWriter writer, HandlerModel model, string memberAccess, bool inManifest)
+    {
+        var injected = Injected(model);
+        writer.Member();
+        writer.Documentation($"<summary>Runs <c>{model.Types[^1].Name}</c>'s handler with the services its handler method injects. No behaviors run.</summary>");
+        if (inManifest)
+        {
+            WriteHandlerAttribute(writer, model);
+        }
+
+        writer.Line(CodeWriter.GeneratedCodeAttribute);
+        writer.Line($"{memberAccess} sealed class {HandlerAnalysis.InvokerClassName}");
+        writer.Open();
+        foreach (var parameter in injected)
+        {
+            writer.Member(plainField: true);
+            writer.Line($"private readonly {parameter.Type} {FieldName(parameter)};");
+        }
+
+        writer.Member();
+        writer.Documentation("<summary>Creates the invoker with the services the handler method injects.</summary>");
+        WriteConstructor(writer, memberAccess + " " + HandlerAnalysis.InvokerClassName, injected);
+
+        writer.Member();
+        writer.Documentation("<summary>Runs the handler only. No behaviors run.</summary>");
+        WriteInvoker(
+            writer,
+            model,
+            $"{memberAccess} {InvokerReturnType(model)} {HandlerAnalysis.InvokerName}({model.MessageType} {MessageName(model)}, {CancellationToken} cancellationToken)",
+            Invocation(model, "this.")
+        );
+        writer.Close();
+    }
+
+    /// <summary>
+    ///     A generated constructor: the injected parameters, with their keys and defaults, assigned to their fields. The parameters keep the
+    ///     handler method's names, so one may be another's field name (a parameter named __keryx_p_clock next to one named clock): this.
+    ///     reaches the field past it (OQ-79).
+    /// </summary>
+    private static void WriteConstructor(CodeWriter writer, string head, ParameterModel[] injected)
+    {
+        writer.Parameters(head, [.. injected.Select(ConstructorParameter)]);
+        writer.Open();
+        foreach (var parameter in injected)
+        {
+            writer.Line($"this.{FieldName(parameter)} = {CSharpText.Identifier(parameter.Name)};");
+        }
+
+        writer.Close();
+    }
+
+    /// <summary>
+    ///     In a host, the static entry of a handler with injected parameters, on the handler class itself (a static container's too): its
+    ///     pipelines hold the services and call it, so they never construct the handler class or the <c>Invoker</c> (owner decision 44). It
+    ///     is internal: only the host's own generated code calls it, and referenced handlers keep their public constructor and InvokeAsync.
+    /// </summary>
+    private static void WriteStaticEntry(CodeWriter writer, HandlerModel model)
+    {
+        var injected = Injected(model);
+        if (injected.Length == 0)
         {
             return;
         }
 
-        // A host's pipelines hold the services and call this, so they never construct the handler class (owner decision 44). It is internal:
-        // only the host's own generated code calls it, and referenced handlers keep their public constructor and InvokeAsync.
         var parameters = new StringBuilder(64 * injected.Length);
         foreach (var parameter in injected)
         {
@@ -222,9 +269,38 @@ internal static class HandlerEmitter
         WriteInvoker(
             writer,
             model,
-            $"internal static {InvokerReturnType(model)} {HandlerAnalysis.StaticEntryName}({model.MessageType} {messageName}{parameters}, {CancellationToken} cancellationToken)",
-            invocation
+            $"internal static {InvokerReturnType(model)} {HandlerAnalysis.StaticEntryName}({model.MessageType} {MessageName(model)}{parameters}, {CancellationToken} cancellationToken)",
+            Invocation(model, "")
         );
+    }
+
+    private static ParameterModel[] Injected(HandlerModel model) => [.. model.Parameters.Where(static p => p.Role == ParameterRole.Injected)];
+
+    private static string MessageName(HandlerModel model) => model.Kind == HandlerKind.Notification ? "notification" : "request";
+
+    /// <summary>
+    ///     The call of the handler method. The invoker passes the fields (through <paramref name="fieldReceiver" />, <c>this.</c> in an
+    ///     <c>Invoker</c>); the static entry takes parameters with the fields' names, so the call reads the same in both.
+    /// </summary>
+    private static string Invocation(HandlerModel model, string fieldReceiver)
+    {
+        var call = new StringBuilder(64).Append(model.MethodName).Append('(');
+        for (var i = 0; i < model.Parameters.Count; i++)
+        {
+            var parameter = model.Parameters[i];
+            call.Append(i == 0 ? "" : ", ")
+                .Append(
+                     parameter.Role switch
+                     {
+                         ParameterRole.Message => MessageName(model),
+                         ParameterRole.CancellationToken => "cancellationToken",
+                         ParameterRole.Injected or ParameterRole.Invalid => fieldReceiver + FieldName(parameter),
+                         _ => fieldReceiver + FieldName(parameter),
+                     }
+                 );
+        }
+
+        return call.Append(')').ToString();
     }
 
     /// <summary>

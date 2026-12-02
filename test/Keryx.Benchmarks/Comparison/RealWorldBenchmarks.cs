@@ -167,7 +167,7 @@ public class RealWorldPingScopePerRequest : ComparisonBenchmark
 ///     the long-lived scope. n/a: Mediator singleton (its singleton handlers and behaviors cannot take the scoped repository and validator)
 ///     and ZeroAlloc.Mediator's static <c>Mediator</c> (its generated static <c>Send</c> passes a literal <see langword="null" /> as the
 ///     behaviors' state, and the library's static-path state, an <c>IPipelineBehaviorStateInitializer</c>, would need another behavior body
-///     that opens a scope per call; open-questions OQ-72).
+///     that opens a scope per call; open-questions-v1 OQ-72).
 /// </summary>
 [Expect(Result = PongCatalog.BenchmarkId, Name = PongCatalog.BenchmarkName, Hits = 7, BaselineHits = 5)]
 public class RealWorldBehaviors : ComparisonBenchmark

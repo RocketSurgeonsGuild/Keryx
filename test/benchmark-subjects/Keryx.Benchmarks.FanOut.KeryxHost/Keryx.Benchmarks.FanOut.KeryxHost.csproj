@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <!--
         The fan-out scenarios' Keryx host (owner decision 41): the notifications with 25, 50 and 100 handlers, in a host of their own so they
-        neither grow Keryx.Benchmarks.KeryxHost's scope state (8 B per pipeline with a context, open-questions OQ-78) nor change its dispatch.
+        neither grow Keryx.Benchmarks.KeryxHost's scope state (8 B per pipeline with a context, open-questions-v1 OQ-78) nor change its dispatch.
         FanOut.cs is written by ../GenerateFanOut.cs. Wired up like Keryx.Benchmarks.KeryxHost: a host by KeryxHost, its generated
         KeryxMediator and AddKeryx() internal and seen by the benchmark runner through InternalsVisibleTo.
     -->

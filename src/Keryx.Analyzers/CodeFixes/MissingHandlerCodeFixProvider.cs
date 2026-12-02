@@ -15,14 +15,21 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 namespace Keryx.Analyzers.CodeFixes;
 
 /// <summary>
-///     KRX001 (ADR 0001, Code fixes): add a handler stub, next to a nested request, or in a new <c>{RequestName}Handler</c> class and file for
-///     a top-level one.
+///     KRX001 (ADR 0001, Code fixes): <i>Add handler stub</i>, next to a nested request, or in a new <c>{RequestName}Handler</c> static
+///     container (a <c>static partial</c> class, which may inject services through its handler, owner decisions 69 to 71) and file for a
+///     top-level one; and <i>Add handler class</i>, an instance handler class (owner decisions 72 and 75): a <c>public sealed partial class
+///     Handler</c> with an instance stub, nested next to a nested request, or, for a top-level request, nested in a new
+///     <c>{RequestName}Handler</c> static container in a new file (the documented shape).
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(MissingHandlerCodeFixProvider))]
 [Shared]
 public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
 {
     private const string AddStubKey = "Keryx.AddHandlerStub";
+    private const string AddClassKey = "Keryx.AddHandlerClass";
+
+    /// <summary>The name of the instance handler class the second action writes (ADR 0001, Example).</summary>
+    private const string HandlerClassName = "Handler";
 
     private static readonly SymbolDisplayFormat QualifiedFormat = SymbolDisplayFormat.FullyQualifiedFormat.AddMiscellaneousOptions(
         SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier
@@ -54,8 +61,7 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
                 continue;
             }
 
-            var stub = Stub(request, symbols);
-            if (stub is not null)
+            if (Stub(request, symbols, instance: false) is { } stub)
             {
                 context.RegisterCodeFix(
                     CodeAction.Create(
@@ -68,10 +74,29 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
                     diagnostic
                 );
             }
+
+            if (Stub(request, symbols, instance: true) is { } instanceStub)
+            {
+                var handlerClass = InstanceHandlerClass(request, instanceStub);
+                context.RegisterCodeFix(
+                    CodeAction.Create(
+                        $"Add a handler class for '{request.Name}'",
+                        cancellationToken => request.ContainingType is null
+                            ? AddHandlerClassAsync(context.Document, declaration, request, handlerClass, cancellationToken)
+                            : AddNestedStubAsync(context.Document, root, declaration, handlerClass, cancellationToken),
+                        AddClassKey
+                    ),
+                    diagnostic
+                );
+            }
         }
     }
 
-    private static MethodDeclarationSyntax? Stub(INamedTypeSymbol request, KeryxSymbols symbols)
+    /// <summary>
+    ///     The stub: <c>private static ... Handle(Request request, CancellationToken ct)</c>, or, for an instance handler class,
+    ///     <c>private ... Handle(Request request, CancellationToken cancellationToken)</c>.
+    /// </summary>
+    private static MethodDeclarationSyntax? Stub(INamedTypeSymbol request, KeryxSymbols symbols, bool instance)
     {
         var messageType = MessageType.Classify(request, symbols);
         string returnType;
@@ -91,16 +116,39 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
         }
 
         var method = (MethodDeclarationSyntax)ParseMemberDeclaration(
-            $"private static {returnType} Handle({request.ToDisplayString(QualifiedFormat)} request, global::System.Threading.CancellationToken ct) => throw new global::System.NotImplementedException();"
+            instance
+                ? $"private {returnType} Handle({request.ToDisplayString(QualifiedFormat)} request, global::System.Threading.CancellationToken cancellationToken) => throw new global::System.NotImplementedException();"
+                : $"private static {returnType} Handle({request.ToDisplayString(QualifiedFormat)} request, global::System.Threading.CancellationToken ct) => throw new global::System.NotImplementedException();"
         )!;
         return method.WithAdditionalAnnotations(Formatter.Annotation, Simplifier.Annotation, Simplifier.AddImportsAnnotation);
+    }
+
+    /// <summary>
+    ///     <c>public sealed partial class Handler</c> holding the instance stub, with no constructor (the implicit parameterless one until its
+    ///     author adds services); a numeric suffix when a nested request's containing type already has a member named <c>Handler</c>.
+    /// </summary>
+    private static ClassDeclarationSyntax InstanceHandlerClass(INamedTypeSymbol request, MethodDeclarationSyntax stub)
+    {
+        var name = HandlerClassName;
+        if (request.ContainingType is { } container)
+        {
+            for (var suffix = 2; !container.GetMembers(name).IsEmpty || container.Name == name; suffix++)
+            {
+                name = HandlerClassName + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+
+        return ClassDeclaration(name)
+              .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.SealedKeyword), Token(SyntaxKind.PartialKeyword)))
+              .WithMembers(List<MemberDeclarationSyntax>([stub]))
+              .WithAdditionalAnnotations(Formatter.Annotation);
     }
 
     private static async Task<Solution> AddNestedStubAsync(
         Document document,
         SyntaxNode root,
         BaseTypeDeclarationSyntax request,
-        MethodDeclarationSyntax stub,
+        MemberDeclarationSyntax stub,
         CancellationToken cancellationToken
     )
     {
@@ -118,11 +166,16 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
         return await Formatter.FormatAsync(document, Formatter.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    ///     A new file <c>{RequestName}Handler.cs</c> beside a top-level request, in its namespace, with a <c>public static partial class
+    ///     {RequestName}Handler</c> (a numeric suffix when the name is taken) that holds <paramref name="stub" />: the static stub, or the
+    ///     nested instance handler class.
+    /// </summary>
     private static async Task<Solution> AddHandlerClassAsync(
         Document document,
         BaseTypeDeclarationSyntax requestDeclaration,
         INamedTypeSymbol request,
-        MethodDeclarationSyntax stub,
+        MemberDeclarationSyntax stub,
         CancellationToken cancellationToken
     )
     {
@@ -131,7 +184,7 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
         var name = UniqueName(request.Name + "Handler", ns, compilation, document.Project);
 
         var handlerClass = ClassDeclaration(name)
-                          .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.PartialKeyword)))
+                          .WithModifiers(TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword), Token(SyntaxKind.PartialKeyword)))
                           .WithMembers(List<MemberDeclarationSyntax>([stub]));
 
         MemberDeclarationSyntax member = handlerClass;

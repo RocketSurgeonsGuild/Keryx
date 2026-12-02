@@ -11,7 +11,7 @@ namespace Keryx.Analyzers.CodeFixes;
 
 /// <summary>
 ///     KRX004: adds the missing <c>partial</c> and, outside a host, <c>public</c> modifiers to a handler class or a type that contains one.
-///     KRX014: removes <c>static</c> from a handler class whose handler injects services.
+///     (KRX014's <i>Remove 'static'</i> went with the rule: a static container may inject services, owner decision 69.)
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(HandlerClassCodeFixProvider))]
 [Shared]
@@ -19,11 +19,9 @@ public sealed class HandlerClassCodeFixProvider : CodeFixProvider
 {
     private const string AddPartialKey = "Keryx.AddPartial";
     private const string MakePublicKey = "Keryx.MakePublic";
-    private const string RemoveStaticKey = "Keryx.RemoveStatic";
 
     /// <inheritdoc />
-    public override ImmutableArray<string> FixableDiagnosticIds { get; } =
-        [Descriptors.InvalidHandlerClass.Id, Descriptors.StaticHandlerClassWithDependencies.Id];
+    public override ImmutableArray<string> FixableDiagnosticIds { get; } = [Descriptors.InvalidHandlerClass.Id];
 
     /// <inheritdoc />
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
@@ -47,23 +45,7 @@ public sealed class HandlerClassCodeFixProvider : CodeFixProvider
             }
 
             var solution = context.Document.Project.Solution;
-            if (diagnostic.Id == Descriptors.StaticHandlerClassWithDependencies.Id)
-            {
-                context.RegisterCodeFix(
-                    CodeAction.Create(
-                        $"Remove 'static' from '{type.Name}'",
-                        cancellationToken => EditDeclarationsAsync(
-                            solution,
-                            type,
-                            static (d, _) => SyntaxEditing.WithNewModifiers(d, d.Modifiers.Where(static m => !m.IsKind(SyntaxKind.StaticKeyword))),
-                            cancellationToken
-                        ),
-                        RemoveStaticKey
-                    ),
-                    diagnostic
-                );
-            }
-            else if (diagnostic.Properties.ContainsKey(Descriptors.AddPartialProperty))
+            if (diagnostic.Properties.ContainsKey(Descriptors.AddPartialProperty))
             {
                 context.RegisterCodeFix(
                     CodeAction.Create(

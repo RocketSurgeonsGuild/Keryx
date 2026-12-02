@@ -1,0 +1,54 @@
+﻿{
+  Before: [
+    using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+public interface IClock { DateTimeOffset Now { get; } }
+public interface IOrders { }
+public static partial class Ship
+{
+    public sealed record Command : IRequest<DateTimeOffset>;
+
+    public sealed partial class Handler
+    {
+        private ValueTask<DateTimeOffset> Handle(Command request, [FromKeyedServices("utc")] IClock clock, CancellationToken cancellationToken) =>
+            new(clock.Now);
+    }
+}
+  ],
+  Actions: [
+    {
+      Diagnostic: KRX026: Handler 'Ship.Handler.Handle(Ship.Command, IClock, CancellationToken)' is an instance method and injects 'clock'; an instance handler takes its services through its class's constructor,
+      Title: Move 'clock' to the constructor,
+      EquivalenceKey: Keryx.MoveToConstructor,
+      After: {
+        Input0.cs:
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Sample;
+
+public interface IClock { DateTimeOffset Now { get; } }
+public interface IOrders { }
+public static partial class Ship
+{
+    public sealed record Command : IRequest<DateTimeOffset>;
+
+    public sealed partial class Handler([FromKeyedServices("utc")] IClock clock)
+    {
+        private ValueTask<DateTimeOffset> Handle(Command request, CancellationToken cancellationToken) =>
+            new(clock.Now);
+    }
+}
+      }
+    }
+  ]
+}

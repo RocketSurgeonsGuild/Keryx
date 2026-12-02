@@ -108,6 +108,19 @@ string[] expected =
 ];
 Check(log.Entries.SequenceEqual(expected), "activity log:" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", log.Entries));
 
+// A scope of its own: the host's SummarizeShipments, a disposable instance handler class, is built on the scope's first OrderShipped
+// publish and disposed with the scope, which writes its summary.
+var logged = log.Entries.Count;
+await using (var shipping = provider.CreateAsyncScope())
+{
+    var shipper = shipping.ServiceProvider.GetRequiredService<IPublisher>();
+    await shipper.Publish(new OrderShipped(7));
+    await shipper.Publish(new OrderShipped(8));
+}
+
+string[] shipped = ["audit OrderShipped #7", "audit OrderShipped #8", "shipped in this scope: #7, #8"];
+Check(log.Entries.Skip(logged).SequenceEqual(shipped), "shipping scope's log:" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", log.Entries.Skip(logged)));
+
 foreach (var entry in log.Entries)
 {
     Console.WriteLine(entry);

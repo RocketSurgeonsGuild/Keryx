@@ -11,7 +11,9 @@ single phase from this file plus the ADR.
    wins.
 2. [CONTEXT.md](../CONTEXT.md): the glossary. Use its terms.
 3. [docs/adr/open-questions.md](adr/open-questions.md): decided points and their history, and the open ones with their interim
-   behavior. Add new questions under Open with an interim behavior.
+   behavior. Add new questions under Open with an interim behavior. The points decided during the v1 work, up to the v0.1.0 tag
+   (OQ-1 to OQ-92 and the owner decisions recorded without a number), are archived in
+   [docs/adr/open-questions-v1.md](adr/open-questions-v1.md); an OQ number from 1 to 92 in this brief refers to an entry there.
 
 If the ADR is ambiguous, or you believe part of it is wrong, do not deviate silently. Add an entry to `open-questions.md` with the
 question, the interim behavior you are using and a proposal, continue with the safest option, and say so in your phase summary.
@@ -25,7 +27,8 @@ question, the interim behavior you are using and a proposal, continue with the s
   shared framework, so that dependency group is empty (OQ-56).
   `build/Keryx.props` defaults `LangVersion` to `latest`; Keryx needs C# 14 or later in every project that references it (KRX022, OQ-52);
   `netstandard2.0` targets stay supported.
-- Handlers are `private static Handle`/`HandleAsync` methods on `partial` classes (`public` outside a host). The generator emits the other
+- Handlers are `private` `Handle`/`HandleAsync` methods on `partial` classes (`public` outside a host): static ones, below, and instance
+  ones (instance handler classes, next item). The generator emits the other
   half: a constructor for injected dependencies (a field `__keryx_p_<parameterName>` for each, a prefix no other generated member uses,
   so any parameter name compiles; owner decision 50, OQ-79), a public `InvokeAsync` (handler only, no behaviors) and a `[KeryxHandler]`
   manifest attribute; in a host, a handler with injected parameters also gets `internal static __keryx_InvokeAsync`, the invoker with
@@ -33,7 +36,30 @@ question, the interim behavior you are using and a proposal, continue with the s
   `IAsyncDisposable` is KRX025 (owner decision 45). A handler class derives from `object` directly (it may implement interfaces); any
   other base class is KRX007 (owner decision 57, OQ-84), so no generated member hides an inherited one. A handler class named like a
   generated member (`InvokeAsync`, a `__keryx_` name) is KRX015, like a member with such a name (owner decision 55, OQ-83). The
-  generator skips such handlers.
+  generator skips such handlers. (Instance handler classes, below, may derive from a base class and be disposable: decisions 79 and 80.)
+- Two more handler shapes are designed (owner decisions 69 to 81, 2026-12-01; ADR, thirty-eighth amendment, Handlers and "Instance handler
+  classes"; the implementation steps are in [whats-left.md](whats-left.md), and OQ-93 to OQ-111 hold the interim choices). A **static
+  container**, a `static partial` class that groups a request with its handler, may hold a static handler with injected services (KRX014
+  lifted) or nest an instance handler class beside the request: for an injecting static handler the generator puts the fields, constructor
+  and `InvokeAsync` on a nested generated `Invoker` that carries `[KeryxHandler]`, and a host's own pipelines still call the container's
+  static entry; existing non-static classes keep their generated members. Static containers are implemented (step 2 of the plan in
+  whats-left.md): `HandlerEmitter.WriteInvokerClass`, `HandlerModel.HasInvokerClass`, KRX014 retired with its code fix, KRX015 for a member
+  or container named `Invoker` (OQ-96), the KRX001 code fix's new file a static container, and the host naming a referenced `Invoker` by its
+  container (`ReferencedHandlerModel.Container`, `HostHandlerModel.SortName`; OQ-100, OQ-105); the host composes a referenced `Invoker`
+  through the unchanged referenced-handler path. Instance handler classes are implemented (steps 3, 5 and 6 of the plan in
+  [whats-left.md](whats-left.md)), disposal, lazy construction in publish contexts, KRX027 and KRX001's _Add handler class_ included; see
+  `HandlerAnalysis.AnalyzeInstanceClass` and `AnalyzeMutableState`, `HandlerModel.Instance`, `HostHandlerModel.Shared`/`Instance`/
+  `DisposedWithScope`/`BuiltOnFirstUse`, `HostEmitter.WriteSharedHandlers`, `WriteHandlerDisposer` and `WriteHandlerOnFirstUse`,
+  `MoveToConstructorCodeFixProvider` and `MissingHandlerCodeFixProvider`. Left: the benchmark host's instance and async variants and the
+  `AggressiveInlining` trial (step 7, decision 81) and the docs pass (step 8); OQ-93 to OQ-105 and OQ-108 to OQ-111 are open. An **instance
+  handler class** has an instance `Handle` that takes only the request and an optional `CancellationToken` (KRX026) and exactly one
+  non-private constructor (KRX007); one beside its request whose `Handle` omits or mistypes it gets KRX003 instead of KRX001. Its pipeline
+  context constructs it once per scope and pipeline, on first use (a notification's lazily, inside the publish loop, so a throwing
+  constructor is that handler's failure; one with no constructor parameters once per process unless it is disposable, OQ-94), never
+  registers it in DI; mutable state is warning KRX027; it may derive from a base class (KRX015 checks inherited members) and may be
+  disposable (KRX025 lifted for it), in which case the host disposes each instance with the scope that built it, through a transient handler
+  disposer the context resolves after the handler's services (OQ-95; the scope state is never disposable). Decision 44 holds for static
+  handlers only. No manifest or `FormatVersion` change.
 - A host (net10.0+; the `KeryxHost` MSBuild property, `true` by default for executables, test projects and Android apps that target
   net10.0 or later, OQ-61 and OQ-62) gets an internal transient `KeryxMediator : IMediator` (`ISender` + `IPublisher`) with typed overloads,
   exact-type dispatch (type patterns on the sealed request types, KRX024) with `Unsafe.As`, and an internal `AddKeryx()` that registers the mediator with generated factory
@@ -239,8 +265,9 @@ closed: the `closed` modifier's text on the declaring syntax, `IsClosedTypeAttri
 hosts; a handler of an abstract or closed request base is KRX003. Roslyn does not return `IsClosedTypeAttribute` for a metadata type, so
 a closed base from a referenced assembly is treated, and named in KRX003, as abstract (OQ-69, decided: accepted). KRX022 (language version below C# 14, OQ-52) is
 reported once per compilation from the parse options; with it, the handler generator emits nothing for that project (no manifest, no
-partials), so the only error the user sees is KRX022. Code fixes for KRX001 (add a handler stub, also in a host), KRX002, KRX004, KRX014 and KRX024 (make the type `sealed`, keeping
-`partial` and the other modifiers), in `src/Keryx.Analyzers/CodeFixes`.
+partials), so the only error the user sees is KRX022. Code fixes for KRX001 (add a handler stub, also in a host; a top-level request's new
+file holds a static container), KRX002, KRX004 and KRX024 (make the type `sealed`, keeping `partial` and the other modifiers), in
+`src/Keryx.Analyzers/CodeFixes`; KRX014 and its _Remove `static`_ fix are retired (owner decision 69).
 
 **Done when:** snapshot tests cover every handler shape (nested/top-level, static/instance, every return type, keyed and default
 parameters, notifications including polymorphic parameters); every diagnostic has a positive and a negative test (KRX022: C# 13 is
@@ -294,7 +321,7 @@ a file name in a location comment has its line-ending characters replaced with `
 **Done when:** runtime tests send through typed and generic paths (value-type and reference-type responses, `IRequest`, struct requests);
 allocation tests show 0 B after warm-up for synchronous handlers (class requests on both paths; struct requests on the typed path); a
 concurrency test covers concurrent first use in one scope; a micro-benchmark compares lazy pipeline contexts against
-`GetRequiredService` per call and sets the dispatch threshold (record the numbers in `open-questions.md` OQ-15); generic `Send` is
+`GetRequiredService` per call and sets the dispatch threshold (record the numbers in `open-questions-v1.md` OQ-15); generic `Send` is
 tested on both sides of the threshold (decided 2026-11-26): the generated shape (type compares at the threshold, an index lookup
 governing a `switch` above it), the compiled IL (a `switch` opcode above the threshold and none at or below it, read with
 System.Reflection.Metadata), every request dispatched to its own handler above it, and a type derived from a handled request, with no
@@ -419,8 +446,8 @@ Then request behaviors, as the ADR's Behaviors, Ordering and Performance contrac
   a numbered keyed service beside it, and a handler's context field holds the scope's provider (OQ-63); services are numbered by type and key,
   not first use, and adding a behavior that injects services the pipeline already shares, in any order, leaves the pipeline's context
   services (model and fields) unchanged (OQ-64);
-- the gate's three criteria are recorded in the phase summary and in `open-questions.md`. A failed gate does not block this line: if
-  criterion 1 (0 B at depths 1, 3 and 8) failed, follow `open-questions.md` OQ-22 for the 0 B allocation tests.
+- the gate's three criteria are recorded in the phase summary and in `open-questions-v1.md`. A failed gate does not block this line: if
+  criterion 1 (0 B at depths 1, 3 and 8) failed, follow `open-questions-v1.md` OQ-22 for the 0 B allocation tests.
 
 ### Phase 5: streaming
 
@@ -456,7 +483,7 @@ derived notification to its base type's pipeline), handler lists with polymorphi
 parallel strategies, run-all-then-`AggregateException` (also for one failure and on cancellation), boxing-free generic `Publish` for
 struct notifications (its null check is `if (notification is null) { throw new ArgumentNullException(nameof(notification)); }`, not
 `ThrowIfNull(object)`, which would box; decision 64 found that, unlike `Send`'s, it needs no helper, OQ-88), KRX037. Parallel publish
-exactly as the ADR's Publish strategy section defines it. `open-questions.md` OQ-3, OQ-4, OQ-5, OQ-17 and OQ-18 record the decisions
+exactly as the ADR's Publish strategy section defines it. `open-questions-v1.md` OQ-3, OQ-4, OQ-5, OQ-17 and OQ-18 record the decisions
 this phase follows.
 
 `[NotificationBehavior]` wraps the whole publish once, also with zero handlers, uses `INext` and returns `ValueTask`; it is attached with
@@ -553,7 +580,7 @@ handlers too (owner decision 41: `PublishTo{25,50,100}`, `RealWorldPublish{25,50
 fan-out projects of their own, one per library and configuration (`test/benchmark-subjects/Keryx.Benchmarks.FanOut.*`, so no other subject's
 generated code or scope state changes; OQ-78), whose code and benchmark classes `test/benchmark-subjects/GenerateFanOut.cs` writes from one
 list (`dotnet run --file test/benchmark-subjects/GenerateFanOut.cs`; CI runs it with `-- --check`); `Subjects` builds their containers only
-for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut` (open-questions, "Publish
+for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut` (open-questions-v1, "Publish
 to 25, 50 and 100 handlers"). `DispatchScale{20,50,1000}` (owner decision 54; owner decision 68 dropped the 100-type host, which measured
 Keryx the same as 50) send a fixed-seed sequence of 1,024 requests over that many request types through each library's generic entry point,
 from one project per library and size (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written with the classes by
@@ -596,7 +623,7 @@ behavior and the baseline read the message type's name once per type through `Me
 OQ-75). The comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a
 subject that cannot run there is n/a with the reason found by building and running it (MediatR 15, in every scenario;
 `Comparison/NativeAot.cs`), and `--verify` runs in the benchmark project published with NativeAOT (`-p:KeryxBenchmarksNativeAot=true`), with
-no trim or AOT warning in Keryx's own code and none suppressed (open-questions, "NativeAOT benchmark run"). The verification probe is
+no trim or AOT warning in Keryx's own code and none suppressed (open-questions-v1, "NativeAOT benchmark run"). The verification probe is
 compiled out of the builds BenchmarkDotNet makes, calls included (decisions 34 and 62, OQ-73 and OQ-89): `Program.cs` sets
 `KeryxBenchmarksProbe=false` in its environment before BenchmarkDotNet builds; every other build of the subjects and Common defines
 `KERYX_BENCHMARKS_PROBE` (`test/benchmark-subjects/Directory.Build.props`), on which `Probe.Hit()` and `Probe.Hit(int)` are `[Conditional]`,
@@ -612,7 +639,7 @@ runs `--filter *PipelinePrototype*` with `DisassemblyDiagnoser` (OQ-36), whose o
 tables come from one full local run of the comparison suite under the JIT and right after it under NativeAOT (owner decision 32:
 IterationCount=15, IterationTime=200ms, LaunchCount=1, WarmupCount=5, built from a clean copy of the measured commit, nothing else running;
 the README states the date, commit and environment and shows the NativeAOT times beside the JIT times); the run of 2026-11-27 at 1652e50 is
-recorded in open-questions ("Full benchmark run") and raised OQ-74 (the `IMediator` forwarding registration's scope entry; decided:
+recorded in open-questions-v1 ("Full benchmark run") and raised OQ-74 (the `IMediator` forwarding registration's scope entry; decided:
 transient forwarders, owner decision 35) and OQ-75 (the benchmark behaviors' type names under NativeAOT; decided: `MessageName<T>`, owner
 decision 36). Decision 37's full run (2026-11-27, at 3575a50, after decisions 34 to 36, recorded in the same entry) showed that with a scope
 per request Keryx's `IMediator` rows allocate what its typed rows allocate, and under NativeAOT the typed `Send` stays at 1.40 to 1.41 ns at
@@ -656,7 +683,7 @@ from decision 62's run without the probe's calls). A short "what is left" note i
 **Done when:** benchmarks run locally and in CI with `--job Dry`, under the JIT and under NativeAOT, and `Keryx.Benchmarks --verify`
 passes in both builds; the Linux `PipelinePrototype`
 job runs, and its output (the static behavior method and `next.InvokeAsync` called directly) is recorded with the gate result in
-`open-questions.md`; the README is complete, its tables come from a local run, and every hit of a grep of `Readme.md` for the removed
+`open-questions-v1.md`; the README is complete, its tables come from a local run, and every hit of a grep of `Readme.md` for the removed
 names (`PipelineBehavior`, `IStreamHookBehavior`, `PublishBehavior`, `NotificationHandlerBehavior`, per-handler, per-publish,
 `RunsAfter<`, hook) is checked against the ADR; `git grep` in `src/`, `test/` (including `test/benchmark-subjects`) and `samples/` finds no
 `IRequestPipelineBehavior`, `IStreamHookBehavior`, `INotificationPipelineBehavior`, `INotificationHandlerPipelineBehavior`,

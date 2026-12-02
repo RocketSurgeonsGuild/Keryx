@@ -69,6 +69,17 @@ internal static class HandlerModelFactory
             types.Insert(0, Declaration(current));
         }
 
+        // An instance handler class's constructor is the one Keryx calls (owner decision 74; KRX007 makes sure there is exactly one).
+        var constructorAccess = AccessLevel.Public;
+        if (!method.IsStatic && HandlerAnalysis.InstanceConstructor(handlerClass) is { } constructor)
+        {
+            constructorAccess = TypeAccessibility.OfDeclaredAccessibility(constructor.DeclaredAccessibility);
+            foreach (var parameter in constructor.Parameters)
+            {
+                constructorAccess = TypeAccessibility.Min(constructorAccess, TypeAccessibility.Of(parameter.Type));
+            }
+        }
+
         var classAccess = TypeAccessibility.OfDeclaration(handlerClass);
         return new(
             CSharpText.HintName(handlerClass),
@@ -86,7 +97,9 @@ internal static class HandlerModelFactory
             signature.Kind == HandlerKind.Notification ? Order(method, symbols) : 0,
             !issues.HasOutsideHostErrors && classAccess == AccessLevel.Public && signatureAccess == AccessLevel.Public,
             classAccess,
-            signatureAccess
+            signatureAccess,
+            !method.IsStatic,
+            constructorAccess
         );
     }
 
@@ -123,7 +136,7 @@ internal static class HandlerModelFactory
             _ => "class",
         };
 
-        return new(string.Join(" ", modifiers), keyword, CSharpText.Identifier(type.Name));
+        return new(string.Join(" ", modifiers), keyword, CSharpText.Identifier(type.Name), type.IsStatic);
     }
 
     /// <summary>The <c>[FromKeyedServices(key)]</c> key of a parameter as a C# expression, or <see langword="null" />.</summary>

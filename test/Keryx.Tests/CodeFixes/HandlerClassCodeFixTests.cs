@@ -4,7 +4,8 @@ using Keryx.Analyzers.Diagnostics;
 namespace Keryx.Tests.CodeFixes;
 
 /// <summary>
-///     KRX004 (add <c>partial</c>, make <c>public</c>) and KRX014 (remove <c>static</c>): before/after snapshots.
+///     KRX004 (add <c>partial</c>, make <c>public</c>): before/after snapshots. KRX014 and its <i>Remove 'static'</i> fix are retired (owner
+///     decision 69).
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class HandlerClassCodeFixTests : CodeFixTest
@@ -56,29 +57,6 @@ public class HandlerClassCodeFixTests : CodeFixTest
                 {
                     private static int Handle(Command request) => 1;
                 }
-            }
-            """,
-            cancellationToken
-        );
-
-        await Verify(result);
-    }
-
-    [Test]
-    public async Task Should_Remove_Static_From_A_Handler_Class_With_Injected_Parameters(CancellationToken cancellationToken)
-    {
-        var result = await FixAsync<HandlerAnalyzer, HandlerClassCodeFixProvider>(
-            """
-            using System;
-            using Keryx;
-
-            namespace Sample;
-
-            public sealed record Command : IRequest<int>;
-
-            public static partial class CommandHandler
-            {
-                private static int Handle(Command request, IServiceProvider services) => 1;
             }
             """,
             cancellationToken

@@ -39,6 +39,7 @@ public class HostAllocationTests : HostTest
                 var add = new Add(1, 2);
                 var echo = new Echo("echo");
                 var count = new Count(1);
+                var staticCount = new StaticCount(1);
                 var tick = new Tick(1);
                 var name = new Name(1);
                 var touch = new Touch();
@@ -46,6 +47,11 @@ public class HostAllocationTests : HostTest
                 Base @case = new Case(1);
                 IRequest<int> boxedTick = tick;
                 IRequest<string> boxedName = name;
+                var instanceEcho = new InstanceEcho("echo");
+                var instanceCount = new InstanceCount(1);
+                var sharedCount = new SharedCount(1);
+                var instanceTick = new InstanceTick(1);
+                var instanceTouch = new InstanceTouch();
 
                 // Each delegate is created before its region, and each region starts with the first call in this scope.
                 return new()
@@ -54,6 +60,7 @@ public class HostAllocationTests : HostTest
                     ["typed class, value response, static handler"] = Region(() => mediator.Send(add)),
                     ["typed class, reference response, injected handler"] = Region(() => mediator.Send(echo)),
                     ["typed class, value response, injected handler"] = Region(() => mediator.Send(count)),
+                    ["typed class, value response, injected static container"] = Region(() => mediator.Send(staticCount)),
                     ["typed struct, value response, injected handler"] = Region(() => mediator.Send(tick)),
                     ["typed struct, reference response, static handler"] = Region(() => mediator.Send(name)),
                     ["typed IRequest, void handler"] = Region(() => mediator.Send(touch)),
@@ -62,6 +69,7 @@ public class HostAllocationTests : HostTest
                     ["generic class, value response, static handler"] = Region(() => sender.Send(add)),
                     ["generic class, reference response, injected handler"] = Region(() => sender.Send(echo)),
                     ["generic class, value response, injected handler"] = Region(() => sender.Send(count)),
+                    ["generic class, value response, injected static container"] = Region(() => sender.Send(staticCount)),
                     ["generic IRequest, void handler"] = Region(() => sender.Send(touch)),
                     ["generic IRequest, completed ValueTask handler"] = Region(() => sender.Send(done)),
                     ["typed sealed case of an abstract request base"] = Region(() => mediator.Send((Case)@case)),
@@ -69,6 +77,15 @@ public class HostAllocationTests : HostTest
                     ["generic on the mediator class, class request"] = Region(() => mediator.Send<string>(echo)),
                     ["generic struct, boxed by the caller beforehand, value response"] = Region(() => sender.Send(boxedTick)),
                     ["generic struct, boxed by the caller beforehand, reference response"] = Region(() => sender.Send(boxedName)),
+                    ["typed class, reference response, instance handler"] = Region(() => mediator.Send(instanceEcho)),
+                    ["typed class, value response, instance handler"] = Region(() => mediator.Send(instanceCount)),
+                    ["typed class, value response, shared instance handler"] = Region(() => mediator.Send(sharedCount)),
+                    ["typed struct, value response, instance handler"] = Region(() => mediator.Send(instanceTick)),
+                    ["typed IRequest, void instance handler"] = Region(() => mediator.Send(instanceTouch)),
+                    ["generic class, reference response, instance handler"] = Region(() => sender.Send(instanceEcho)),
+                    ["generic class, value response, instance handler"] = Region(() => sender.Send(instanceCount)),
+                    ["generic class, value response, shared instance handler"] = Region(() => sender.Send(sharedCount)),
+                    ["generic IRequest, void instance handler"] = Region(() => sender.Send(instanceTouch)),
                 };
             }
 
@@ -119,6 +136,10 @@ public class HostAllocationTests : HostTest
         public sealed record Count(int Value) : IRequest<int>;
         public partial class CountHandler { private static int Handle(Count request, Clock clock) => request.Value + 1; }
 
+        /// <summary>A static container whose handler injects a service (owner decision 69): the host calls its static entry.</summary>
+        public sealed record StaticCount(int Value) : IRequest<int>;
+        public static partial class StaticCountHandler { private static int Handle(StaticCount request, Clock clock) => request.Value + 1; }
+
         public readonly record struct Tick(int Value) : IRequest<int>;
         public partial class TickHandler { private static int Handle(Tick request, Clock clock) => request.Value + 1; }
 
@@ -139,6 +160,22 @@ public class HostAllocationTests : HostTest
         public sealed record Case(int Value) : Base(Value);
         public static partial class CaseHandler { private static int Handle(Case request) => request.Value + 1; }
 
+        /// <summary>Instance handler classes (owner decisions 72, 73 and 78): built once per scope and pipeline, or shared.</summary>
+        public sealed record InstanceEcho(string Text) : IRequest<string>;
+        public sealed partial class InstanceEchoHandler(Clock clock) { private ValueTask<string> Handle(InstanceEcho request, CancellationToken ct) => new(clock is null ? "" : request.Text); }
+
+        public sealed record InstanceCount(int Value) : IRequest<int>;
+        public sealed partial class InstanceCountHandler(Clock clock) { private int Handle(InstanceCount request) => clock is null ? 0 : request.Value + 1; }
+
+        public sealed record SharedCount(int Value) : IRequest<int>;
+        public sealed partial class SharedCountHandler { private int Handle(SharedCount request) => request.Value + 1; }
+
+        public readonly record struct InstanceTick(int Value) : IRequest<int>;
+        public sealed partial class InstanceTickHandler(Clock clock) { private int Handle(InstanceTick request) => clock is null ? 0 : request.Value + 1; }
+
+        public sealed record InstanceTouch : IRequest;
+        public sealed partial class InstanceTouchHandler(Clock clock) { private void Handle(InstanceTouch request) => _ = clock; }
+
         public static class Registrations
         {
             public static void Required(IServiceCollection services) => services.AddScoped(static _ => new Clock());
@@ -154,7 +191,7 @@ public class HostAllocationTests : HostTest
 
         var allocated = Call<Dictionary<string, long>>(host, "Sample.Probe", "Measure", scope.ServiceProvider);
 
-        await Assert.That(allocated.Count).IsEqualTo(19);
+        await Assert.That(allocated.Count).IsEqualTo(30);
         foreach (var (scenario, bytes) in allocated)
         {
             await Assert.That(bytes).IsEqualTo(0L).Because(scenario);
@@ -376,9 +413,10 @@ public class HostAllocationTests : HostTest
 
     /// <summary>
     ///     Requests whose contexts each hold one scoped <c>Clock</c>: <c>Handled</c>'s for its handler (the host's own, called through its
-    ///     static entry), <c>Behaved</c>'s for its behavior, <c>Both</c>'s for its handler and its behavior, which share it (owner decision
+    ///     static entry), <c>StaticHandled</c>'s for its static container's handler (also through its static entry), <c>Behaved</c>'s for its behavior, <c>Both</c>'s for its handler and its behavior, which share it (owner decision
     ///     43); and notifications whose contexts hold one: <c>Rung</c>'s for its one handler, <c>Rang</c>'s for its two handlers, which
-    ///     share it. A ping without a context is the baseline of a scope that resolves the mediator and sends.
+    ///     share it, and <c>Rong</c>'s for its instance handler class. A ping without a context is the baseline of a scope that resolves the
+    ///     mediator and sends.
     /// </summary>
     private const string HandlerServices = """
         namespace Sample;
@@ -390,6 +428,9 @@ public class HostAllocationTests : HostTest
 
         public sealed record Handled : IRequest<int>;
         public partial class HandledHandler { private static int Handle(Handled request, Clock clock) => 1; }
+
+        public sealed record StaticHandled : IRequest<int>;
+        public static partial class StaticHandledHandler { private static int Handle(StaticHandled request, Clock clock) => 1; }
 
         public sealed record Behaved : IRequest<int>;
         public static partial class BehavedHandler { [Behavior(typeof(Clocked))] private static int Handle(Behaved request) => 1; }
@@ -413,12 +454,23 @@ public class HostAllocationTests : HostTest
                 next.InvokeAsync(cancellationToken);
         }
 
+        /// <summary>An instance handler class with the Clock (owner decision 73), and one without constructor parameters (decision 78).</summary>
+        public sealed record InstanceHandled : IRequest<int>;
+        public sealed partial class InstanceHandledHandler(Clock clock) { private int Handle(InstanceHandled request) => clock is null ? 0 : 1; }
+
+        public sealed record SharedHandled : IRequest<int>;
+        public sealed partial class SharedHandledHandler { private int Handle(SharedHandled request) => 1; }
+
         public sealed record Rung : INotification;
         public partial class OnRung { private static ValueTask Handle(Rung notification, Clock clock) => default; }
 
         public sealed record Rang : INotification;
         public partial class OnRangA { private static ValueTask Handle(Rang notification, Clock clock) => default; }
         public partial class OnRangB { private static ValueTask Handle(Rang notification, Clock clock) => default; }
+
+        /// <summary>A notification whose one handler is an instance handler class with the Clock (owner decision 73).</summary>
+        public sealed record Rong : INotification;
+        public sealed partial class OnRong(Clock clock) { private ValueTask Handle(Rong notification) => clock is null ? default : default; }
 
         public static class Registrations
         {
@@ -438,10 +490,14 @@ public class HostAllocationTests : HostTest
 
                 Region("ping", static mediator => mediator.Send(new Ping()));
                 Region("handler service", static mediator => mediator.Send(new Handled()));
+                Region("static container service", static mediator => mediator.Send(new StaticHandled()));
+                Region("instance handler service", static mediator => mediator.Send(new InstanceHandled()));
+                Region("shared instance handler", static mediator => mediator.Send(new SharedHandled()));
                 Region("behavior service", static mediator => mediator.Send(new Behaved()));
                 Region("shared by handler and behavior", static mediator => mediator.Send(new Both()));
                 Region("one handler", static mediator => Completed(mediator.Publish(new Rung())));
                 Region("shared by two handlers", static mediator => Completed(mediator.Publish(new Rang())));
+                Region("notification instance handler", static mediator => Completed(mediator.Publish(new Rong())));
                 return results;
             }
 
@@ -466,6 +522,162 @@ public class HostAllocationTests : HostTest
 
         await Assert.That(allocated["handler service"]).IsEqualTo(allocated["behavior service"]).Because(allocated.Of("handler service", "behavior service"));
         await Assert.That(allocated["handler service"]).IsGreaterThan(allocated["ping"]).Because(allocated.Of("handler service", "ping"));
+    }
+
+    [Test]
+    public async Task An_Own_Static_Container_With_Services_Costs_A_Scope_What_A_Behavior_With_Them_Costs(CancellationToken cancellationToken)
+    {
+        // Owner decision 70: the host's own static container is called through its static entry, like a non-static handler class (decision
+        // 44), so its generated Invoker is never constructed: a scope that sends it allocates exactly what one that sends a request whose
+        // handler class or behavior injects the Clock does.
+        var host = await CompileHostAsync(HandlerServices + ScopeWindows, cancellationToken);
+        await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
+
+        var allocated = new WindowSequences(Call<Dictionary<string, long[]>>(host, "Sample.HandlerProbe", "Measure", provider));
+
+        await Assert.That(allocated["static container service"])
+            .IsEqualTo(allocated["handler service"])
+            .Because(allocated.Of("static container service", "handler service"));
+        await Assert.That(allocated["static container service"])
+            .IsEqualTo(allocated["behavior service"])
+            .Because(allocated.Of("static container service", "behavior service"));
+    }
+
+    [Test]
+    public async Task An_Own_Instance_Handler_Costs_A_Scope_One_Handler_Object_And_A_Shared_One_Nothing(CancellationToken cancellationToken)
+    {
+        // Owner decision 73: the context of an instance handler class holds the handler, which it constructs once per scope over the Clock
+        // it resolves (a constructor local: only the handler reads it), so a scope that sends it allocates what one whose handler takes the
+        // Clock through its static entry does (a context of one field, the Clock and its scope entry) plus the handler object (header, method
+        // table and the captured Clock: three pointers). Owner decision 78: a shared parameterless one has no context, so a scope that sends
+        // it allocates what a scope that sends a static handler without services does.
+        var host = await CompileHostAsync(HandlerServices + ScopeWindows, cancellationToken);
+        await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
+
+        var allocated = new WindowSequences(Call<Dictionary<string, long[]>>(host, "Sample.HandlerProbe", "Measure", provider));
+
+        const long scopes = 1_000;
+        await Assert.That(allocated["instance handler service"] - allocated["handler service"])
+            .IsEqualTo(scopes * 3 * IntPtr.Size)
+            .Because(allocated.Of("instance handler service", "handler service"));
+        await Assert.That(allocated["shared instance handler"]).IsEqualTo(allocated["ping"]).Because(allocated.Of("shared instance handler", "ping"));
+        // A publish context builds its instance handler on first use, inside the publish strategy (owner decision 76), so it holds the Clock
+        // in a field until then (OQ-98) beside the handler's field: a scope that publishes to it allocates what one that publishes to a
+        // handler taking the Clock through its static entry does (whose context holds the Clock), plus the handler object (three pointers)
+        // and the context's handler field (one pointer).
+        await Assert.That(allocated["notification instance handler"] - allocated["one handler"])
+            .IsEqualTo(scopes * 4 * IntPtr.Size)
+            .Because(allocated.Of("notification instance handler", "one handler"));
+    }
+
+    /// <summary>
+    ///     What <see cref="HandlerServices" /> gains to compare hosts with and without disposable instance handler classes (owner decision 79):
+    ///     the request <c>Leased</c> and the notification <c>LeasedOut</c>, whose handlers take the Clock and are disposable only in the host
+    ///     with them, and a probe of its own that also measures a scope that resolves only a transient service, and one that resolves a
+    ///     transient disposable service of the same size, both created by a factory, as the handler disposer is.
+    /// </summary>
+    private static string LeaseSource(bool disposable) =>
+        $$"""
+
+          public sealed class Tenant { }
+
+          public sealed class DisposableTenant : IDisposable
+          {
+              public void Dispose() { }
+          }
+
+          public sealed record Leased : IRequest<int>;
+          public sealed partial class LeasedHandler(Clock clock){{( disposable ? " : IDisposable" : "" )}} { public void Dispose() { } private int Handle(Leased request) => clock is null ? 0 : 1; }
+
+          public sealed record LeasedOut : INotification;
+          public sealed partial class OnLeasedOut(Clock clock){{( disposable ? " : IDisposable" : "" )}} { public void Dispose() { } private ValueTask Handle(LeasedOut notification) => clock is null ? default : default; }
+
+          public static class LeaseRegistrations
+          {
+              public static void Required(IServiceCollection services)
+              {
+                  services.AddScoped(static _ => new Clock());
+                  services.AddTransient(static _ => new Tenant());
+                  services.AddTransient(static _ => new DisposableTenant());
+              }
+          }
+
+          public static class LeaseProbe
+          {
+              public static global::System.Collections.Generic.Dictionary<string, long[]> Measure(IServiceProvider root)
+              {
+                  var scopes = root.GetRequiredService<IServiceScopeFactory>();
+                  var results = new global::System.Collections.Generic.Dictionary<string, long[]>();
+
+                  void Region(string scenario, Func<KeryxMediator, ValueTask<int>> send) =>
+                      results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Sent(send(services.GetRequiredService<KeryxMediator>())));
+
+                  void Publishes(string scenario, Func<KeryxMediator, ValueTask> publish) =>
+                      results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Published(publish(services.GetRequiredService<KeryxMediator>())));
+
+                  Region("ping", static mediator => mediator.Send(new Ping()));
+                  Region("handler service", static mediator => mediator.Send(new Handled()));
+                  Region("instance handler service", static mediator => mediator.Send(new InstanceHandled()));
+                  Region("leased", static mediator => mediator.Send(new Leased()));
+                  Publishes("instance publish", static mediator => mediator.Publish(new Rong()));
+                  Publishes("leased publish", static mediator => mediator.Publish(new LeasedOut()));
+                  results["transient service"] = ScopeWindows.Measure("transient service", scopes, static services => services.GetRequiredService<Tenant>());
+                  results["transient disposable service"] = ScopeWindows.Measure("transient disposable service", scopes, static services => services.GetRequiredService<DisposableTenant>());
+                  return results;
+              }
+
+              private static int Sent(ValueTask<int> sent) =>
+                  sent.IsCompletedSuccessfully ? sent.Result : throw new InvalidOperationException("The send did not complete synchronously.");
+
+              private static int Published(ValueTask published) =>
+                  published.IsCompletedSuccessfully ? 0 : throw new InvalidOperationException("The publish did not complete synchronously.");
+          }
+          """;
+
+    [Test]
+    public async Task A_Disposable_Instance_Handler_Costs_Only_The_Scopes_That_Build_It_Its_Disposer(CancellationToken cancellationToken)
+    {
+        // Owner decision 79 (open-questions OQ-95): a host that composes a disposable instance handler class has a transient handler
+        // disposer, which a context resolves only when it builds such a handler, and the same scope state as a host without one. So a scope
+        // that uses any other context (a static handler's, a non-disposable instance handler's, a publish to one) or none allocates exactly
+        // what it does in the host without disposable handlers, and one that builds the disposable handler pays its disposer (three pointers:
+        // header, method table, the handler) and what Microsoft's container pays to track a disposable it resolves in a scope (its list of
+        // the scope's disposables), measured in the same probe as a transient disposable service against a transient one: 88 B on 64-bit, a
+        // List<object> (header, method table, items, size and version: 32 B) and its first array of four (header, method table, length and
+        // four references: 56 B). A publish context that builds one on first use also holds the scope's provider to resolve the disposer
+        // then (one pointer). The two hosts differ only in IDisposable on LeasedHandler and OnLeasedOut.
+        var plain = await CompileHostAsync(HandlerServices + LeaseSource(disposable: false) + ScopeWindows, cancellationToken);
+        var disposableResult = await HostBuilder.WithProjectName("DisposableHost")
+                                                .AddSources(Usings + HandlerServices + LeaseSource(disposable: true) + ScopeWindows)
+                                                .Build()
+                                                .GenerateAsync(cancellationToken);
+        disposableResult.AssertCompilationWasSuccessful();
+        var disposable = disposableResult.Assembly!;
+        await using var plainProvider = BuildProvider(plain, services => Call<object?>(plain, "Sample.LeaseRegistrations", "Required", services));
+        await using var disposableProvider = BuildProvider(disposable, services => Call<object?>(disposable, "Sample.LeaseRegistrations", "Required", services));
+
+        var before = new WindowSequences(Call<Dictionary<string, long[]>>(plain, "Sample.LeaseProbe", "Measure", plainProvider));
+        var after = new WindowSequences(Call<Dictionary<string, long[]>>(disposable, "Sample.LeaseProbe", "Measure", disposableProvider));
+
+        const long scopes = 1_000;
+        var tracking = after["transient disposable service"] - after["transient service"];
+        await Assert.That(tracking).IsGreaterThan(0).Because(after.Of("transient disposable service", "transient service"));
+        if (IntPtr.Size == 8)
+        {
+            await Assert.That(tracking).IsEqualTo(scopes * 88).Because(after.Of("transient disposable service", "transient service"));
+        }
+
+        foreach (var scenario in (string[])["ping", "handler service", "instance handler service", "instance publish"])
+        {
+            await Assert.That(after[scenario]).IsEqualTo(before[scenario]).Because($"{after.Of(scenario)}; before: {before.Of(scenario)}");
+        }
+
+        await Assert.That(after["leased"] - before["leased"])
+            .IsEqualTo(tracking + scopes * 3 * IntPtr.Size)
+            .Because($"{after.Of("leased", "transient disposable service", "transient service")}; before: {before.Of("leased")}");
+        await Assert.That(after["leased publish"] - before["leased publish"])
+            .IsEqualTo(tracking + scopes * 4 * IntPtr.Size)
+            .Because($"{after.Of("leased publish", "transient disposable service", "transient service")}; before: {before.Of("leased publish")}");
     }
 
     [Test]

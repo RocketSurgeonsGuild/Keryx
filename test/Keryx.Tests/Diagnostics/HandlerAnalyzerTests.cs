@@ -7,8 +7,8 @@ using Rocket.Surgery.Extensions.Testing.SourceGenerators;
 namespace Keryx.Tests.Diagnostics;
 
 /// <summary>
-///     KRX002-KRX007 (KRX003 for request bases, abstract and closed), KRX012 (handler classes), KRX013-KRX018, KRX023, KRX025 and KRX040, each
-///     with a positive and a negative case.
+///     KRX002-KRX007 (KRX003 for request bases, abstract and closed), KRX012 (handler classes), KRX013, KRX015-KRX018, KRX023, KRX025, KRX027 and
+///     KRX040, each with a positive and a negative case; static containers that inject services (KRX014 retired, owner decision 69).
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
 public class HandlerAnalyzerTests : AnalyzerTest
@@ -37,9 +37,10 @@ public class HandlerAnalyzerTests : AnalyzerTest
 
     [Test]
     [Arguments("public static ValueTask<string> Handle(Ping request) => new(\"\");")]
-    [Arguments("private ValueTask<string> Handle(Ping request) => new(\"\");")]
+    [Arguments("public ValueTask<string> Handle(Ping request) => new(\"\");")]
     [Arguments("internal static ValueTask<string> HandleAsync(Ping request) => new(\"\");")]
-    public async Task KRX002_Handler_Not_Private_Static(string handler, CancellationToken cancellationToken)
+    [Arguments("protected ValueTask<string> HandleAsync(Ping request) => new(\"\");")]
+    public async Task KRX002_Handler_Not_Private(string handler, CancellationToken cancellationToken)
     {
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Ping + $"public partial class PingHandler {{ {handler} }}", cancellationToken);
 
@@ -459,7 +460,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
         await Assert.That(Messages(diagnostics, "KRX007"))
                     .IsEquivalentTo(
                          [
-                             $"'H' derives from '{baseName}', but a handler class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor",
+                             $"'H' derives from '{baseName}', but a static handler's class derives from object directly (it may implement interfaces), because Keryx generates its members and constructor; an instance handler class may derive from a base class",
                          ]
                      );
         // The generator skips the class, and KRX007 is the only error: nothing generated fails to compile.
@@ -530,10 +531,13 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments("out int value")]
     [Arguments("params int[] values")]
     [Arguments("ReadOnlySpan<char> span")]
-    public async Task KRX013_Parameter_Kind_In_A_Static_Class_Is_Not_Also_KRX014(string parameters, CancellationToken cancellationToken)
+    public async Task KRX013_Parameter_Kind_In_A_Static_Container(string parameters, CancellationToken cancellationToken)
     {
-        // An invalid parameter is not an injected service, so the static class does not also get KRX014 (and its "remove static" fix).
-        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Ping + $"public static partial class H {{ {Handler(parameters)} }}", cancellationToken);
+        // An invalid parameter is not an injected service, so it does not reserve the Invoker name either (OQ-96): only KRX013.
+        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
+            Ping + $"public static partial class H {{ public static int Invoker; {Handler(parameters)} }}",
+            cancellationToken
+        );
 
         await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX013"]);
     }
@@ -572,26 +576,168 @@ public class HandlerAnalyzerTests : AnalyzerTest
     private static string Handler(string parameters) =>
         $"private static string Handle(Ping request, {parameters}) {{ {( parameters.StartsWith("out", StringComparison.Ordinal) ? "value = 0; " : "" )}return \"\"; }}";
 
+    /// <summary>
+    ///     A static container may hold a handler that injects services (owner decision 69; KRX014 is retired): the generator gives it a
+    ///     nested <c>Invoker</c>, so the compilation, generated code included, has no error, in a library and in a host. A static container
+    ///     whose handler injects nothing is fine as before.
+    /// </summary>
     [Test]
-    public async Task KRX014_Static_Handler_Class_With_Injected_Parameters(CancellationToken cancellationToken)
+    [Arguments(false, "private static string Handle(Ping request, IServiceProvider services, CancellationToken ct) => \"\";")]
+    [Arguments(true, "private static string Handle(Ping request, IServiceProvider services, CancellationToken ct) => \"\";")]
+    [Arguments(false, "private static string Handle(Ping request, CancellationToken ct) => \"\";")]
+    [Arguments(true, "private static string Handle(Ping request, CancellationToken ct) => \"\";")]
+    public async Task A_Static_Container_May_Inject_Services(bool host, string handler, CancellationToken cancellationToken)
     {
-        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
-            Ping + "public static partial class H { private static string Handle(Ping request, IServiceProvider services) => \"\"; }",
-            cancellationToken
-        );
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + $"public static partial class H {{ {handler} }}")
+                          .Build()
+                          .GenerateAsync(cancellationToken);
 
-        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX014"]);
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+        result.AssertCompilationWasSuccessful();
     }
 
+    /// <summary>
+    ///     OQ-96: in a static container whose handler injects services, the generated nested class is named <c>Invoker</c>, so a member of
+    ///     that name (a field, a property, a method or a nested type, which would be CS0102 in the generated partial) is KRX015, in a library
+    ///     and in a host. The generator skips the handler, so KRX015 is the only error.
+    /// </summary>
     [Test]
-    public async Task KRX014_Static_Handler_Class_Without_Injected_Parameters(CancellationToken cancellationToken)
+    [Arguments(false, "public static int Invoker;")]
+    [Arguments(true, "public static int Invoker;")]
+    [Arguments(false, "public static int Invoker { get; set; }")]
+    [Arguments(false, "public static void Invoker() { }")]
+    [Arguments(true, "public static void Invoker<T>() { }")]
+    [Arguments(false, "public sealed class Invoker { }")]
+    [Arguments(true, "public static partial class Invoker { }")]
+    public async Task KRX015_Member_Named_Invoker_In_A_Static_Container_That_Injects(bool host, string member, CancellationToken cancellationToken)
     {
-        var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
-            Ping + "public static partial class H { private static string Handle(Ping request, CancellationToken ct) => \"\"; }",
-            cancellationToken
-        );
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + $"public static partial class H {{ {member} private static string Handle(Ping request, IServiceProvider services) => \"\"; }}")
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+        var diagnostics = result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics;
 
-        await Assert.That(Ids(diagnostics)).IsEmpty();
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX015"]);
+        await Assert.That(Messages(diagnostics, "KRX015"))
+                    .IsEquivalentTo(["'H' declares 'Invoker', the name of the class Keryx generates in a static container whose handler injects services; rename it"]);
+        await Assert.That(result.Results[typeof(HandlerGenerator)].SyntaxTrees.Select(static t => Path.GetFileName(t.FilePath))).IsEquivalentTo(["KeryxManifest.g.cs"]);
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.Id)).IsEquivalentTo(["KRX015"]);
+    }
+
+    /// <summary>
+    ///     OQ-96: a static container named <c>Invoker</c> whose handler injects services could not hold the generated nested <c>Invoker</c>
+    ///     (CS0542), so it is KRX015, in a library and in a host, nested or not.
+    /// </summary>
+    [Test]
+    [Arguments(false, "public static partial class Invoker { private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "Invoker")]
+    [Arguments(true, "public static partial class Invoker { private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "Invoker")]
+    [Arguments(false, "public static partial class Outer { public static partial class Invoker { private static string Handle(Ping request, IServiceProvider services) => \"\"; } }", "Outer.Invoker")]
+    public async Task KRX015_Static_Container_Named_Invoker_That_Injects(bool host, string source, string className, CancellationToken cancellationToken)
+    {
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + source)
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+        var diagnostics = result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics;
+
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX015"]);
+        await Assert.That(Messages(diagnostics, "KRX015"))
+                    .IsEquivalentTo([$"'{className}' is named 'Invoker', the name of the class Keryx generates in a static container whose handler injects services; rename it"]);
+        await Assert.That(result.Results[typeof(HandlerGenerator)].SyntaxTrees.Select(static t => Path.GetFileName(t.FilePath))).IsEquivalentTo(["KeryxManifest.g.cs"]);
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.Id)).IsEquivalentTo(["KRX015"]);
+    }
+
+    /// <summary>
+    ///     OQ-96: the name <c>Invoker</c> is free where Keryx generates no <c>Invoker</c>: in a static container whose handler injects
+    ///     nothing, and in a non-static handler class, which keeps its generated members on itself (owner decision 71). Nor is an injected
+    ///     parameter named <c>Invoker</c> reserved: the constructor's parameter takes the name and the field is <c>__keryx_p_Invoker</c>.
+    /// </summary>
+    [Test]
+    [Arguments(false, "public static partial class H { public static int Invoker; private static string Handle(Ping request) => \"\"; }")]
+    [Arguments(false, "public static partial class Invoker { private static string Handle(Ping request) => \"\"; }")]
+    [Arguments(true, "public partial class H { public static int Invoker; private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
+    [Arguments(false, "public partial class Invoker { private static string Handle(Ping request, IServiceProvider services) => \"\"; }")]
+    [Arguments(false, "public static partial class H { private static string Handle(Ping request, IServiceProvider Invoker) => \"\"; }")]
+    [Arguments(true, "public static partial class H { private static string Handle(Ping request, IServiceProvider Invoker) => \"\"; }")]
+    public async Task KRX015_Not_Reported_Where_No_Invoker_Is_Generated(bool host, string source, CancellationToken cancellationToken)
+    {
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(Usings + Ping + source)
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+        result.AssertCompilationWasSuccessful();
+    }
+
+    /// <summary>
+    ///     OQ-96: a generic nested type named <c>Invoker</c> (<c>Invoker&lt;T&gt;</c>) has another arity than the generated non-generic
+    ///     <c>Invoker</c>, so the two coexist and it is not KRX015: the container compiles with its generated <c>Invoker</c>, in a library
+    ///     and in a host. A generic method of that name still collides (<c>KRX015_Member_Named_Invoker_In_A_Static_Container_That_Injects</c>).
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task KRX015_Not_Reported_For_A_Generic_Nested_Type_Named_Invoker(bool host, CancellationToken cancellationToken)
+    {
+        var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
+                          .WithAnalyzer<HandlerAnalyzer>()
+                          .AddSources(
+                               Usings
+                             + Ping
+                             + "public static partial class H { public sealed class Invoker<T> { } private static string Handle(Ping request, IServiceProvider services) => \"\"; }"
+                           )
+                          .Build()
+                          .GenerateAsync(cancellationToken);
+
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+        result.AssertCompilationWasSuccessful();
+        var generated = result.Results[typeof(HandlerGenerator)].SyntaxTrees.Single(static t => Path.GetFileName(t.FilePath).StartsWith("H.", StringComparison.Ordinal)).ToString();
+        await Assert.That(generated).Contains("public sealed class Invoker\n");
+    }
+
+    /// <summary>
+    ///     OQ-96: the <c>Invoker</c> Keryx generates is not KRX015. The test harness's analyzer run does not see the generator's output,
+    ///     which a real build's does, so this adds a first run's generated sources to a second compilation without the generator, in a
+    ///     library and in a host. Run as in a build, the analyzer reports nothing; Roslyn would also drop a report on the <c>Invoker</c>,
+    ///     since the analyzer does not report in generated code and the <c>Invoker</c> is in a generated file and carries
+    ///     <c>[GeneratedCode]</c>. The class rules run directly on the container then pin the analyzer's own skip of Keryx's generated
+    ///     members, which the generator relies on too (it skips a handler with any KRX015).
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task KRX015_Not_Reported_For_The_Generated_Invoker(bool host, CancellationToken cancellationToken)
+    {
+        const string source = Usings + Ping + "public static partial class H { private static string Handle(Ping request, IServiceProvider services) => \"\"; }";
+        var generated = await ( host ? Builder.WithKeryxHost() : Builder ).AddSources(source).Build().GenerateAsync(cancellationToken);
+        generated.AssertCompilationWasSuccessful();
+        var trees = generated.Results[typeof(HandlerGenerator)].SyntaxTrees;
+
+        var builder = ( host ? GeneratorBuilderConstants.References.WithKeryxHost() : GeneratorBuilderConstants.References ).WithAnalyzer<HandlerAnalyzer>().AddSources(source);
+        foreach (var tree in trees)
+        {
+            builder = builder.AddSource(Path.GetFileName(tree.FilePath), tree.ToString());
+        }
+
+        var result = await builder.Build().GenerateAsync(cancellationToken);
+
+        result.AssertCompilationWasSuccessful();
+        await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
+
+        var container = result.FinalCompilation.GetTypeByMetadataName("H")!;
+        await Assert.That(container.GetTypeMembers("Invoker").Select(static t => t.Arity)).IsEquivalentTo([0]);
+        var symbols = KeryxSymbols.Create(result.FinalCompilation)!;
+        var issues = new Analyzers.Handlers.IssueCollector();
+        var signatures = Analyzers.Handlers.HandlerAnalysis.GetCandidates(container, symbols).Select(m => Analyzers.Handlers.HandlerAnalysis.AnalyzeMethod(m, symbols, issues)).ToArray();
+        Analyzers.Handlers.HandlerAnalysis.AnalyzeClass(container, signatures, symbols, issues);
+        await Assert.That(signatures.SelectMany(static h => h.InjectedParameters)).IsNotEmpty();
+        await Assert.That(issues.Issues.Select(static i => i.Descriptor.Id)).IsEmpty();
     }
 
     [Test]
@@ -864,8 +1010,9 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments(true, "public partial class H : IDisposable { public void Dispose() { } private static string Handle(Ping request, IServiceProvider services) => \"\"; }", "System.IDisposable")]
     public async Task KRX025_Disposable_Handler_Class(bool host, string source, string disposable, CancellationToken cancellationToken)
     {
-        // Directly or through another interface (a handler class has no base class, KRX007), with and without injected parameters, in a
-        // library and in a host: Keryx never disposes a handler object (owner decision 45).
+        // Directly or through another interface (a static handler's class has no base class, KRX007), with and without injected parameters,
+        // in a library and in a host: Keryx never disposes the object of a static handler's class (owner decision 45). An instance handler
+        // class may be disposable (owner decision 79; InstanceHandlerAnalyzerTests).
         var result = await ( host ? Builder.WithGenerator<HostGenerator>().WithKeryxHost() : Builder )
                           .WithAnalyzer<HandlerAnalyzer>()
                           .AddSources(Usings + Ping + "public sealed record Rang : INotification;\n" + source)
@@ -876,7 +1023,9 @@ public class HandlerAnalyzerTests : AnalyzerTest
         await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX025"]);
         await Assert.That(Messages(diagnostics, "KRX025"))
                     .IsEquivalentTo(
-                         [$"Handler class 'H' implements '{disposable}'; a handler class is stateless and is never disposed, so inject the disposable service instead"]
+                         [
+                             $"Handler class 'H' implements '{disposable}'; a static handler's class is stateless and is never disposed, so inject the disposable service instead, or make 'Handle' an instance method (an instance handler class may be disposable)",
+                         ]
                      );
         var diagnostic = diagnostics.Single();
         await Assert.That(diagnostic.Severity).IsEqualTo(DiagnosticSeverity.Error);
@@ -986,6 +1135,78 @@ public class HandlerAnalyzerTests : AnalyzerTest
                                public partial class InvokeAsync : Exception
                                {
                                    private static ValueTask Handle(Rang notification) => default;
+                               }
+
+                               public static partial class Invoker
+                               {
+                                   private static ValueTask Handle(Rang notification, IService service) => default;
+                               }
+
+                               public static partial class Reserved
+                               {
+                                   public static int Invoker;
+                                   private static ValueTask Handle(Rang notification, IService service) => default;
+                               }
+
+                               public sealed record Rung : INotification;
+
+                               public partial class WithConstructor
+                               {
+                                   public WithConstructor() { }
+                                   private static ValueTask Handle(Rung notification, IHidden hidden, [FromKeyedServices] IService service) => default;
+                               }
+
+                               public static partial class Ship
+                               {
+                                   public sealed record Command : IRequest;
+
+                                   public sealed partial class Handler
+                                   {
+                                       public Handler(IService service) { }
+                                       public Handler(IService service, IService other) { }
+                                       private ValueTask Handle(Command request, CancellationToken cancellationToken) => default;
+                                   }
+
+                                   public sealed partial class Beside(CancellationToken token, IHidden hidden, [FromKeyedServices] IService service)
+                                   {
+                                       private ValueTask Handle() => default;
+                                   }
+                               }
+
+                               public abstract class HandlerBase
+                               {
+                                   public void InvokeAsync() { }
+                                   public required int Count { get; init; }
+                               }
+
+                               public sealed partial class OnRung : HandlerBase
+                               {
+                                   private ValueTask Handle(Rung notification) => default;
+                               }
+
+                               public sealed partial record Positional(IService Service)
+                               {
+                                   private ValueTask Handle(Rung notification) => default;
+                               }
+
+                               public partial class Hidden
+                               {
+                                   internal Hidden() { }
+                                   private ValueTask Handle(Rung notification) => default;
+                               }
+
+                               public sealed partial class Stateful(IService service) : IDisposable
+                               {
+                                   private int _calls;
+                                   public IService Service { get; set; } = service;
+                                   public void Dispose() { }
+
+                                   private ValueTask Handle(Rung notification)
+                                   {
+                                       _calls++;
+                                       service = Service;
+                                       return default;
+                                   }
                                }
                                """
                            )

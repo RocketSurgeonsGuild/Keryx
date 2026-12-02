@@ -172,9 +172,7 @@ internal static class HostModelFactory
     public static HostHandlerModel? CreateHandler(IMethodSymbol method, BehaviorCatalog catalog)
     {
         var symbols = catalog.Symbols;
-        if (HandlerModelFactory.Create(method, symbols) is not { } model
-         || model.ClassAccess == AccessLevel.Restricted
-         || model.SignatureAccess == AccessLevel.Restricted)
+        if (HandlerModelFactory.Create(method, symbols) is not { HostReachable: true } model)
         {
             return null;
         }
@@ -206,11 +204,28 @@ internal static class HostModelFactory
             return null;
         }
 
+        // An instance handler class (owner decisions 72 and 73) takes the referenced-handler path: its pipeline context constructs it over
+        // the context's shared services (decision 43), with the constructor its author wrote, so its services are that constructor's
+        // parameters, held by the context only when a behavior also reads them. One without constructor parameters is shared (decision 78).
+        if (model.Instance)
+        {
+            if (HandlerAnalysis.InstanceConstructor(method.ContainingType) is not { } constructor)
+            {
+                return null;
+            }
+
+            services.Clear();
+            services.AddRange(constructor.Parameters.Select(static p => Service(p.Type, HandlerModelFactory.ServiceKey(p), CSharpText.DefaultValue(p))));
+        }
+
         var classified = MessageType.Classify(messageType, symbols);
         var responseType = model.Kind == HandlerKind.Stream ? classified.ItemType : classified.ResponseType;
         var handlerServices = services.ToImmutable();
+        // Owner decision 79: a disposable instance handler class is disposed with the scope that built it, so it is never the shared
+        // process-wide instance, even without constructor parameters (open-questions OQ-94).
+        var (disposable, asyncDisposable) = model.Instance ? HandlerAnalysis.Disposability(method.ContainingType) : (false, false);
         var (behaviors, contextServices, usedExclusions, contextServiceProvider, serviceSlots) = PipelineBehaviors.Target(model.Kind, messageType, responseType) is { } target
-            ? PipelineBehaviors.For(AttachedBehaviors(method, symbols), method.ContainingAssembly, target, catalog, new(handlerServices, Held: true))
+            ? PipelineBehaviors.For(AttachedBehaviors(method, symbols), method.ContainingAssembly, target, catalog, new(handlerServices, Held: !model.Instance))
             : ComposedBehaviors.Empty;
         var deliveries = model.Kind == HandlerKind.Notification
             ? Deliveries(messageType, catalog)
@@ -223,7 +238,7 @@ internal static class HostModelFactory
             messageType.IsValueType,
             model.ResponseType,
             model.StaticInvoker,
-            !model.StaticInvoker,
+            !model.StaticInvoker && !model.Instance,
             handlerServices,
             behaviors,
             usedExclusions,
@@ -231,7 +246,11 @@ internal static class HostModelFactory
             deliveries,
             contextServices,
             contextServiceProvider,
-            serviceSlots
+            serviceSlots,
+            Shared: model.Instance && handlerServices.IsEmpty && !disposable && !asyncDisposable,
+            Instance: model.Instance,
+            Disposable: disposable,
+            AsyncDisposable: asyncDisposable
         );
     }
 
@@ -240,7 +259,7 @@ internal static class HostModelFactory
     ///     come from <c>[KeryxHandler]</c>, its response type from the request type, its injected parameters from the generated public
     ///     constructor (which copies <c>[FromKeyedServices]</c> and default values). <see langword="null" />, with the reason in
     ///     <paramref name="problem" />, when the entry does not describe a handler the host can compose (a kind that does not fit the target as
-    ///     the host resolves it, a class that implements <c>IDisposable</c> or <c>IAsyncDisposable</c> (KRX025), or not exactly one public
+    ///     the host resolves it, a static handler's class that implements <c>IDisposable</c> or <c>IAsyncDisposable</c> (KRX025), or not exactly one public
     ///     constructor for a handler with injected parameters, which the host's pipeline contexts call); the host reports it (KRX034).
     /// </summary>
     public static HostHandlerModel? CreateReferencedHandler(
@@ -268,15 +287,9 @@ internal static class HostModelFactory
             return null;
         }
 
-        // KRX025 in the library keeps a disposable handler out of its manifest; this keeps one from an entry written otherwise out of the
-        // host, whose pipeline contexts would construct it and never dispose it (owner decision 45).
-        if (HandlerAnalysis.DisposableInterface(handlerClass) is { } disposable)
-        {
-            problem = $"the class implements '{disposable.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)}', which a handler class may not (KRX025)";
-            return null;
-        }
-
         var services = ImmutableArray.CreateBuilder<ServiceParameterModel>();
+        var shared = false;
+        var instance = false;
         if (!staticInvoker)
         {
             if (handlerClass.InstanceConstructors.Where(static c => c.DeclaredAccessibility == Accessibility.Public).ToArray() is not [var constructor])
@@ -286,7 +299,22 @@ internal static class HostModelFactory
             }
 
             services.AddRange(constructor.Parameters.Select(static p => Service(p.Type, HandlerModelFactory.ServiceKey(p), CSharpText.DefaultValue(p))));
+            instance = IsInstanceHandlerClass(handlerClass, constructor);
         }
+
+        // KRX025 in the library keeps a disposable static handler's class out of its manifest; this keeps one from an entry written otherwise
+        // out of the host, whose pipeline contexts would construct it and never dispose it (owner decision 45). An instance handler class may
+        // be disposable (owner decision 79): the scope that built it disposes it.
+        var (disposable, asyncDisposable) = HandlerAnalysis.Disposability(handlerClass);
+        if (!instance && HandlerAnalysis.DisposableInterface(handlerClass) is { } disposableInterface)
+        {
+            problem = $"the class implements '{disposableInterface.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat)}', which a static handler's class may not (KRX025)";
+            return null;
+        }
+
+        // OQ-99: an instance handler class (its author wrote the constructor) with no constructor parameters is one shared instance per
+        // process (owner decision 78), like the host's own, unless it is disposable (OQ-94).
+        shared = instance && services.Count == 0 && !disposable && !asyncDisposable;
 
         var responseType = kind == HandlerKind.Stream ? classified.ItemType : classified.ResponseType;
         var handlerServices = services.ToImmutable();
@@ -313,9 +341,23 @@ internal static class HostModelFactory
             deliveries,
             contextServices,
             contextServiceProvider,
-            serviceSlots
+            serviceSlots,
+            HandlerAnalysis.IsStaticContainerInvoker(handlerClass) ? CSharpText.Type(handlerClass.ContainingType) : null,
+            shared,
+            Instance: instance,
+            Disposable: instance && disposable,
+            AsyncDisposable: instance && asyncDisposable
         );
     }
+
+    /// <summary>
+    ///     How a host recognizes a referenced instance handler class (open-questions OQ-99), whose manifest entry has the shape of any
+    ///     referenced handler: not a static invoker (<c>StaticInvoker = true</c>, checked before this), and neither its public constructor
+    ///     (a non-static class with a static handler) nor the class itself (a static container's <c>Invoker</c>) carries Keryx's
+    ///     <c>[GeneratedCode]</c>, which reference assemblies keep: its author wrote the constructor.
+    /// </summary>
+    public static bool IsInstanceHandlerClass(INamedTypeSymbol handlerClass, IMethodSymbol constructor) =>
+        !KeryxSymbols.IsKeryxGenerated(constructor) && !KeryxSymbols.IsKeryxGenerated(handlerClass);
 
     /// <summary>
     ///     Whether no other type can derive from a request or stream request type: a sealed class or a struct. Generic dispatch tests each

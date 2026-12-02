@@ -4,10 +4,14 @@ Applications (executables that target `net10.0` and `net11.0`, so Keryx makes th
 to `true`) that compose the sample libraries (ADR 0001, Cross-assembly discovery).
 
 - `Keryx.Samples.Host`: a console host over `Keryx.Samples.Orders`. Its generated `KeryxMediator` and `AddKeryx()` compose the
-  library's handlers, its global `Logging` behavior and its notification handlers with the host's own `Ping` handler (and its nested
-  `Ping.Query` request), its `OrderShipped` notification and its own handler of the library's `OrderPlaced` (`PrintPlacedOrder`; a host
-  may handle a notification declared anywhere, while a request is handled in its own assembly). It runs a short scenario (send, stream
-  and publish through `IMediator` and the typed entry points, a validation failure) and exits with a non-zero code when anything is off.
+  library's handlers (constructing the library's static containers' generated `Invoker`s and the class `AuditOrderEvents`), its global
+  `Logging` behavior and its notification handlers with the host's own `Ping` handler (and its nested `Ping.Query` request), its
+  `OrderShipped` notification and its own handler of the library's `OrderPlaced` (`PrintPlacedOrder`, a static container the host calls
+  through its generated static entry; a host may handle a notification declared anywhere, while a request is handled in its own
+  assembly), and its `SummarizeShipments`, a disposable instance handler class of `OrderShipped` that the host builds on a scope's first
+  publish of it and the scope disposes, writing its summary. It runs a short scenario (send, stream and publish through `IMediator` and
+  the typed entry points, a validation failure, and a scope of its own whose disposal disposes `SummarizeShipments`) and exits with a
+  non-zero code when anything is off.
   Its calls through `IMediator` whose argument is a composed type (`PlaceOrder.Command`, `ListOrders.Query`, `OrderShipped`, one
   `Ping.Query`) are intercepted and routed to the typed overloads (`KeryxInterceptCalls`, on by default); the calls whose argument is
   cast to the interface (`GetOrder.Query`, the second `ListOrders.Query` stream, the `IOrderEvent` publish and one `Ping.Query`) take

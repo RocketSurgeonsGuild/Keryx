@@ -35,12 +35,17 @@ recommendation; OQ-90 stays open); updated for owner decision 66 (2026-11-30: OQ
 `PublishAot` variant; comments and docs only); updated for owner decision 65 (2026-11-30: the interceptors inline, their fallback in a
 non-inlined helper; OQ-91 decided, OQ-92 raised); updated for owner decision 67 (2026-11-30: OQ-92 decided, the NativeAOT gap between
 an intercepted `Send` and the typed overload accepted; docs only); updated for owner decision 68 (2026-12-01: the dispatch-scaling
-benchmarks measure 20, 50 and 1,000 request types, the 100-type host removed; no re-measurement).
+benchmarks measure 20, 50 and 1,000 request types, the 100-type host removed; no re-measurement); updated for owner decisions 69 to 81 (2026-12-01: static containers
+and instance handler classes written into the ADR; OQ-93 to OQ-104 raised; the implementation is planned below); updated for the
+static containers step (2026-12-01: decisions 69 to 71 implemented; OQ-105 raised); updated for the instance handler step (2026-12-01:
+decisions 72 to 75, 78 and 80 implemented, without disposal, lazy publish construction and KRX027; OQ-106 to OQ-108 raised); updated for
+the disposal step (2026-12-01: decisions 76, 77 and 79 implemented with the KRX001 code fix and the samples; OQ-106 and OQ-107 closed,
+OQ-109 to OQ-111 raised; the lazy construction's null check measured; after review, disposal through a transient handler disposer).
 
 Phases 0 to 8 are implemented on `feature/v1` (draft pull request #1) for the current design: abstractions, handlers, the host, request,
 stream and notification pipelines, cross-assembly discovery, the samples with the Native AOT job, the benchmark suite and the README.
 Two reworks followed the first build, each decided by the owner on 2026-11-26 and recorded in
-[open-questions.md](adr/open-questions.md) under **Decided**, and a follow-up to the second applied the owner's later decisions of the same
+[open-questions-v1.md](adr/open-questions-v1.md) under **Decided**, and a follow-up to the second applied the owner's later decisions of the same
 day; the owner's decisions 19 to 22 of 2026-11-27 answered the questions the follow-up raised, and decisions 23 to 28 of the same day
 answered OQ-59 to OQ-64, the questions the second rework had left open. The brief's phases describe the resulting design as what they
 build, so there is no separate rework phase. This note lists the current state, every commit since the second rework, what still needs
@@ -132,7 +137,7 @@ open-questions.md, CONTEXT.md and the README:
   the Orders sample's requests are listed as sealed.
 
 Measured in the second rework and its follow-up (Apple M4 Max, macOS 27.2, .NET SDK 11.0.100, BenchmarkDotNet 0.15.8 default job,
-net10.0; JIT code with `DOTNET_TieredCompilation=0` and `DOTNET_JitDisasm`; details in the open-questions entries named, raw results in
+net10.0; JIT code with `DOTNET_TieredCompilation=0` and `DOTNET_JitDisasm`; details in the open-questions-v1 entries named, raw results in
 the session scratchpad of the follow-up, `followup-*/`, which is not kept in the repository):
 
 - the Phase 4 gate prototype written with primary-constructor links: Tier 1 code byte for byte the same as before, 0 B at depths 1, 3
@@ -240,7 +245,7 @@ The reports are in the session scratchpad (`bench-final/jit`, `bench-final/aot`)
 logs' `// GC:` lines, since the CSV reports round a column to KB once every row in it is 1 KB or more. The run found two open questions
 (below): OQ-74, Keryx's `IMediator` rows with a scope per request pay for the forwarding registration's scope entry (360 B and 800 B per
 publish scope, confirmed with a probe), and OQ-75, the benchmark behaviors' `typeof(T).Name` allocates under NativeAOT (96 B per behavior
-row) while the direct call uses `nameof`. Generic `Stream` at depth 0 (decision 22) did not show its slowdown (open-questions, "Generic
+row) while the direct call uses `nameof`. Generic `Stream` at depth 0 (decision 22) did not show its slowdown (open-questions-v1, "Generic
 `Stream` at depth 0 is tracked for the release").
 
 ## Done: transient `IMediator`, `ISender` and `IPublisher` forwarders (owner decision 35, 2026-11-27)
@@ -283,7 +288,7 @@ No code changed: the README's Benchmarks tables and notes were refreshed from a 
 decisions 34 to 36), built from a clean `git archive` copy, with the README's settings, under the JIT and then NativeAOT, after
 `--verify` passed in both builds (238; 215 and 23 n/a). Another session on the machine built, tested and benchmarked during the run, so
 the five JIT classes it overlapped were run again on their own and the NativeAOT run went one class at a time, each waiting until no
-other build, test or benchmark was busy and repeated when one started during it; every kept run had none (open-questions, "Full
+other build, test or benchmark was busy and repeated when one started during it; every kept run had none (open-questions-v1, "Full
 benchmark run", second run). What it shows: Keryx's `IMediator` rows with a scope per request allocate what its typed rows allocate
 (OQ-74; 560 B and 1,336 B for the per-request publishes, against 920 B and 2,136 B before); under NativeAOT, without the probe, Keryx's
 typed `Send` measures 1.40 to 1.41 ns at every depth and the direct call 1.34 to 1.35 ns (OQ-73); the NativeAOT behavior rows allocate
@@ -326,7 +331,7 @@ and about 7 to 13 ns slower (the state's resolve); the long-lived rows unchanged
 `HostAllocationTests` and `HostConcurrencyTests` pin the new guarantees (several mediators and several pipelines racing in one scope,
 requests, streams and publishes, each state field holding its own pipeline's context); 41 snapshots change in the mediator and
 `AddKeryx()` only, and one is new. Build, 1,582 tests and `--verify` (238 under the JIT, net10.0 and net11.0, on both variants and on
-the final tree) pass. Details, numbers and how the runs were kept quiet: open-questions, "The mediator is transient over a scoped state"; the reports are
+the final tree) pass. Details, numbers and how the runs were kept quiet: open-questions-v1, "The mediator is transient over a scoped state"; the reports are
 in the session scratchpad (`rework-scope/state/`).
 
 ## Done: no handler registrations, static entries, KRX025 (owner decisions 42, 44 and 45, with 48, 2026-11-28)
@@ -344,7 +349,7 @@ behaviors per scope 337 and 340 ns to 266 and 270 ns (ZeroAlloc.Mediator 247 ns)
 402 ns (the direct call 446 ns, ZeroAlloc.Mediator 366 ns); the long-lived rows within noise, `RealWorldBehaviors` typed 121.0 to
 122.5 ns over three interleaved rounds (one round beyond the error). 43 snapshots change (handler partials in a host gain the static
 entry; contexts hold services instead of handlers; `AddKeryx()` loses the handler registrations and its summary changes; two diagnostic
-descriptions and the KRX025 entry). Build, 1,606 tests and `--verify` (238, net10.0 and net11.0) pass. Details: open-questions,
+descriptions and the KRX025 entry). Build, 1,606 tests and `--verify` (238, net10.0 and net11.0) pass. Details: open-questions-v1,
 "Handlers are not registered"; the reports are in the session scratchpad (`rework-scope/handlers/`).
 
 ## Done: handlers and behaviors share a context's services (owner decision 43, with 48, 2026-11-28)
@@ -361,7 +366,7 @@ three interleaved rounds; the direct call 444 ns, ZeroAlloc.Mediator 364 ns; the
 notification behavior 478 and 481 ns to 381 and 390 ns; the long-lived rows within noise (`RealWorldBehaviors` typed 121.5 to 122.2 ns
 over three rounds; `SendSyncDepth0`/`8` and `PublishTo1` move between two levels in both trees). 18 snapshots change (field names and
 counts, the static entries' arguments, context summaries) and one is new. Build, 1,612 tests and `--verify` (238, net10.0 and net11.0)
-pass. Details: open-questions, "Handlers and behaviors share a context's services"; the reports are in the session scratchpad
+pass. Details: open-questions-v1, "Handlers and behaviors share a context's services"; the reports are in the session scratchpad
 (`rework-scope/shared/`).
 
 ## Done: publish to 25, 50 and 100 handlers (owner decision 41, with 48, 2026-11-28)
@@ -387,7 +392,7 @@ benchmark run, below). Build,
 1,612 tests (one full run first failed an allocation test that passed on every re-run: OQ-80, decided since by decision 51) and
 `--verify` pass; no snapshot changed.
 Whether BenchmarkDotNet's NativeAOT pilot can measure `PublishTo{25,50,100}.Baseline` was not checked then (OQ-81; the third run's
-pilot measured them, and decision 52 gives them fixed counts since). Details: open-questions,
+pilot measured them, and decision 52 gives them fixed counts since). Details: open-questions-v1,
 "Publish to 25, 50 and 100 handlers"; the reports are in the session scratchpad (`fanout/`).
 
 ## Done: the third full benchmark run (2026-11-28, at bdaf06f)
@@ -405,7 +410,7 @@ and 4,615 ns with 25, 50 and 100 handlers (ZeroAlloc.Mediator 1,687, 3,322 and 6
 spread. Under NativeAOT the pilot measured `PublishTo{25,50,100}.Baseline` (OQ-81's case did not occur). It raised OQ-82: under the JIT
 Keryx's typed `Send` with a yielding handler measured 1.11 to 1.47 times the direct call in all six yielding classes, reproduced in a
 re-run, while `IMediator` did not (decided below: the thread-pool hop). A script checks that each of the README's 22 tables (202 rows) is one of the generated tables.
-Details: open-questions, "Full benchmark run" (third run); the reports are in the session scratchpad (`bench-final-3/jit`,
+Details: open-questions-v1, "Full benchmark run" (third run); the reports are in the session scratchpad (`bench-final-3/jit`,
 `bench-final-3/aot`).
 
 ## Done: handler fields that cannot collide with generated members (owner decision 50, 2026-11-28)
@@ -422,7 +427,7 @@ parameters, renames and `this.` only, and the KRX015 description). No benchmark 
 the same as before once the rename is undone. Build, 1,618 tests and `--verify` (352, net10.0 and net11.0) pass. A handler class named
 like a generated member still failed with CS0542, OQ-83, and one that inherited an accessible member named `InvokeAsync` or starting
 with `__keryx_` got CS0108 in its generated partial, OQ-84 (raised by the review); both are decided (decisions 55 and 57, below).
-Details: open-questions, OQ-79 (at the end).
+Details: open-questions-v1, OQ-79 (at the end).
 
 ## Done: scope allocation probes that wait for two equal windows (owner decision 51, 2026-11-28)
 
@@ -437,7 +442,7 @@ that call site. Disabling the container's dynamic
 engine changed no settled value, so OQ-80's inferred cause (measuring before the compiled call sites are in) cannot explain its one
 failure, which the old probe did not repeat in 15 runs under load either; that is OQ-85 (decided since by decision 56, below). Build,
 1,620 tests (repeated quiet and under load) and `--verify` (352) pass; no snapshot changed, no benchmark was measured. Details:
-open-questions, OQ-80 (at the end); the logs are in the session scratchpad (`oq80/`).
+open-questions-v1, OQ-80 (at the end); the logs are in the session scratchpad (`oq80/`).
 
 ## Done: fixed NativeAOT invocation counts for the fan-out direct call (owner decision 52, 2026-11-28)
 
@@ -450,7 +455,7 @@ README's settings after 30 s with no other dotnet process busy, watched every 3 
 off: each exit 0, nine benchmarks; the Baseline rows show their `InvocationCount` (the others `Default`), ran no pilot, measured 0.66,
 0.66 and 159 ns (the README's 100 handler cell moves from 160 ns) with ratio 1.00 and the other rows' ratios against them. Dry runs of
 `PublishTo1`, `PublishTo25`, `PublishTo50` and `PublishTo100` under the JIT and NativeAOT run one invocation per benchmark with no
-`InvocationCount`. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed. Details: open-questions,
+`InvocationCount`. Build, 1,620 tests and `--verify` (352, net10.0 and net11.0) pass; no snapshot changed. Details: open-questions-v1,
 OQ-81 (at the end); the reports are in the session scratchpad (`oq81/`).
 
 ## Done: the typed `Send` with a yielding handler bisected (owner decision 53, 2026-11-28)
@@ -466,7 +471,7 @@ only the benchmark runner. The generated typed paths and handler partials of the
 commits (bdaf06f's whole generated tree is 86794a7's), and `DOTNET_JitDisasm` shows the same Tier-1 code for `Keryx_Typed` and
 `Keryx_Generic` in all three classes at each of them (embedded addresses and PGO counts masked). So the cause is the thread-pool hop
 of `Task.Yield()`. The README keeps the third run's rows, and its notes give the bisect. Build, 1,620 tests and `--verify` (352,
-net10.0 and net11.0) pass; no snapshot changed. Details: open-questions, OQ-82 (at the end); the reports are in the session scratchpad
+net10.0 and net11.0) pass; no snapshot changed. Details: open-questions-v1, OQ-82 (at the end); the reports are in the session scratchpad
 (`oq82/`).
 
 ## Done: bounded scope state layouts measured, per-field kept (owner decision 49, 2026-11-28)
@@ -487,7 +492,7 @@ and another pipeline's in five against one (4.56 against 4.21 ns). `RealWorldBeh
 decision 49's rule the per-field layout stays at every size; the 25/50/100-handler benchmarks stay in their own host.
 `HostConcurrencyTests` gains a race of 38 pipelines with a context in one scope (above the threshold), which every prototype passed; a
 check that each scope starts empty and builds its own contexts was added after the prototypes were measured and passes on the kept layout.
-Build, 1,622 tests and `--verify` (352, net10.0 and net11.0, and padded) pass; no snapshot changed. Details: open-questions, OQ-78 (at the
+Build, 1,622 tests and `--verify` (352, net10.0 and net11.0, and padded) pass; no snapshot changed. Details: open-questions-v1, OQ-78 (at the
 end); the reports are in the session scratchpad (`oq78/`, `results.md`).
 
 ## Done: the dispatch-scaling benchmark code (owner decision 54, 2026-11-28)
@@ -565,7 +570,7 @@ handler class with a base class; the tests that had one are updated (a reference
 whose interface did). New tests cover the four class names in a library and a host, other names that are not reserved, every kind of base
 class (a referenced assembly's included), an unresolved base (the compiler's CS0246 only) and the allowed shapes. One snapshot changes
 (`Reports_Every_Rule_With_Its_Message`: the two descriptors and two new diagnostics); no generated source changes, so nothing was
-measured. Build, 1,684 tests, `--verify` (376, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-83
+measured. Build, 1,684 tests, `--verify` (376, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions-v1, OQ-83
 and OQ-84 (at the end).
 
 ## Done: scope probes report window sequences on failure (owner decision 56, 2026-11-28)
@@ -577,7 +582,7 @@ as its failure reason, for example `windows of 1,000 scopes: publish: two mediat
 carried the extra bytes and whether they repeated; its cause stays unknown. The sequence's array is allocated before the first window
 and copied after the last, and three runs on each target framework before and after the change settled every scenario on the same bytes.
 No assertion, snapshot or generated source changed, and nothing was benchmarked. Build, 1,684 tests, `--verify` (376, net10.0
-and net11.0) and both generators' `--check` pass. Details: open-questions, OQ-85 (at the end).
+and net11.0) and both generators' `--check` pass. Details: open-questions-v1, OQ-85 (at the end).
 
 ## Done: ZeroAlloc.Mediator n/a in the dispatch-scaling benchmarks (owner decision 59, 2026-11-28)
 
@@ -588,7 +593,7 @@ in the dispatch-scaling scenarios, as Immediate.Handlers is (OQ-86 decided). `Ge
 `DispatchScaleSubjects.props` and `Library.ZeroAllocDispatch`); the baseline's dispatch is unchanged. The README's four tables keep a
 ZeroAlloc.Mediator row marked n/a with the reason; the other rows' numbers stay from the run at 5d005c2, since their code did not
 change, and nothing was measured. `--verify` passes 372 comparison benchmarks under the JIT (net10.0 and net11.0, 376 before) and 333
-in the NativeAOT publish with 39 n/a (337 before); build, 1,684 tests and both generators' `--check` pass. Details: open-questions,
+in the NativeAOT publish with 39 n/a (337 before); build, 1,684 tests and both generators' `--check` pass. Details: open-questions-v1,
 OQ-86 (at the end).
 
 ## Done: the NativeAOT benchmark process's allocation floor (owner decision 60, 2026-11-28)
@@ -610,7 +615,7 @@ behind an environment variable that would hold the finalizer thread across the w
 NativeAOT notes say where the bytes come from, and six NativeAOT cells of the real-world publish to 100 handlers, where an iteration has
 about 1,400 calls and the floor moved BenchmarkDotNet's rounded column by 1 B, now show the GC lines less the floor: Mediator's four
 116,001 B as 116,000 B and ZeroAlloc.Mediator's static class's two 123,201 B as 123,200 B. Allocation runs only, no timing, each after
-the quiet check; build, 1,684 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions,
+the quiet check; build, 1,684 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check` pass. Details: open-questions-v1,
 OQ-87 (at the end).
 
 ## Done: where Keryx's generic `Send` spends its time in the dispatch-scaling benchmarks (owner decision 58, 2026-11-28)
@@ -632,7 +637,7 @@ test (a null request throws what `ThrowIfNull` throws, on both sides of the thre
 snapshots changed in the two null checks and the helper, each checked by script against its committed version. The README's four
 dispatch-scaling tables are the new run's (every row), with notes on each cost; the comparison rows whose generated `Send` or `Stream`
 changed measured the same before and after. Build, 1,692 tests, `--verify` (372, net10.0 and net11.0) and both generators' `--check`
-pass. Details: open-questions, OQ-88 (at the end).
+pass. Details: open-questions-v1, OQ-88 (at the end).
 The review of the step (2026-11-29) compared the JIT code of `Send<int>` at 50 types too (the same on a request's path), ran the JIT
 `DispatchScale50` pair twice more (Keryx 10.4 → 11.6 and 10.7 → 9.92 ns, the same code at other addresses), quoted only the runs
 nothing overlapped for the hop-by-hop probes, measured the inline sections under NativeAOT (OQ-90) and raised OQ-89 (the probe call).
@@ -657,7 +662,7 @@ and 2.86 ns at depths 0 and 8, and Immediate.Handlers' by 1.6 to 2.1 ns; the oth
 not move. Every other comparison class ran on the changed copy under NativeAOT, and the README's NativeAOT tables, its dispatch-scaling
 NativeAOT columns and their notes are that run (the JIT tables stay). No test or snapshot changed; build, 1,692 tests, `--verify` (372
 under the JIT, net10.0 and net11.0; 333 and 39 n/a in the NativeAOT publish) and both generators' `--check` pass. Details:
-open-questions, OQ-89 (at the end).
+open-questions-v1, OQ-89 (at the end).
 
 ## Done: hosts intercept their own calls (owner decision 61, 2026-11-29)
 
@@ -685,7 +690,7 @@ the median, 0.38) against the typed overload's 0.00 and `IMediator`'s 2.46 to 2.
 inlined it with a saved register pair; decided by owner decision 65, below). The README's synchronous
 `Send` tables have the intercepted row (depth 0). The review fixes leave the benchmark host's generated interceptors byte for byte the
 same, so the measurements stand. Build, 1,770 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
-publish) and both generators' `--check` pass. Details: open-questions, "Hosts intercept their own calls" (at the end).
+publish) and both generators' `--check` pass. Details: open-questions-v1, "Hosts intercept their own calls" (at the end).
 
 ## Done: generic `Publish`'s null check checked (decision 64, 2026-11-30)
 
@@ -697,7 +702,7 @@ non-inlined `__NotificationIsNull()` helper, from two `git worktree` copies. The
 `Publish<__Canon>` have the same prolog and the same instructions in both in every host; only the throw block differs (68 bytes under
 the JIT). At 20 and 40 types it is the trailing block and the path keeps its offsets; in the benchmark host the JIT places it after the
 first arm, so with the helper the later arms sit 0x44 bytes earlier. So nothing changed: no code, no snapshot, no README number, and no
-benchmark was run. Details and the saved listings: open-questions, OQ-88 (its last update).
+benchmark was run. Details and the saved listings: open-questions-v1, OQ-88 (its last update).
 
 ## Done: OQ-90 closed, the dispatch arms kept (owner decision 66, 2026-11-30)
 
@@ -712,7 +717,7 @@ check, and "faster under NativeAOT", measured while the probe call was there): t
 a thirty-fourth amendment), Generic entry points and Alternatives considered, the `<remarks>` of `WriteDispatchArm` in `HostEmitter.cs`
 (a comment), the README's dispatch-scaling note, handoff.md and OQ-88's line. No generated code or snapshot changed. Build, 1,770
 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT publish) and both generators' `--check`
-pass. Details: open-questions, OQ-90 (at the end).
+pass. Details: open-questions-v1, OQ-90 (at the end).
 
 ## Done: the interceptors inline (owner decision 65, OQ-91, 2026-11-30)
 
@@ -732,7 +737,7 @@ calls and the helpers; the intercepting host's test, the sample host and `--veri
 trace's text leaves out an `AggressiveInlining` method), and two tests check another receiver's path: that each intercepted call reaches it
 from the fallback helper, and that its exceptions and a `null` argument come through unchanged and synchronously. The README's intercepted
 rows and notes are the new numbers. Build, 1,772 tests, `--verify` (373 under the JIT, net10.0 and net11.0; 334 and 39 n/a in the NativeAOT
-publish) and both generators' `--check` pass. Details: open-questions, OQ-91 (at the end).
+publish) and both generators' `--check` pass. Details: open-questions-v1, OQ-91 (at the end).
 
 ## Done: OQ-92 closed, the NativeAOT gap accepted (owner decision 67, 2026-11-30)
 
@@ -740,8 +745,159 @@ The about 1 ns between an intercepted `Send` and the typed overload under Native
 the interceptor gave identical code, and the intercepted `Send` is still 1.1 to 1.2 ns faster than `IMediator.Send`, so the gap is
 treated as a matter of ILC's code generation, not the generator's. No code, snapshot or benchmark changed and nothing was re-measured.
 The ADR (a thirty-sixth amendment; the thirty-fifth amendment's sentence, Mediator and Benchmarks say the gap is accepted), the
-README's note on the intercepted row, handoff.md and OQ-91's line say so. Build and 1,772 tests pass. Details: open-questions, OQ-92 (at
+README's note on the intercepted row, handoff.md and OQ-91's line say so. Build and 1,772 tests pass. Details: open-questions-v1, OQ-92 (at
 the end).
+
+## Planned: static containers and instance handler classes (owner decisions 69 to 81, 2026-12-01)
+
+The owner decided on 2026-12-01 to support two more handler shapes, both additive: a **static container** (a `static partial` class
+whose static handler injects services, with a generated nested `Invoker`; KRX014 lifted) and an **instance handler class** (an
+instance `Handle` with constructor injection, built by its pipeline context once per scope and pipeline). The research is in the session
+scratchpad's `instance-handlers.noindex` folder; the decisions are recorded in open-questions.md ("Static containers and instance handler
+classes") and the design is in the ADR (thirty-eighth amendment; Handlers, Instance handler classes; Diagnostics;
+Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; Performance contract). The steps of this run, in order:
+
+1. **Spec** (done, docs only): the ADR, open-questions.md (the Decided entry, OQ-93 to OQ-104 Open with their interim choices),
+   CONTEXT.md (static container, `Invoker`, instance handler class; handler, handler class, invoker, pipeline context, scope state),
+   this section and handoff.md. No code, test or snapshot changed.
+2. **Static containers** (decisions 69 to 71; done, 2026-12-01): KRX014 retired (descriptor, `HandlerAnalysis`, the release notes' entry,
+   its _Remove `static`_ fix and that fix's test and snapshot); `HandlerEmitter.WriteInvokerClass` writes the nested `public sealed class
+   Invoker` (`internal` with internal members when the signature is not effectively public) with `[GeneratedCode]` at type level, the
+   `__keryx_p_` fields, the constructor with keys and defaults and `this.` assignments, the instance `InvokeAsync` and the `[KeryxHandler]`
+   entry, in every assembly, and the static entry on the container in a host (`HandlerModel.HasInvokerClass`); KRX015 for a member named
+   `Invoker` (field, property, method or non-generic nested type) or a container named `Invoker` in a static container whose handler
+   injects services (OQ-96), not where no `Invoker` is generated nor for a generic nested `Invoker<T>`; the host names a referenced
+   `Invoker` by its container (OQ-100): the scan records the container (`ReferencedHandlerModel.Container`, `ProjectionDataVersion` 4),
+   `ExcludeHandler` matches either, KRX009 names `Container.Handle`, the handler order's tie break uses `HostHandlerModel.SortName`;
+   `ExcludeHandler` naming the host's own `Invoker` is KRX039 like naming the container (OQ-105, raised), and a handler named by both the
+   container and its `Invoker` uses both exclusions (no KRX036; KRX039 on each for a request handler). The KRX001 code fix's new file for a
+   top-level request holds a `public static partial class` (from step 6, since it needs nothing else). Non-static handler classes generate
+   the same text as before (every existing handler snapshot unchanged). Tests: two handler-generator snapshots (library; host with internal
+   cases), analyzer tests (a static container may inject; KRX015 `Invoker` positive and negative, a generic nested `Invoker<T>`, and the
+   generated `Invoker` seen by the analyzer; `Reports_Every_Rule_With_Its_Message`), incremental tests (a static container's `Invoker`
+   output Modified only by its own signature edit, Cached or Unchanged on a body edit), `HandlerRuntimeTests` (every return shape and the
+   compiled `[KeryxHandler]` and constructor metadata on an `Invoker`), `HostAllocationTests` (0 B per call and the per-scope bytes of the
+   host's own static container with a service), `HostRuntimeTests` (own containers through the static entry and referenced ones through
+   their `Invoker`, per scope, in two scopes; unit tests constructing `Invoker`s in C#; the OQ-79 odd parameter names as static containers,
+   one named `Invoker`) and `CrossAssemblyTests` (a referenced static container composes to the same host text as the non-static class, but
+   for the class it constructs, and runs the same; KRX009, the handler order and `ExcludeHandler` by container, `Invoker` or both,
+   referenced and own; a test host constructing an app host's `Invoker`). Samples: the order operations and `RecordPlacedOrder` are static
+   containers, `AuditOrderEvents` keeps the non-static shape, the host's `PrintPlacedOrder` is a static container, and `Ping` a static
+   container without services. The host of `main` (7c600e7, whose host generator is v0.1.0's) was built against the new
+   `Keryx.Samples.Orders` and passed its scenario, generating the same `KeryxMediator` as this branch. Build, 1,858 tests, `--verify` (JIT
+   373, NativeAOT 334 and 39 n/a), both generators' `--check`, the samples' build and runs and their NativeAOT publish and runs pass.
+   Nothing measured.
+3. **Instance handler classes, rules, partials and host construction** (decisions 72 to 75, 78 and 80, with the KRX026 and KRX002 fixes
+   of step 6; done, 2026-12-01). What shipped: `HandlerAnalysis` makes an instance `Handle` in a class beside a request a candidate
+   (`IsBesideRequest`; not a message type's own method, nor one on the type that nests the request), with KRX001 covered by
+   `RequestsCoveredBeside` (OQ-101's interim; the static clause unchanged); KRX002 asks for `private` only, and its fix keeps the method
+   static or instance; new KRX026 (on the parameter, not on one KRX013 already reports, OQ-108) with _Move to the constructor_
+   (`MoveToConstructorCodeFixProvider`: a new or existing primary constructor, before its optional parameters, or an ordinary
+   constructor and a `private readonly` field, created for a `record class`; not offered when the name is taken, declared or inherited, for
+   a positional record, or when another constructor or a derived class calls the target); `AnalyzeInstanceClass`: KRX007 for no or several
+   non-private constructors, a protected one, a non-public one outside a host, `abstract`, `required` members declared or inherited
+   (OQ-102's interim) and a positional record; KRX013 (`ref`/`in`/`out`/`params`, ref struct or pointer, `CancellationToken`), KRX016
+   (public outside a host, at least internal in one) and KRX018 on its parameters; KRX015 on accessible inherited names and on a base
+   handler class's `InvokeAsync`; a base class allowed (static handlers keep the object-only rule, whose message now says so); KRX025 still
+   reported for instance handler classes until step 5 (OQ-106). The handler model has `Instance` and `ConstructorAccess`; the generated half
+   is the instance `InvokeAsync` with `[KeryxHandler]` only for a public constructor over effectively public types (OQ-103's interim). In a
+   host, `HostModelFactory` gives an own instance handler the referenced-handler path (constructor parameters as services, held only when a
+   behavior shares them), `Shared` for a parameterless one (`__SharedHandler{n}` holders with an explicit static constructor, numbered over
+   the shared classes in ordinal order, OQ-97's interim; no context for a pipeline that needs nothing else), referenced instance handlers by
+   OQ-99's interim rule (`IsInstanceHandlerClass`), KRX034 on a referenced instance handler's base chain, a publish context that builds its
+   instance handlers in its constructor (OQ-107's interim, until step 4's lazy construction), and `AddKeryx()`'s summary names instance
+   handler classes when the host has one. Tests: `InstanceHandlerAnalyzerTests` (55 cases: KRX026 only for a ref struct or pointer
+   parameter, OQ-108; KRX007 not reported for an internal, `protected internal` or chaining constructor in a host),
+   `HandlerAnalyzerTests.Reports_Every_Rule_With_Its_Message` (instance cases added), `MoveToConstructorCodeFixTests` (15 cases: not
+   offered for an inherited name, a positional record, a `this(...)` chain to the target, a derived class or a name the target
+   constructor declares; a throw-expression body), `HandlerModifiersCodeFixTests` (instance and static), handler-generator snapshots
+   (library and host, OQ-103), incremental tests (`HandlerGeneratorIncrementalTests`: an instance handler's body and constructor body
+   edits leave every step and output cached, a constructor made internal in a host modifies only its output and drops
+   `[KeryxHandler]`; `HostGeneratorIncrementalTests`' source has instance handler classes), a host snapshot
+   (`HostGeneratorTests.Should_Construct_Instance_Handlers_In_Their_Contexts_And_Share_Parameterless_Ones`; a publish context's summary
+   says "the handlers it constructs" only when it builds an instance handler class), `InstanceHandlerRuntimeTests` (once per scope and
+   pipeline through every mediator of a scope, decision 43 sharing with a behavior and between notification handlers, a polymorphic
+   per-scope handler built once per publish context, the shared instance built once per process, a base class, a unit test
+   constructing the class, a throwing shared constructor under both publish strategies, throwing per-scope request and stream
+   constructors that fail `Send` and `Stream` synchronously before the behavior and are retried by the next call, a throwing per-scope
+   notification constructor failing the whole publish under OQ-107, a host-internal constructor over an internal service, library
+   instance handlers composed through the manifest),
+   `CrossAssemblyTests.KRX034_For_An_Instance_Handlers_Base_Class_Whose_Assembly_The_Host_Does_Not_Reference`, allocation tests (0 B
+   per `Send`, `Stream` and `Publish` after warm-up for instance and shared handlers, typed and generic, behind behaviors at depths 1, 3
+   and 8, and sequential and parallel publishes; in `HostAllocationTests` a scope pays one handler object, three pointers, over a static
+   entry for a request and over a static handler for a notification, and a shared handler nothing). Build, 2,028 tests (1,014 on each of
+   net10.0 and net11.0), `--verify` (JIT 373 on net10.0 and on net11.0, NativeAOT 334 and 39 n/a), both generators' `--check`, the
+   samples' build and runs and their NativeAOT publish and runs pass (logs in the session scratchpad's `instance-step.noindex`).
+   Nothing measured with BenchmarkDotNet (step 7).
+   The original plan of this step: candidates beside the request, not on message types (a
+   nested request record's own instance `Handle()` gets no diagnostic), with the targeted KRX003 instead of KRX001 (OQ-101: every
+   unhandled request the container nests counts as handled; the static clause unchanged); KRX002 (`private`, static or instance);
+   KRX007's constructor rules (a class primary constructor allowed, a positional record not; `required` members declared or inherited,
+   tested in the class, a same-compilation base and a referenced base, OQ-102); KRX013, KRX016 and KRX018 on constructor parameters;
+   new KRX026 and KRX027 (OQ-104: each reported shape, and an `init` property, a read or `in` parameter, a `readonly` field and a static
+   field not reported); KRX015 on inherited members, KRX025 narrowed to static handlers, base classes; the instance `InvokeAsync`
+   partial, with `[KeryxHandler]` only for a public constructor over effectively public types (OQ-103, snapshots of a host's handler
+   with an `internal` constructor and with an `internal` service); the analyzer release notes and the
+   `Reports_Every_Rule_With_Its_Message` snapshots.
+4. **Instance handlers in the host** (decisions 73, 76, 78; done in step 3 except lazy construction in publish contexts with
+   aggregated constructor failures, OQ-98 and OQ-107, the measured null check, the first-use race tests and KRX027, which move to
+   step 5): own instance handlers take the referenced-handler path (context
+   construction, decision 43 sharing), lazy construction in publish contexts with aggregated constructor failures (OQ-98; the null
+   check measured under the measurement rule), the shared parameterless instance in a holder with an explicit static constructor
+   (OQ-97; a `HostRuntimeTests` case where it throws under both publish strategies and the others still run), referenced instance
+   handlers classified after static invokers and generated constructors (OQ-99), KRX034 on the base chain; `ExcludeHandler` by
+   container or `Invoker` (OQ-100); decision 44 narrowed in code comments; HostRuntimeTests (lifetimes, failures, the first-use race).
+5. **Disposal, lazy publish construction and KRX027** (decisions 76, 77, 79 and 81's first-use race tests; done, 2026-12-01, with the
+   KRX001 fix of step 6 and the samples). What shipped: KRX025 reports only a static handler's class (new message; OQ-106 closed), and a
+   host leaves out a referenced disposable class with KRX034 only when it is not an instance handler class (OQ-99). `HostHandlerModel` has
+   `Disposable`/`AsyncDisposable` (`DisposedWithScope`) and `BuiltOnFirstUse`; a disposable parameterless instance handler is not shared
+   (OQ-94). In a host with a disposable instance handler (`HostComposition.HasDisposableHandlers`), `HostEmitter.WriteHandlerDisposer`
+   generates `KeryxMediator.__KeryxHandlerDisposer` (both interfaces, one handler, `Set`, first disposal wins, a late `Set` disposes at
+   once and throws `ObjectDisposedException`) and `AddKeryx()` registers it transient; a request or stream context resolves one in its
+   constructor after the handler's services and hands it the handler, and a publish context that builds a disposable handler on first use
+   holds the provider and does the same in `__CreateHandler{i}` (OQ-95's revised interim; the review replaced a first interim, a disposable
+   scope state with `Discard` and a lock-guarded list, which made every scope of such a host pay 96 B and disposed handlers after their
+   services). The scope state is never disposable; hosts without a disposable handler generate the same text as before (every existing host
+   snapshot but the one with a publish
+   instance handler unchanged). A publish context builds its instance handlers on first use, inside the handler's slot of either strategy
+   (`__GetHandler{i}`/`__CreateHandler{i}`), holding their services (OQ-98; OQ-107 closed). New warning KRX027
+   (`HandlerAnalysis.AnalyzeMutableState`, analyzer only; OQ-104's interim, OQ-109 raised for its syntactic detection of written
+   primary-constructor parameters). Tests: `InstanceHandlerDisposalTests` (10 tests), `InstanceHandlerAnalyzerTests` (KRX025 lifted, KRX027
+   positive, base class and negative cases, library and host), `HandlerAnalyzerTests` (KRX025 message,
+   `Reports_Every_Rule_With_Its_Message` with KRX027),
+   `InstanceHandlerRuntimeTests.A_Throwing_Constructor_Fails_The_Call_And_The_Next_Call_Retries` (a sequential and a parallel publish: the
+   throwing handler alone in the `AggregateException`, the others run), `HostAllocationTests` (a publish instance handler's scope bytes, now
+   four pointers; a host with a disposable handler: nothing more for a scope that builds none, and for one that builds one the container's
+   tracking, 88 B on 64-bit, plus the 24 B disposer, and a pointer more for a publish context),
+   snapshots (`HostGeneratorTests.Should_Dispose_Disposable_Instance_Handlers_With_The_Scope`, new; the instance handler host snapshot
+   changed for the lazy publish), `CrossAssemblyTests` (KRX034's message; a referenced instance handler that became disposable composed),
+   `HostGeneratorIncrementalTests` (a disposable handler in the source; an edit in its `Dispose` cached; becoming disposable modifies the
+   host sources). Measured under the measurement rule (adjacent interleaved
+   before/after pairs from worktrees of 0cf5179 and of this change, two attempts in opposite orders, one case per run; 20 runs re-run for
+   overlapping system daemons; raw results in the session scratchpad's `lazy-publish.noindex`): 0 B everywhere; JIT pairs within noise in
+   both directions; NativeAOT one handler unchanged, five about 0.17 ns slower (about 0.03 ns per handler); the shared holder's
+   class-initialization check (OQ-97) not measurable in one controls run of the after build (ADR, Instance handler classes, Failures). The
+   review's changes (the handler disposer, KRX027's field-like events, initializer writes and base-class shadowing, and tests) change no
+   generated code of a host without a disposable instance handler, and no measured host has one, so nothing was re-measured; the per-scope
+   bytes of the disposer are pinned in `HostAllocationTests` (probe windows saved in the session scratchpad's
+   `disposal-allocation.noindex`). KRX027 also reports a field-like instance event, does not count a write in a field or property
+   initializer outside a lambda, names a base class's member that shadows a primary-constructor parameter instead of the parameter, and
+   walks a declaration's members once (OQ-104, OQ-109).
+6. **Code fixes** (decisions 71, 72 and 75; done, 2026-12-01): KRX001 writes a static container (step 2) and offers _Add handler class_
+   (`public sealed partial class Handler` with an instance stub nested beside a nested request, `Handler2` when the name is taken, OQ-110;
+   for a top-level request a new `{RequestName}Handler` static container nesting `Handler`); KRX002 and KRX026 in step 3. Tests:
+   `MissingHandlerCodeFixTests` (both actions in every snapshot, a new one for the taken name). The research's "Use constructor injection"
+   refactoring in both directions is not in the ADR's code-fix list, so it was not built (OQ-111, raised).
+   Samples: `Keryx.Samples.Orders`' `GetOrder` nests an instance handler class (`GetOrder.Handler(IOrderStore store)`) beside the static
+   containers with method injection, and the host has `SummarizeShipments`, a disposable instance handler class of `OrderShipped`, with a
+   scenario that disposes its scope and checks the summary it writes; built and run under the JIT and published and run under NativeAOT
+   with the workflows' commands.
+7. **Benchmarks and allocation pins** (decision 81): instance and async variants of `TypicalPing`, `TypicalPinged1`/`5`,
+   `RealWorldBehaviors` and `RealWorldPublish` per request scope in `Keryx.Benchmarks.KeryxHost`, measured under the JIT and NativeAOT
+   with `--verify`; `[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync`/`__SendN` tried under NativeAOT and kept only if it
+   measures better; the per-scope bytes pinned in `HostAllocationTests`.
+8. **Docs**: the README (handler shapes, testing, diagnostics table, benchmarks), the samples' READMEs, handoff.md and this file; the
+   decisions' Decided entry updated with what shipped.
 
 ## Done: the dispatch-scaling sizes are 20, 50 and 1,000 (owner decision 68, 2026-12-01)
 
@@ -751,14 +907,33 @@ shows how the other libraries scale more clearly. `DispatchScale100` and the fiv
 removed; `GenerateDispatchScale.cs` generates 20, 50 and 1,000 only, and its output (`DispatchScaleSubjects.props`,
 `Comparison/DispatchScaleBenchmarks.cs`), `Keryx.slnx` and `Verification.Scenarios` follow. Nothing was re-measured: the README keeps its
 20, 50 and 1,000-type tables and its notes quote those columns. The ADR (a thirty-seventh amendment; Benchmarks), the README, handoff.md,
-the CI workflow's comment and open-questions ("Dispatch-scaling sizes", Decided, and a note on OQ-86 and OQ-88) say so. Build and 1,772
+the CI workflow's comment and open-questions ("Dispatch-scaling sizes", Decided) say so. Build and 1,772
 tests pass; `--verify` passes 368 benchmarks under the JIT (net10.0 and net11.0; 373 before) and 330 with 38 n/a in the NativeAOT publish
 (334 and 39 before); both generators' `--check` pass; a Dry job of `*DispatchScale*` under the JIT ran the 15 benchmarks of the three
 classes.
 
 ## Decisions for the owner
 
-No question is open ([open-questions.md](adr/open-questions.md)).
+OQ-93 to OQ-105 and OQ-108 to OQ-111 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81
+into the ADR (OQ-105 while implementing static containers, OQ-108 while implementing instance handler classes, OQ-109 to OQ-111 while
+implementing disposal, KRX027 and the code fixes; OQ-106 and OQ-107 were closed by that step); each has an interim choice that the
+implementation follows: OQ-111 (the "Use constructor injection" refactoring of the research; interim: not built), OQ-109 (KRX027 finds a
+written primary-constructor parameter by syntax, conservatively), OQ-110 (_Add handler class_ names the class `Handler2`, ... when `Handler`
+is taken), OQ-108 (no KRX026 on a parameter KRX013 already reports; KRX003 and KRX026 both for a non-request parameter beside a request),
+OQ-93 (handlers registered in DI, a documented follow-up; interim: not registered), OQ-94 (a disposable parameterless instance handler;
+interim: built per scope and disposed with it), OQ-95 (how a disposable instance handler is disposed with the scope; revised interim: not by
+a disposable scope state, as decision 79's wording says, but by a transient handler disposer each context resolves per instance after the
+handler's services, so scopes without disposable handlers pay nothing and handlers are disposed before their services; race losers disposed
+too; failures as the container handles any service's), OQ-96 (the `Invoker` name; interim: KRX015 for a member or container named
+`Invoker`), OQ-97 (the shared instance's holder; interim: one generated holder class per handler class, with an explicit static
+constructor), OQ-98 (the services of lazily built notification handlers; interim: resolved with the context, held in fields), OQ-99
+(recognizing a referenced instance handler; interim: not a static invoker and no Keryx `[GeneratedCode]` on its constructor or class),
+OQ-100 (naming a static container's handler; interim: the container, in `ExcludeHandler` (or its `Invoker`), KRX009 and handler order),
+OQ-101 (which requests a malformed class beside them covers; interim: KRX003 only, every unhandled request its container nests counted as
+handled, the static clause unchanged), OQ-102 (`required` members; interim: declared or inherited, KRX007 even with
+`[SetsRequiredMembers]`), OQ-103 (the manifest entry of a non-public constructor; interim: no `[KeryxHandler]`), OQ-104 (KRX027 and static
+members; interim: not reported) and OQ-105 (`ExcludeHandler` naming the host's own static container's `Invoker`; interim: as naming the
+container, KRX039 for a request or stream request handler, on each attribute when the container and its `Invoker` both name it).
 
 Decision 68 (the dispatch-scaling sizes: 20, 50 and 1,000) is done (above).
 Decision 67 (OQ-92 decided: the NativeAOT gap accepted) is done (above).
@@ -813,7 +988,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   `*RealWorld*` runs 104). Their per-library setup and n/a cells are in the ADR's Benchmarks section (decision 33, OQ-72). Measured in the
   full runs of decisions 32 and 37 and in the third full run (2026-11-28, at bdaf06f, whose numbers the README shows); the 25, 50 and
   100 handler classes of decision 41 were first measured in the third run.
-- **NativeAOT benchmark run** (owner decisions 29 and 31, 2026-11-27; open-questions, "NativeAOT benchmark run"): the comparison suite
+- **NativeAOT benchmark run** (owner decisions 29 and 31, 2026-11-27; open-questions-v1, "NativeAOT benchmark run"): the comparison suite
   runs with BenchmarkDotNet's NativeAOT toolchain (`--runtimes nativeaot10.0`, on its own: side by side with the JIT the NativeAOT rows get
   no ratios) with the same scenarios and subjects. Built and run under NativeAOT, MediatR 15 is n/a in every scenario (`AddMediatR` throws
   at startup with the suite's behaviors; without behaviors the container cannot construct MediatR's `Mediator`), and every other subject
@@ -872,7 +1047,7 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   the third full run at bdaf06f, 2026-11-28, and the dispatch-scaling tables from their own run for owner decision 58, 2026-11-29).
 - Generic `Stream` at depth 0 (owner decision 22, tracked for the release, not investigated now): after the type patterns (6e7465a)
   `StreamDepth0` through `IMediator` measured 20 to 60 ns (3 to 9%) slower than before, while its typed row, `StreamDepth3` and the generic
-  `Stream<int>` dispatch code did not get worse (open-questions, "Requests are sealed"); code placement is the unverified suspect. The full
+  `Stream<int>` dispatch code did not get worse (open-questions-v1, "Requests are sealed"); code placement is the unverified suspect. The full
   runs of decisions 32 and 37 and the third run did not show it (`IMediator` 637.8, 639.2 and 630.3 ns, typed 631.9, 648.2 and 629.5 ns,
   direct call 632.5, 645.8 and 630.4 ns), but none was a before-and-after comparison. Check it on the release candidate and decide then
   whether it needs work.

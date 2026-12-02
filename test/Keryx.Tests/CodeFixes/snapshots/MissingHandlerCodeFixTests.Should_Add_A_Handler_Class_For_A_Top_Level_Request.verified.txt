@@ -9,6 +9,27 @@ public sealed record DeleteOrder(int Id) : IRequest;
   Actions: [
     {
       Diagnostic: KRX001: Request type 'DeleteOrder' has no handler in this assembly,
+      Title: Add a handler class for 'DeleteOrder',
+      EquivalenceKey: Keryx.AddHandlerClass,
+      After: {
+        DeleteOrderHandler.cs:
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Sample.Orders;
+
+public static partial class DeleteOrderHandler
+{
+    public sealed partial class Handler
+    {
+        private ValueTask Handle(DeleteOrder request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    }
+}
+      }
+    },
+    {
+      Diagnostic: KRX001: Request type 'DeleteOrder' has no handler in this assembly,
       Title: Add a handler for 'DeleteOrder',
       EquivalenceKey: Keryx.AddHandlerStub,
       After: {
@@ -19,7 +40,7 @@ using System.Threading.Tasks;
 
 namespace Sample.Orders;
 
-public partial class DeleteOrderHandler
+public static partial class DeleteOrderHandler
 {
     private static ValueTask Handle(DeleteOrder request, CancellationToken ct) => throw new NotImplementedException();
 }

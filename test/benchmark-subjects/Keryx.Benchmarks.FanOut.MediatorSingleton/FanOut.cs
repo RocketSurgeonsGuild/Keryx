@@ -2,7 +2,7 @@
 //   dotnet run --file test/benchmark-subjects/GenerateFanOut.cs
 // Mediator with the singleton lifetime: the sync publish's handlers and QueryPinged's (published sequentially, Mediator's
 // default ForeachAwaitPublisher), as Keryx.Benchmarks.MediatorSingleton has them for 1 and 5 handlers; no TypicalPinged, whose handlers take
-// the scoped repository (open-questions OQ-72).
+// the scoped repository (open-questions-v1 OQ-72).
 using Keryx.Benchmarks.Common;
 using Mediator;
 using Microsoft.Data.Sqlite;

@@ -27,9 +27,10 @@ internal static class ReferenceScan
     /// </summary>
     /// <remarks>
     ///     2: global behaviors are static behavior classes with <c>[GlobalBehavior]</c> on the class or on a behavior method. 3: the
-    ///     referenced-host flag is gone (a host is an MSBuild property, not an assembly attribute).
+    ///     referenced-host flag is gone (a host is an MSBuild property, not an assembly attribute). 4: a handler records the static container
+    ///     of a generated <c>Invoker</c> (owner decision 70, OQ-100).
     /// </remarks>
-    public const int ProjectionDataVersion = 3;
+    public const int ProjectionDataVersion = 4;
 
     /// <summary>The newest <c>KeryxManifest.FormatVersion</c> this Keryx reads (ADR 0001, Versioning). A newer one is KRX032.</summary>
     public const int CurrentFormatVersion = 1;
@@ -268,7 +269,15 @@ internal static class ReferenceScan
             }
         }
 
-        return new(Reference(type), target.Value is ITypeSymbol targetType ? Reference(targetType) : null, (HandlerKind)kind, behaviors.ToImmutable(), order, staticInvoker);
+        return new(
+            Reference(type),
+            target.Value is ITypeSymbol targetType ? Reference(targetType) : null,
+            (HandlerKind)kind,
+            behaviors.ToImmutable(),
+            order,
+            staticInvoker,
+            HandlerAnalysis.IsStaticContainerInvoker(type) ? Reference(type.ContainingType) : null
+        );
     }
 
     private static IEnumerable<ScannedType> OfAssembly(ScanResult result, string assemblyName) =>

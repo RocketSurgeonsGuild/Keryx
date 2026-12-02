@@ -8,7 +8,7 @@ namespace Keryx.Benchmarks.Host;
 /// <summary>
 ///     How the scoped mediator reaches a handler on each call (ADR 0001, Mediator): a pipeline context created lazily once per scope with
 ///     <c>Volatile.Read(ref field) ?? Interlocked.CompareExchange(...)</c>, against resolving the handler with <c>GetRequiredService</c> on every
-///     call. Hand-written in the shape the host generator emits; the numbers are recorded in open-questions OQ-15.
+///     call. Hand-written in the shape the host generator emits; the numbers are recorded in open-questions-v1 OQ-15.
 /// </summary>
 [MemoryDiagnoser]
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByJob)]
