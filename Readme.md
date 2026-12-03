@@ -897,6 +897,91 @@ parallel publisher is the singleton project's). The setup rules are in the ADR's
 section (owner decision 33) and the check behind each n/a cell in [open-questions-v1.md](docs/adr/open-questions-v1.md) (OQ-72). Run them on
 their own with `--filter '*RealWorld*'`.
 
+### Handler shapes (Keryx only)
+
+Keryx accepts three handler shapes (owner decisions 69 to 81): a static `Handle` with injected parameters in a non-static class (the shape
+every table above measures), the same `Handle` in a static container class, and an instance handler class whose constructor takes the
+services. These scenarios measure what the shape costs on the real-world work above: `RealWorldBehaviors` and
+`RealWorldBehaviorsScopePerRequest` (`TypicalPing` through the logging and the validation behavior to a handler that looks the pong up in
+the scoped repository) and `RealWorldPublish1ScopePerRequest` and `RealWorldPublish5ScopePerRequest` (`TypicalPinged1` and
+`TypicalPinged5`, each handler looking the pong up and writing a log message), with Keryx's handlers written in each shape, synchronous
+and with an `async` `Handle` that awaits a lookup that completes synchronously: `HandlerShapesBehaviors`,
+`HandlerShapesBehaviorsScopePerRequest`, `HandlerShapesPublish1ScopePerRequest` and `HandlerShapesPublish5ScopePerRequest`. They come from
+a Keryx host of their own, `test/benchmark-subjects/Keryx.Benchmarks.HandlerShapes.KeryxHost` (owner decision 83, as for the fan-out
+host): adding them changed nothing in `Keryx.Benchmarks.KeryxHost`, whose generated mediator is byte for byte the one before (its 10
+pipeline contexts, 96 B scope state and dispatch unchanged), so no row above moved under the JIT: two rounds of adjacent interleaved pairs
+of the commit before and the change on `RealWorldBehaviors`, `RealWorldBehaviorsScopePerRequest` and `RealWorldPublish1` and
+`5ScopePerRequest` under the JIT measured the same bytes and Keryx's rows within -1.4% to +2.4% (the direct call within -1.8% to +3.5%).
+The NativeAOT rows above were not measured again: the new host's code joins the same NativeAOT image, while `Keryx.Benchmarks.KeryxHost`'s
+generated code stays byte for byte the same. Each shape's types are nested in a class of their own with the same names
+(`StaticShape.TypicalPing`, `ContainerShape.TypicalPing`, ...), so the logging behavior's messages, which carry the type's name, cost the
+same in every shape. Run them with `--filter '*HandlerShapes*'`.
+
+Each class has two categories, each with its static row as the baseline: the typed overloads (below) and `IMediator`. The host's generic
+dispatch tests the types in the order of their full names, so through `IMediator` the shapes sit at different positions (static last), and
+those rows also carry the type tests between positions; read the shapes from the typed rows.
+
+Measured on 2026-12-03 on the machine above, with the same job, from a `git worktree` copy of the change (one build), twice under the JIT
+and twice under NativeAOT; each cell is the first run / the second run, and the bytes were the same in both. Every run started after four
+samples 10 s apart in which no developer process outside it was over 20% CPU (40% in sum), no other process over 50% and the load average
+under 6, was watched every 3 s, and a class counted only from a run in which nothing overlapped any of its benchmark processes; a class
+that overlapped ran again, whole, so each class's rows come from one run. The editor's C# language server woke for about three minutes
+after every BenchmarkDotNet build on this machine, so each run held its first benchmark process (a discarded `DispatchScale20` case) until
+the quiet check passed again.
+
+Under the JIT, typed overload:
+
+| Shape | Behaviors | Behaviors, scope per request | Publish to 1, scope per request | Publish to 5, scope per request |
+| --- | ---: | ---: | ---: | ---: |
+| Static `Handle`, non-static class (today's shape) | 122 / 123 ns · 520 B | 268 / 269 ns · 1,112 B | 142 / 144 ns · 624 B | 308 / 313 ns · 880 B |
+| Static container | 124 / 127 ns · 520 B | 265 / 264 ns · 1,112 B | 143 / 143 ns · 624 B | 308 / 310 ns · 880 B |
+| Instance handler class | 125 / 124 ns · 520 B | 266 / 265 ns · 1,136 B | 150 / 149 ns · 664 B | 351 / 341 ns · 1,080 B |
+| Async static `Handle`, non-static class | 132 / 131 ns · 520 B | 273 / 275 ns · 1,112 B | 152 / 150 ns · 624 B | 361 / 361 ns · 880 B |
+| Async static container | 131 / 135 ns · 520 B | 275 / 272 ns · 1,112 B | 151 / 150 ns · 624 B | 366 / 362 ns · 880 B |
+| Async instance handler class | 130 / 134 ns · 520 B | 280 / 278 ns · 1,136 B | 154 / 155 ns · 664 B | 393 / 379 ns · 1,080 B |
+
+Under NativeAOT, typed overload:
+
+| Shape | Behaviors | Behaviors, scope per request | Publish to 1, scope per request | Publish to 5, scope per request |
+| --- | ---: | ---: | ---: | ---: |
+| Static `Handle`, non-static class (today's shape) | 149 / 148 ns · 520 B | 385 / 392 ns · 1,112 B | 226 / 228 ns · 624 B | 429 / 428 ns · 880 B |
+| Static container | 150 / 148 ns · 520 B | 409 / 388 ns · 1,112 B | 228 / 229 ns · 624 B | 426 / 440 ns · 880 B |
+| Instance handler class | 149 / 149 ns · 520 B | 395 / 392 ns · 1,136 B | 232 / 234 ns · 664 B | 454 / 458 ns · 1,080 B |
+| Async static `Handle`, non-static class | 160 / 158 ns · 520 B | 405 / 402 ns · 1,112 B | 235 / 235 ns · 624 B | 480 / 478 ns · 880 B |
+| Async static container | 161 / 162 ns · 520 B | 401 / 399 ns · 1,112 B | 236 / 233 ns · 624 B | 484 / 481 ns · 880 B |
+| Async instance handler class | 160 / 160 ns · 520 B | 404 / 402 ns · 1,136 B | 242 / 247 ns · 664 B | 499 / 494 ns · 1,080 B |
+
+- **Bytes.** From the long-lived scope every shape allocates the same 520 B (the `Pong` and the two log messages, as in
+  `RealWorldBehaviors`), and an `async` `Handle` that completes synchronously allocates nothing more in any shape. A static container
+  costs a scope exactly what the static shape costs: the host's pipelines call the same static entry. An instance handler class costs a
+  scope its object and the context's field that holds it, less the fields of services only its constructor takes: 24 B for `TypicalPing`
+  (1,136 B against 1,112 B: a 24 B handler holding the repository, whose context field it replaces), 40 B for one `TypicalPinged1` handler
+  (664 B against 624 B: a 32 B handler holding the repository and the logger, and its field; a publish context keeps the services to build
+  the handler on first use) and 200 B for five (1,080 B against 880 B). `HostAllocationTests` pins the same differences (3, 5 and 25
+  pointers on 64-bit). This host's scope state has 18 pipeline fields (160 B), so its scope-per-request rows allocate 64 B more than the
+  real-world rows above (96 B, 10 fields).
+- **Time.** From the long-lived scope every synchronous shape measures the same: 122 to 127 ns under the JIT and 148 to 151 ns under
+  NativeAOT, typed; an `async` `Handle` adds about 8 ns (JIT) and 10 ns (NativeAOT), its state machine, in every shape. With a request per
+  scope the instance handler measures what the static shape does (JIT 265 and 266 ns against 268 and 269 ns; NativeAOT 395 and 392 ns
+  against 385 and 392 ns; the container's 409 ns in the first NativeAOT run measured 388 ns in the second, run-to-run variation). A
+  publish per scope to one instance handler measures 5 to 8 ns more than to a static one under the JIT and 5 to 7 ns more under NativeAOT,
+  and to five 28 to 43 ns (JIT) and 26 to 30 ns (NativeAOT) more: each handler object is built on first use in the scope (owner decision
+  76).
+- **`IMediator`.** The same bytes in every row; the times follow the typed rows plus the generic dispatch, which tests the static types
+  last (JIT 126 to 135 ns from the long-lived scope, NativeAOT 150 to 164 ns).
+- **Machine code.** Both shapes' `InvokeAsync` (the instance method, the container's static entry) are inlined into the validation
+  behavior's code under both runtimes, and the handler's `Handle` is a tail call from there, except in the JIT's Tier 1 code with Dynamic
+  PGO, as measured, which inlines `Handle` too (and the repository's lookup behind a type guard) in every shape. The instance path's only
+  extra is the load of the context's handler field and its null check, where the container's loads the repository's field.
+- **`[MethodImpl(MethodImplOptions.AggressiveInlining)]`** on the generated instance `InvokeAsync` and on the host's `__SendN` was tried
+  (owner decision 81) and is not generated. On the instance `InvokeAsync` it produced the same machine code under both runtimes (every
+  method of the shapes host and the benchmark methods compared, the JIT without Dynamic PGO so its code is deterministic), since both
+  already inline it. On `__SendN` of an instance request it changed only NativeAOT's code (`__SendN` inlined into the typed overload's
+  caller), and two rounds of adjacent interleaved pairs on the instance and static-container typed rows of `HandlerShapesBehaviors` and
+  `HandlerShapesBehaviorsScopePerRequest` measured no gain: the instance rows moved by -1.0% to +3.2% (147.2 to 151.9 ns, 150.6 to 150.2
+  ns; per scope 387.9 to 388.9 ns, 389.7 to 391.9 ns), the static-container rows, whose code did not change, by -2.2% to +1.9%. The JIT's
+  code (without Dynamic PGO) did not change either.
+
 ### Send of an `IRequest`, handler awaits `Task.Yield()` (Keryx only)
 
 The handler of a request with no response returns a non-generic `ValueTask` or `Task`, so Keryx adapts it to `ValueTask<Unit>` through
@@ -1136,7 +1221,7 @@ A library that cannot run under NativeAOT is n/a there, with the reason found by
 every scenario**. With the suite's behaviors, `AddMediatR` throws at startup (`AddOpenStreamBehavior`: "StreamPass1`2 must implement
 MediatR.IStreamPipelineBehavior`2"), and without any behaviors the container cannot construct MediatR's `Mediator`; MediatR.dll also
 produces trim and AOT warnings (IL2104, IL3053). Every other subject runs every scenario it runs under the JIT, and `--verify` checks them
-in a NativeAOT build of the suite (330 benchmarks pass, MediatR's 38 are listed as n/a). The setup is recorded in
+in a NativeAOT build of the suite (378 benchmarks pass, MediatR's 38 are listed as n/a). The setup is recorded in
 [open-questions-v1.md](docs/adr/open-questions-v1.md) ("NativeAOT benchmark run").
 
 Each cell is the JIT time and the NativeAOT time, then the bytes allocated (both, when they differ). Read the NativeAOT numbers with

@@ -50,8 +50,12 @@ question, the interim behavior you are using and a proposal, continue with the s
   [whats-left.md](whats-left.md)), disposal, lazy construction in publish contexts, KRX027 and KRX001's _Add handler class_ included; see
   `HandlerAnalysis.AnalyzeInstanceClass` and `AnalyzeMutableState`, `HandlerModel.Instance`, `HostHandlerModel.Shared`/`Instance`/
   `DisposedWithScope`/`BuiltOnFirstUse`, `HostEmitter.WriteSharedHandlers`, `WriteHandlerDisposer` and `WriteHandlerOnFirstUse`,
-  `MoveToConstructorCodeFixProvider` and `MissingHandlerCodeFixProvider`. Left: the benchmark host's instance and async variants and the
-  `AggressiveInlining` trial (step 7, decision 81) and the docs pass (step 8); OQ-93 to OQ-105 and OQ-108 to OQ-111 are open. An **instance
+  `MoveToConstructorCodeFixProvider` and `MissingHandlerCodeFixProvider`. The handler-shape benchmarks are done (step 7, decisions 81
+  and 83): the six shapes in `test/benchmark-subjects/Keryx.Benchmarks.HandlerShapes.KeryxHost` (`Keryx.Benchmarks.KeryxHost` unchanged),
+  `Comparison/HandlerShapeBenchmarks.cs`, measured under the JIT and NativeAOT (README, Handler shapes: an instance handler costs a scope
+  24 B for a request, 40 B per publish handler, the same time from the long-lived scope), the per-scope bytes pinned in
+  `HostAllocationTests`, and `[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync`/`__SendN` tried and not generated (no gain).
+  Left: the docs pass (step 8); OQ-93 to OQ-105 and OQ-108 to OQ-111 are open. An **instance
   handler class** has an instance `Handle` that takes only the request and an optional `CancellationToken` (KRX026) and exactly one
   non-private constructor (KRX007); one beside its request whose `Handle` omits or mistypes it gets KRX003 instead of KRX001. Its pipeline
   context constructs it once per scope and pipeline, on first use (a notification's lazily, inside the publish loop, so a throwing
@@ -581,7 +585,10 @@ fan-out projects of their own, one per library and configuration (`test/benchmar
 generated code or scope state changes; OQ-78), whose code and benchmark classes `test/benchmark-subjects/GenerateFanOut.cs` writes from one
 list (`dotnet run --file test/benchmark-subjects/GenerateFanOut.cs`; CI runs it with `-- --check`); `Subjects` builds their containers only
 for those classes (`FanOutBenchmark`), and ZeroAlloc.Mediator's comes in under the extern alias `ZeroAllocFanOut` (open-questions-v1, "Publish
-to 25, 50 and 100 handlers"). `DispatchScale{20,50,1000}` (owner decision 54; owner decision 68 dropped the 100-type host, which measured
+to 25, 50 and 100 handlers"). The handler-shape classes (`HandlerShapes{Behaviors,BehaviorsScopePerRequest,Publish1ScopePerRequest,
+Publish5ScopePerRequest}`, owner decisions 81 and 83) run the real-world scenarios with Keryx's handlers in each handler shape, from
+`test/benchmark-subjects/Keryx.Benchmarks.HandlerShapes.KeryxHost`, whose container `Subjects` builds only for them
+(`HandlerShapeBenchmark`). `DispatchScale{20,50,1000}` (owner decision 54; owner decision 68 dropped the 100-type host, which measured
 Keryx the same as 50) send a fixed-seed sequence of 1,024 requests over that many request types through each library's generic entry point,
 from one project per library and size (`test/benchmark-subjects/Keryx.Benchmarks.Dispatch{N}.*`, written with the classes by
 `test/benchmark-subjects/GenerateDispatchScale.cs`, which CI also runs with `-- --check`, failing also on files, folders and `Keryx.slnx`
@@ -616,8 +623,8 @@ decision 61) measures an intercepted `IMediator.Send`: since owner decision 65 (
 and 1.49 and 1.51 ns under NativeAOT (1.90 and 1.89 ns before, in adjacent pairs), against the typed overload's 0.00 and 0.51 ns; the
 NativeAOT remainder is accepted as a matter of ILC's code generation, with no generator change (owner decision 67, OQ-92, decided
 2026-11-30).
-The same bodies in every subject, 104 real-world benchmarks that `--verify` counts (368 comparison benchmarks in all with the fan-out and
-dispatch-scaling ones and `SendSyncDepth0.Keryx_Intercepted`, owner decision 61), the setup
+The same bodies in every subject, 104 real-world benchmarks that `--verify` counts (416 comparison benchmarks in all with the fan-out,
+dispatch-scaling and handler-shape ones and `SendSyncDepth0.Keryx_Intercepted`, owner decision 61; 378 and 38 n/a under NativeAOT), the setup
 confirmed by the owner (decision 33, OQ-72) and written in the ADR's Benchmarks section ("Real-world setup rules"); every logging
 behavior and the baseline read the message type's name once per type through `MessageName<T>` in `Keryx.Benchmarks.Common` (decision 36,
 OQ-75). The comparison suite also runs with BenchmarkDotNet's NativeAOT toolchain (owner decisions 29 and 31, `--runtimes nativeaot10.0`): a

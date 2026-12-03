@@ -66,6 +66,13 @@
         />
     </ItemGroup>
     <!--
+        The handler-shape subjects (owner decisions 81 and 83): Keryx's real-world handlers written in each handler shape, in a Keryx host of
+        their own beside the one above, so they change neither its scope state nor its dispatch (Comparison/HandlerShapeBenchmarks.cs).
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\benchmark-subjects\Keryx.Benchmarks.HandlerShapes.KeryxHost\Keryx.Benchmarks.HandlerShapes.KeryxHost.csproj" />
+    </ItemGroup>
+    <!--
         The dispatch-scaling subjects (owner decision 54; 100 dropped by decision 68): 20, 50 and 1,000 request types, one project per library
         and size, referenced from DispatchScaleSubjects.props, which test/benchmark-subjects/GenerateDispatchScale.cs writes with them.
     -->
