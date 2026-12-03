@@ -27,8 +27,9 @@ namespace Keryx.Benchmarks.Comparison;
 ///     parallel publish scenario uses two more containers, Mediator with its <c>TaskWhenAllPublisher</c> (its own assembly) and MediatR with
 ///     its <c>TaskWhenAllPublisher</c>. Every container's SQLite connection is opened here, before any benchmark call. In a NativeAOT build the
 ///     containers of the libraries that are n/a there (<see cref="NativeAot" />) are not built. The fan-out scenarios (<see cref="FanOutBenchmark" />)
-///     also get the fan-out projects' containers (<see cref="FanOut" />), which no other scenario builds, and each dispatch-scaling scenario
-///     (<see cref="DispatchScaleBenchmark" />) builds its own size's containers through <see cref="Dispatch" />.
+///     also get the fan-out projects' containers (<see cref="FanOut" />), which no other scenario builds, each dispatch-scaling scenario
+///     (<see cref="DispatchScaleBenchmark" />) builds its own size's containers through <see cref="Dispatch" />, and each handler-shape
+///     scenario (<see cref="HandlerShapeBenchmark" />) the handler-shape host's through <see cref="HandlerShapes" />.
 /// </summary>
 internal sealed class Subjects : IDisposable
 {
@@ -133,6 +134,12 @@ internal sealed class Subjects : IDisposable
     private IServiceProvider Container(Library library, IServiceCollection services) => Container(library, services, openDatabase: true);
 
     /// <summary>
+    ///     Builds the handler-shape scenarios' container (owner decisions 81 and 83, <see cref="HandlerShapeBenchmark" />) like the others,
+    ///     validated, with its SQLite connection open and its long-lived scope; returns that scope's provider.
+    /// </summary>
+    public IServiceProvider HandlerShapes(IServiceCollection services) => Container(Library.KeryxHandlerShapes, services);
+
+    /// <summary>
     ///     Builds a dispatch-scaling scenario's container (owner decision 54) like the others, validated and with its long-lived scope, but
     ///     without the SQLite database, which those subjects do not register; returns the long-lived scope's provider.
     /// </summary>
@@ -231,4 +238,5 @@ internal enum Library
     MediatorScopedDispatch,
     MediatorSingletonDispatch,
     MediatRDispatch,
+    KeryxHandlerShapes,
 }

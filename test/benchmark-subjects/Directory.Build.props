@@ -4,7 +4,8 @@
         the same requests, handlers and pass-through behaviors written the way that library expects (ADR 0001, Benchmarks). Common holds what
         they share: the verification probe, the stream source and the real-world scenarios' services (Pong, logging, validator contract,
         repository, SQLite database, the notification handlers' body). The Keryx.Benchmarks.FanOut.* projects hold the notifications with 25,
-        50 and 100 handlers, one per library, written by GenerateFanOut.cs (owner decision 41).
+        50 and 100 handlers, one per library, written by GenerateFanOut.cs (owner decision 41); Keryx.Benchmarks.HandlerShapes.KeryxHost holds
+        Keryx's real-world handlers in each handler shape (owner decisions 81 and 83).
     -->
     <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
     <PropertyGroup>

@@ -892,10 +892,33 @@ Generated pipeline shape; Mediator; DI registration; Cross-assembly discovery; P
    containers with method injection, and the host has `SummarizeShipments`, a disposable instance handler class of `OrderShipped`, with a
    scenario that disposes its scope and checks the summary it writes; built and run under the JIT and published and run under NativeAOT
    with the workflows' commands.
-7. **Benchmarks and allocation pins** (decision 81): instance and async variants of `TypicalPing`, `TypicalPinged1`/`5`,
-   `RealWorldBehaviors` and `RealWorldPublish` per request scope in `Keryx.Benchmarks.KeryxHost`, measured under the JIT and NativeAOT
-   with `--verify`; `[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync`/`__SendN` tried under NativeAOT and kept only if it
-   measures better; the per-scope bytes pinned in `HostAllocationTests`.
+7. **Benchmarks and allocation pins** (decisions 81 and 83; decided 2026-12-02, measured and done 2026-12-03). Owner decision 83
+   ("Separate host") put the six handler shapes (static `Handle` in a non-static class, static container, instance handler class, each
+   synchronous and `async`) in a host of their own, `test/benchmark-subjects/Keryx.Benchmarks.HandlerShapes.KeryxHost` (one class per
+   shape, `StaticShape`, `ContainerShape`, `InstanceShape` and the `Async*` ones, with same-named nested `TypicalPing`,
+   `TypicalPinged1`/`5`, handlers and validators, a copy of the real-world logging and validation behaviors, `ShapeWork` and
+   `KeryxHandlerShapesSetup`), so `Keryx.Benchmarks.KeryxHost` and `Keryx.Benchmarks.Common` are unchanged (the main host's 82 generated
+   files identical to `2568f1b`'s, with and without `KeryxContextPadding`). `Comparison/HandlerShapeBenchmarks.cs`:
+   `HandlerShapesBehaviors`, `HandlerShapesBehaviorsScopePerRequest`, `HandlerShapesPublish1ScopePerRequest` and
+   `HandlerShapesPublish5ScopePerRequest`, Typed and Generic categories with the static row as each one's baseline; `Subjects` builds the
+   host's container only for them (`Library.KeryxHandlerShapes`); `--verify` covers them (416 comparison benchmarks under the JIT, 378 and
+   38 n/a under NativeAOT). `HostAllocationTests.Each_Handler_Shape_Costs_A_Scope_What_Its_Objects_Cost` pins each shape's per-scope bytes
+   in the benchmark host's layouts (a request whose handler and behavior share the Clock, one whose handler alone takes a service, a
+   publish to one and to five handlers taking two services; container, async static and async container equal to static, async instance to
+   instance; instance +4, +3, +5 and +25 pointers). Measured with the README's job under the measurement rule, from `git worktree` copies
+   in the session scratchpad's `handler-shapes.noindex` (raw results, scripts and disassembly in its `measure` folder): the four classes
+   twice under the JIT and twice under NativeAOT from one build, each class's rows from one run that nothing overlapped (classes re-run
+   whole: up to 7 attempts per run under the JIT, 2 under NativeAOT); BenchmarkDotNet measured exactly the pinned differences (24, 40 and
+   200 B), so no pin changed. Results in the README (Handler shapes) and the ADR (a thirty-ninth amendment; Performance contract,
+   Benchmarks). `[MethodImpl(AggressiveInlining)]`: on the instance `InvokeAsync`, the same machine code under both runtimes (ILC object
+   files and JIT Tier 1 listings without Dynamic PGO compared, function by function), so its NativeAOT pair was not run; on `__SendN` of
+   an instance request, NativeAOT inlined `__SendN` and two rounds of adjacent pairs measured no gain (instance rows -1.0% to +3.2%,
+   static-container controls -2.2% to +1.9%); the JIT code was the same, and the JIT pairs were stopped after the NativeAOT verdict. Not
+   generated (decision 81). Two rounds of adjacent JIT pairs of `2568f1b` and the change on the real-world rows of
+   `Keryx.Benchmarks.KeryxHost` measured the same bytes and Keryx's rows within -1.4% to +2.4%. A shared parameterless instance handler
+   (decision 78) has no benchmark row: its `Handle` cannot take the repository (decision 72), and `HostAllocationTests` already pins it at
+   nothing per scope. The editor's C# language server woke for about three minutes after each BenchmarkDotNet build on the measuring
+   machine, so each run held its first (discarded) benchmark process until the quiet check passed again.
 8. **Docs**: the README (handler shapes, testing, diagnostics table, benchmarks), the samples' READMEs, handoff.md and this file; the
    decisions' Decided entry updated with what shipped.
 
@@ -935,6 +958,8 @@ handled, the static clause unchanged), OQ-102 (`required` members; interim: decl
 members; interim: not reported) and OQ-105 (`ExcludeHandler` naming the host's own static container's `Invoker`; interim: as naming the
 container, KRX039 for a request or stream request handler, on each attribute when the container and its `Invoker` both name it).
 
+Decisions 81 (the handler-shape benchmarks and allocation pins; `AggressiveInlining` tried, not generated) and 83 (their own benchmark
+host) are done (above, step 7 of the static containers and instance handler classes plan).
 Decision 68 (the dispatch-scaling sizes: 20, 50 and 1,000) is done (above).
 Decision 67 (OQ-92 decided: the NativeAOT gap accepted) is done (above).
 Decision 65 (OQ-91 decided: the interceptors inline, their fallback in a helper) is done (above).
@@ -994,7 +1019,8 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
   at startup with the suite's behaviors; without behaviors the container cannot construct MediatR's `Mediator`), and every other subject
   runs every scenario it runs under the JIT; `Comparison/NativeAot.cs` holds the reason, `Subjects` skips MediatR's containers there and the
   runner's config leaves its benchmarks out of NativeAOT jobs. `--verify` runs in the suite published with NativeAOT
-  (`-p:KeryxBenchmarksNativeAot=true`): 330 benchmarks pass and 38 are listed n/a since owner decision 68 (334 and 39 before it, with
+  (`-p:KeryxBenchmarksNativeAot=true`): 378 benchmarks pass and 38 are listed n/a since owner decision 83's handler-shape classes (330
+  and 38 since owner decision 68; 334 and 39 before it, with
   decision 61's intercepted row; 333 and 39 after owner decision 59; 317 and 35 after the fan-out classes of decision 41, 337 and 39 after
   decision 54's dispatch-scaling classes; 215 and 23 n/a when the NativeAOT job was added); its scenarios are listed (no assembly scan, no
   trim warnings), and a benchmark run fails when one is missing from the list. No trim or AOT

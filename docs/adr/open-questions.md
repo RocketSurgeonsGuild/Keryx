@@ -196,6 +196,11 @@ is a constructor local today. A handler built later needs its services after the
   (whose context holds the Clock too). The null check decision 76 asked to measure: ADR, Instance handler classes, Failures. A publish
   context that builds a disposable instance handler on first use also holds the unkeyed provider, to resolve the handler's disposer then
   (OQ-95).
+- **Measured** (2026-12-03, decision 81's benchmarks; README, Handler shapes): a publish per scope to one instance handler that takes the
+  repository and the logger allocates 40 B more than to a static handler taking them (the 32 B handler and its field; under the interim
+  the context holds the two services in either shape), to five such handlers 200 B more, and 5 to 8 ns and 26 to 43 ns more. The
+  alternative would hold the provider instead of the two service fields (8 B less per such context here) and resolve the services once per
+  handler built; it was not measured.
 
 ### OQ-99: How a host recognizes a referenced instance handler class (2026-12-01)
 
@@ -560,3 +565,23 @@ transient resolved per call 32 B per `Send`; a class built per call 32 B per `Se
   raised; the "Use constructor injection" refactoring not built, OQ-111 raised); the
   samples show a static container with method injection, an instance handler class in the library (`GetOrder.Handler`) and a disposable
   one in the host (`SummarizeShipments`). Details in whats-left.md (step 5).
+- **Benchmarks and allocation pins** (decisions 81 and 83; decided 2026-12-02, measured 2026-12-03): owner decision 83 ("Separate host",
+  2026-12-02) reads decision 81's "real benchmark host" as real-world scenarios in a host like the real one: the six shapes (static,
+  static container and instance handler class, each synchronous and `async`) live in
+  `test/benchmark-subjects/Keryx.Benchmarks.HandlerShapes.KeryxHost`, with same-named nested types so type names do not reach the
+  allocations, and `Keryx.Benchmarks.KeryxHost` generates byte for byte what it generated before. `HandlerShapesBehaviors`,
+  `HandlerShapesBehaviorsScopePerRequest`, `HandlerShapesPublish1ScopePerRequest` and `HandlerShapesPublish5ScopePerRequest` (typed and
+  `IMediator`, the static row the baseline of each) are in `--verify` (416 under the JIT, 378 and 38 n/a under NativeAOT). Measured with
+  the README's job from one `git worktree` build, twice under the JIT and twice under NativeAOT (README, Handler shapes; ADR, Performance
+  contract): per scope an instance handler costs 24 B for `TypicalPing` (1,136 B against 1,112 B, the same time), 40 B and 5 to 8 ns for
+  one `TypicalPinged1` handler and 200 B and 26 to 43 ns for five; a static container costs what a static handler costs, every synchronous
+  shape allocates and measures the same from the long-lived scope (JIT 122 to 127 ns, NativeAOT 148 to 151 ns), and an `async` `Handle`
+  that completes synchronously allocates nothing more and adds about 8 ns (JIT) and 10 ns (NativeAOT), its state machine.
+  `HostAllocationTests.Each_Handler_Shape_Costs_A_Scope_What_Its_Objects_Cost` pins the same differences (3, 5 and 25 pointers on 64-bit)
+  in the benchmark host's layouts, with the async variants equal to their synchronous shapes. `[MethodImpl(AggressiveInlining)]` (decision
+  81's default) is not generated: on the instance `InvokeAsync` it changed no machine code under either runtime, and on `__SendN` it
+  changed only NativeAOT's code and two rounds of adjacent interleaved pairs measured no gain (instance rows -1.0% to +3.2%). Two rounds
+  of adjacent pairs of `2568f1b` and the change on the real-world rows under the JIT measured the same bytes and Keryx's rows within -1.4%
+  to +2.4%. The shared parameterless handler (decision 78) has no row: an instance `Handle` takes no services (decision 72), so it cannot
+  do `TypicalPing`'s lookup, and `HostAllocationTests` already pins it at nothing per scope. The ADR (a thirty-ninth amendment; Instance
+  handler classes, Performance contract, Benchmarks) records it. Details in whats-left.md (step 7).

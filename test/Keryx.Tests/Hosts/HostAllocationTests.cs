@@ -680,6 +680,246 @@ public class HostAllocationTests : HostTest
             .Because($"{after.Of("leased publish", "transient disposable service", "transient service")}; before: {before.Of("leased publish")}");
     }
 
+    /// <summary>
+    ///     What <see cref="HandlerServices" /> gains to pin what each handler shape costs a scope (owner decision 81), in the layouts of the
+    ///     handler-shape benchmark host (<c>Keryx.Benchmarks.HandlerShapes.KeryxHost</c>), each shape also with an async <c>Handle</c> that
+    ///     awaits a completed task. Requests whose behavior takes the Clock: <c>ShapeBoth</c> (a static <c>Handle</c> in a non-static class,
+    ///     today's shape) and its static container (<c>ContainerBoth</c>) and instance handler class (<c>InstanceBoth</c>) variants, whose
+    ///     handler takes the Clock too, sharing it with the behavior; and <c>ShapeOwn</c>, <c>ContainerOwn</c> and <c>InstanceOwn</c>, whose
+    ///     handler alone takes the Shelf, as the benchmark host's TypicalPing handler alone takes the repository (its behaviors take the logger
+    ///     and the validator). Notifications whose handlers take the Clock and the Shelf, as the benchmark host's TypicalPinged handlers take the
+    ///     repository and the logger: one handler (<c>Paired</c>) and five (<c>Rings</c>), as static methods of non-static classes, static
+    ///     containers and instance handler classes.
+    /// </summary>
+    private const string ShapeSource = """
+
+        public sealed class Shelf { }
+
+        [RequestBehavior]
+        public static class ShapeClocked
+        {
+            public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Clock clock, CancellationToken cancellationToken)
+                where TRequest : IRequest<TResponse>
+                where TNext : struct, INext<TResponse> =>
+                next.InvokeAsync(cancellationToken);
+        }
+
+        public sealed record ShapeBoth : IRequest<int>;
+        public partial class ShapeBothHandler { [Behavior(typeof(ShapeClocked))] private static int Handle(ShapeBoth request, Clock clock) => 1; }
+
+        public sealed record ContainerBoth : IRequest<int>;
+        public static partial class ContainerBothHandler { [Behavior(typeof(ShapeClocked))] private static int Handle(ContainerBoth request, Clock clock) => 1; }
+
+        public sealed record InstanceBoth : IRequest<int>;
+        public sealed partial class InstanceBothHandler(Clock clock) { [Behavior(typeof(ShapeClocked))] private int Handle(InstanceBoth request) => clock is null ? 0 : 1; }
+
+        public sealed record AsyncBoth : IRequest<int>;
+        public partial class AsyncBothHandler { [Behavior(typeof(ShapeClocked))] private static async ValueTask<int> Handle(AsyncBoth request, Clock clock) { await Task.CompletedTask; return 1; } }
+
+        public sealed record AsyncContainerBoth : IRequest<int>;
+        public static partial class AsyncContainerBothHandler { [Behavior(typeof(ShapeClocked))] private static async ValueTask<int> Handle(AsyncContainerBoth request, Clock clock) { await Task.CompletedTask; return 1; } }
+
+        public sealed record AsyncInstanceBoth : IRequest<int>;
+        public sealed partial class AsyncInstanceBothHandler(Clock clock) { [Behavior(typeof(ShapeClocked))] private async ValueTask<int> Handle(AsyncInstanceBoth request) { await Task.CompletedTask; return clock is null ? 0 : 1; } }
+
+        public sealed record ShapeOwn : IRequest<int>;
+        public partial class ShapeOwnHandler { [Behavior(typeof(ShapeClocked))] private static int Handle(ShapeOwn request, Shelf shelf) => 1; }
+
+        public sealed record ContainerOwn : IRequest<int>;
+        public static partial class ContainerOwnHandler { [Behavior(typeof(ShapeClocked))] private static int Handle(ContainerOwn request, Shelf shelf) => 1; }
+
+        public sealed record InstanceOwn : IRequest<int>;
+        public sealed partial class InstanceOwnHandler(Shelf shelf) { [Behavior(typeof(ShapeClocked))] private int Handle(InstanceOwn request) => shelf is null ? 0 : 1; }
+
+        public sealed record AsyncOwn : IRequest<int>;
+        public partial class AsyncOwnHandler { [Behavior(typeof(ShapeClocked))] private static async ValueTask<int> Handle(AsyncOwn request, Shelf shelf) { await Task.CompletedTask; return 1; } }
+
+        public sealed record AsyncContainerOwn : IRequest<int>;
+        public static partial class AsyncContainerOwnHandler { [Behavior(typeof(ShapeClocked))] private static async ValueTask<int> Handle(AsyncContainerOwn request, Shelf shelf) { await Task.CompletedTask; return 1; } }
+
+        public sealed record AsyncInstanceOwn : IRequest<int>;
+        public sealed partial class AsyncInstanceOwnHandler(Shelf shelf) { [Behavior(typeof(ShapeClocked))] private async ValueTask<int> Handle(AsyncInstanceOwn request) { await Task.CompletedTask; return shelf is null ? 0 : 1; } }
+
+        public sealed record Paired : INotification;
+        public partial class OnPaired { private static ValueTask Handle(Paired notification, Clock clock, Shelf shelf) => default; }
+
+        public sealed record ContainerPaired : INotification;
+        public static partial class OnContainerPaired { private static ValueTask Handle(ContainerPaired notification, Clock clock, Shelf shelf) => default; }
+
+        public sealed record InstancePaired : INotification;
+        public sealed partial class OnInstancePaired(Clock clock, Shelf shelf) { private ValueTask Handle(InstancePaired notification) => clock is null || shelf is null ? default : default; }
+
+        public sealed record AsyncPaired : INotification;
+        public partial class OnAsyncPaired { private static async ValueTask Handle(AsyncPaired notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+
+        public sealed record AsyncContainerPaired : INotification;
+        public static partial class OnAsyncContainerPaired { private static async ValueTask Handle(AsyncContainerPaired notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+
+        public sealed record AsyncInstancePaired : INotification;
+        public sealed partial class OnAsyncInstancePaired(Clock clock, Shelf shelf) { private async ValueTask Handle(AsyncInstancePaired notification) { await Task.CompletedTask; _ = (clock, shelf); } }
+
+        public sealed record Rings : INotification;
+        public partial class OnRingsA { private static ValueTask Handle(Rings notification, Clock clock, Shelf shelf) => default; }
+        public partial class OnRingsB { private static ValueTask Handle(Rings notification, Clock clock, Shelf shelf) => default; }
+        public partial class OnRingsC { private static ValueTask Handle(Rings notification, Clock clock, Shelf shelf) => default; }
+        public partial class OnRingsD { private static ValueTask Handle(Rings notification, Clock clock, Shelf shelf) => default; }
+        public partial class OnRingsE { private static ValueTask Handle(Rings notification, Clock clock, Shelf shelf) => default; }
+
+        public sealed record ContainerRings : INotification;
+        public static partial class OnContainerRingsA { private static ValueTask Handle(ContainerRings notification, Clock clock, Shelf shelf) => default; }
+        public static partial class OnContainerRingsB { private static ValueTask Handle(ContainerRings notification, Clock clock, Shelf shelf) => default; }
+        public static partial class OnContainerRingsC { private static ValueTask Handle(ContainerRings notification, Clock clock, Shelf shelf) => default; }
+        public static partial class OnContainerRingsD { private static ValueTask Handle(ContainerRings notification, Clock clock, Shelf shelf) => default; }
+        public static partial class OnContainerRingsE { private static ValueTask Handle(ContainerRings notification, Clock clock, Shelf shelf) => default; }
+
+        public sealed record InstanceRings : INotification;
+        public sealed partial class OnInstanceRingsA(Clock clock, Shelf shelf) { private ValueTask Handle(InstanceRings notification) => clock is null || shelf is null ? default : default; }
+        public sealed partial class OnInstanceRingsB(Clock clock, Shelf shelf) { private ValueTask Handle(InstanceRings notification) => clock is null || shelf is null ? default : default; }
+        public sealed partial class OnInstanceRingsC(Clock clock, Shelf shelf) { private ValueTask Handle(InstanceRings notification) => clock is null || shelf is null ? default : default; }
+        public sealed partial class OnInstanceRingsD(Clock clock, Shelf shelf) { private ValueTask Handle(InstanceRings notification) => clock is null || shelf is null ? default : default; }
+        public sealed partial class OnInstanceRingsE(Clock clock, Shelf shelf) { private ValueTask Handle(InstanceRings notification) => clock is null || shelf is null ? default : default; }
+
+        public sealed record AsyncRings : INotification;
+        public partial class OnAsyncRingsA { private static async ValueTask Handle(AsyncRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public partial class OnAsyncRingsB { private static async ValueTask Handle(AsyncRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public partial class OnAsyncRingsC { private static async ValueTask Handle(AsyncRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public partial class OnAsyncRingsD { private static async ValueTask Handle(AsyncRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public partial class OnAsyncRingsE { private static async ValueTask Handle(AsyncRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+
+        public sealed record AsyncContainerRings : INotification;
+        public static partial class OnAsyncContainerRingsA { private static async ValueTask Handle(AsyncContainerRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public static partial class OnAsyncContainerRingsB { private static async ValueTask Handle(AsyncContainerRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public static partial class OnAsyncContainerRingsC { private static async ValueTask Handle(AsyncContainerRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public static partial class OnAsyncContainerRingsD { private static async ValueTask Handle(AsyncContainerRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+        public static partial class OnAsyncContainerRingsE { private static async ValueTask Handle(AsyncContainerRings notification, Clock clock, Shelf shelf) { await Task.CompletedTask; } }
+
+        public sealed record AsyncInstanceRings : INotification;
+        public sealed partial class OnAsyncInstanceRingsA(Clock clock, Shelf shelf) { private async ValueTask Handle(AsyncInstanceRings notification) { await Task.CompletedTask; _ = (clock, shelf); } }
+        public sealed partial class OnAsyncInstanceRingsB(Clock clock, Shelf shelf) { private async ValueTask Handle(AsyncInstanceRings notification) { await Task.CompletedTask; _ = (clock, shelf); } }
+        public sealed partial class OnAsyncInstanceRingsC(Clock clock, Shelf shelf) { private async ValueTask Handle(AsyncInstanceRings notification) { await Task.CompletedTask; _ = (clock, shelf); } }
+        public sealed partial class OnAsyncInstanceRingsD(Clock clock, Shelf shelf) { private async ValueTask Handle(AsyncInstanceRings notification) { await Task.CompletedTask; _ = (clock, shelf); } }
+        public sealed partial class OnAsyncInstanceRingsE(Clock clock, Shelf shelf) { private async ValueTask Handle(AsyncInstanceRings notification) { await Task.CompletedTask; _ = (clock, shelf); } }
+
+        public static class ShapeRegistrations
+        {
+            public static void Required(IServiceCollection services)
+            {
+                services.AddScoped(static _ => new Clock());
+                services.AddScoped(static _ => new Shelf());
+            }
+        }
+
+        public static class ShapeProbe
+        {
+            public static global::System.Collections.Generic.Dictionary<string, long[]> Measure(IServiceProvider root)
+            {
+                var scopes = root.GetRequiredService<IServiceScopeFactory>();
+                var results = new global::System.Collections.Generic.Dictionary<string, long[]>();
+
+                void Region(string scenario, Func<KeryxMediator, ValueTask<int>> send) =>
+                    results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Sent(send(services.GetRequiredService<KeryxMediator>())));
+
+                void Publishes(string scenario, Func<KeryxMediator, ValueTask> publish) =>
+                    results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Published(publish(services.GetRequiredService<KeryxMediator>())));
+
+                Region("static", static mediator => mediator.Send(new ShapeBoth()));
+                Region("container", static mediator => mediator.Send(new ContainerBoth()));
+                Region("instance", static mediator => mediator.Send(new InstanceBoth()));
+                Region("async static", static mediator => mediator.Send(new AsyncBoth()));
+                Region("async container", static mediator => mediator.Send(new AsyncContainerBoth()));
+                Region("async instance", static mediator => mediator.Send(new AsyncInstanceBoth()));
+                Region("static, own service", static mediator => mediator.Send(new ShapeOwn()));
+                Region("container, own service", static mediator => mediator.Send(new ContainerOwn()));
+                Region("instance, own service", static mediator => mediator.Send(new InstanceOwn()));
+                Region("async static, own service", static mediator => mediator.Send(new AsyncOwn()));
+                Region("async container, own service", static mediator => mediator.Send(new AsyncContainerOwn()));
+                Region("async instance, own service", static mediator => mediator.Send(new AsyncInstanceOwn()));
+                Publishes("one static", static mediator => mediator.Publish(new Paired()));
+                Publishes("one container", static mediator => mediator.Publish(new ContainerPaired()));
+                Publishes("one instance", static mediator => mediator.Publish(new InstancePaired()));
+                Publishes("one async static", static mediator => mediator.Publish(new AsyncPaired()));
+                Publishes("one async container", static mediator => mediator.Publish(new AsyncContainerPaired()));
+                Publishes("one async instance", static mediator => mediator.Publish(new AsyncInstancePaired()));
+                Publishes("five static", static mediator => mediator.Publish(new Rings()));
+                Publishes("five containers", static mediator => mediator.Publish(new ContainerRings()));
+                Publishes("five instances", static mediator => mediator.Publish(new InstanceRings()));
+                Publishes("five async statics", static mediator => mediator.Publish(new AsyncRings()));
+                Publishes("five async containers", static mediator => mediator.Publish(new AsyncContainerRings()));
+                Publishes("five async instances", static mediator => mediator.Publish(new AsyncInstanceRings()));
+                return results;
+            }
+
+            private static int Sent(ValueTask<int> sent) =>
+                sent.IsCompletedSuccessfully ? sent.Result : throw new InvalidOperationException("The send did not complete synchronously.");
+
+            private static int Published(ValueTask published) =>
+                published.IsCompletedSuccessfully ? 0 : throw new InvalidOperationException("The publish did not complete synchronously.");
+        }
+        """;
+
+    [Test]
+    public async Task Each_Handler_Shape_Costs_A_Scope_What_Its_Objects_Cost(CancellationToken cancellationToken)
+    {
+        // Owner decision 81: the per-scope bytes of each handler shape, behaviors included, in the handler-shape benchmark host's layouts
+        // (ShapeSource). A static container is called through its static entry, like a static Handle in a non-static class (decisions 44 and
+        // 70), so it costs a scope exactly what that does. An instance handler class (decision 73) costs, on top, its object (header, method
+        // table and one pointer per service it captures) and the context's field that holds it, less the service fields the context no longer
+        // needs: a request's context builds the handler when it is created and keeps only the services its behaviors take. So an instance
+        // handler that shares the Clock with the behavior costs 4 pointers (a 3-pointer object and the handler field; the Clock stays for the
+        // behavior, decision 43), and one whose Shelf only it takes costs 3 (the 3-pointer object; the handler field replaces the Shelf's), as
+        // the benchmark host's TypicalPing (24 B on 64-bit). A publish context builds each instance handler on first use (decision 76), so it
+        // keeps the services for that: an instance handler taking the Clock and the Shelf costs 5 pointers (a 4-pointer object and the handler
+        // field), and five such handlers 25 (five objects and five handler fields; the services are held once for all of them, as for five
+        // static handlers). An async Handle that completes synchronously allocates nothing more in any shape (with optimizations on, as the
+        // benchmark host is built: a Debug build makes its state machine a class). BenchmarkDotNet measured the same differences in the
+        // handler-shape benchmarks under the JIT and NativeAOT (2026-12-03, README, Handler shapes): TypicalPing per scope 1,136 B against
+        // 1,112 B (3 pointers), one TypicalPinged1 handler 664 B against 624 B (5) and five 1,080 B against 880 B (25).
+        var host = await CompileReleaseHostAsync(HandlerServices + ShapeSource + ScopeWindows, cancellationToken);
+        await using var provider = BuildProvider(host, services => Call<object?>(host, "Sample.ShapeRegistrations", "Required", services));
+
+        var allocated = new WindowSequences(Call<Dictionary<string, long[]>>(host, "Sample.ShapeProbe", "Measure", provider));
+
+        const long scopes = 1_000;
+        foreach (var service in (string[])["", ", own service"])
+        {
+            var baseline = "static" + service;
+            foreach (var same in (string[])["container", "async static", "async container"])
+            {
+                await Assert.That(allocated[same + service]).IsEqualTo(allocated[baseline]).Because(allocated.Of(same + service, baseline));
+            }
+
+            await Assert.That(allocated["async instance" + service])
+                .IsEqualTo(allocated["instance" + service])
+                .Because(allocated.Of("async instance" + service, "instance" + service));
+        }
+
+        await Assert.That(allocated["instance"] - allocated["static"])
+            .IsEqualTo(scopes * 4 * IntPtr.Size)
+            .Because(allocated.Of("instance", "static"));
+        await Assert.That(allocated["instance, own service"] - allocated["static, own service"])
+            .IsEqualTo(scopes * 3 * IntPtr.Size)
+            .Because(allocated.Of("instance, own service", "static, own service"));
+
+        foreach (var (handlers, baseline, sameAsBaseline, instances, asyncInstances) in (
+                     (int, string, string[], string, string)[])
+                 [
+                     (1, "one static", ["one container", "one async static", "one async container"], "one instance", "one async instance"),
+                     (5, "five static", ["five containers", "five async statics", "five async containers"], "five instances",
+                         "five async instances"),
+                 ])
+        {
+            foreach (var same in sameAsBaseline)
+            {
+                await Assert.That(allocated[same]).IsEqualTo(allocated[baseline]).Because(allocated.Of(same, baseline));
+            }
+
+            await Assert.That(allocated[instances] - allocated[baseline])
+                .IsEqualTo(scopes * handlers * 5 * IntPtr.Size)
+                .Because(allocated.Of(instances, baseline));
+            await Assert.That(allocated[asyncInstances]).IsEqualTo(allocated[instances]).Because(allocated.Of(asyncInstances, instances));
+        }
+    }
+
     [Test]
     public async Task A_Service_Shared_In_A_Context_Costs_A_Scope_What_One_Consumer_Costs(CancellationToken cancellationToken)
     {

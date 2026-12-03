@@ -220,6 +220,13 @@ an own handler class" is narrowed to handler classes whose `Handle` is static. T
 (Handlers, Instance handler classes; Injected parameters; Diagnostics; Generated pipeline shape; Mediator; DI registration;
 Cross-assembly discovery; Performance contract; Alternatives considered; Consequences; open-questions, "Static containers and instance
 handler classes" and OQ-93 to OQ-111).
+Amended a thirty-ninth time 2026-12-03 (owner decisions 81 and 83), with no design change: the handler-shape benchmarks run the
+real-world scenarios with Keryx's handlers in each handler shape (static, static container and instance handler class; synchronous and
+`async`) from a host of their own, `Keryx.Benchmarks.HandlerShapes.KeryxHost`, which leaves `Keryx.Benchmarks.KeryxHost`'s generated code
+byte for byte unchanged. An instance handler costs a scope 24 B for `TypicalPing`, 40 B for one `TypicalPinged1` handler and 200 B for
+five, as `HostAllocationTests` pins; these measured values replace the Performance contract's research estimates.
+`[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync` and `__SendN` was tried and is not generated (Instance handler classes;
+Performance contract; Benchmarks; open-questions, "Benchmarks and allocation pins").
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -721,8 +728,10 @@ public static partial class ShipOrder
 
 Its accessibility, `[KeryxHandler]` (none for a host's internal handler) and return adaptation are the other shapes'. Unit tests
 construct the class with their fakes and call `InvokeAsync` (`new ShipOrder.Handler(fakeRepo, fakeClock).InvokeAsync(command, ct)`).
-Whether the generated instance `InvokeAsync` (and the host's `__SendN` that calls it) carries `[MethodImpl(MethodImplOptions.AggressiveInlining)]`
-is decided by measurement under NativeAOT when instance handlers are implemented: it stays only if it measures better (owner decision 81).
+Neither the generated instance `InvokeAsync` nor the host's `__SendN` that calls it carries `[MethodImpl(MethodImplOptions.AggressiveInlining)]`
+(owner decision 81: kept only if it measured better under NativeAOT): both runtimes already inline `InvokeAsync`, so the attribute changed
+no machine code there, and on `__SendN` it changed only NativeAOT's code and measured no gain (Benchmarks, handler shapes; README, Handler
+shapes).
 
 ### Instance handler classes
 
@@ -2071,17 +2080,23 @@ These replace the draft's "minimal allocations" and the handoff's "must not allo
 - **Instance handlers, per scope:** an instance handler class with constructor parameters costs one object per scope and pipeline
   (24 B minimum: a 16 B header plus 8 B per field it holds), plus the context's `Handler` field, less the context fields of services only its constructor takes;
   a notification's instance handlers cost one each per publish context, and a lazily built one keeps its constructor-only services in
-  context fields as well (open-questions OQ-98). In the research micro-benchmark (Apple M4 Max, .NET 10.0.15, one request with a
-  singleton and a scoped service, no behaviors, synchronous handler), against today's static entry: a scope cost 24 B and 4.7 ns more
-  under the JIT, 24 B and 5.7 ns more under NativeAOT, and a long-lived `Send` 0.68 to 0.70 ns against 0.54 to 0.56 ns under the JIT
-  (one dependent load) and 1.49 to 1.50 ns against 1.03 to 1.06 ns under NativeAOT (ILC did not inline the handler), at 0 B. Those are
-  estimates until the benchmark host's instance and async variants (`TypicalPing`, `TypicalPinged1`/`5`, `RealWorldBehaviors` and
-  `RealWorldPublish` per request scope) are measured under the JIT and NativeAOT and the per-scope bytes are pinned in
-  `HostAllocationTests`, which happens before instance handlers ship (owner decision 81); the scope bytes of the host's own instance
-  handlers are pinned there (one handler object of three pointers over a static entry's scope, plus a pointer for a publish context's
-  handler field). Building a notification's instance handlers on first use (owner decision 76) adds no allocation and, per handler, no
-  cost outside run-to-run noise under the JIT and about 0.03 ns under NativeAOT; the measured pairs are under Instance handler classes,
-  Failures. A parameterless non-disposable instance handler costs nothing per scope (owner decision 78). A host with a disposable
+  context fields as well (open-questions OQ-98). Measured on the benchmark host's real-world scenarios written in each handler shape
+  (Benchmarks, handler shapes; owner decisions 81 and 83; 2026-12-03, Apple M4 Max, .NET 10.0.15, two runs under each runtime, typed): a
+  scope that sends `TypicalPing` through two behaviors to an instance handler allocates 24 B more than with today's static handler
+  (1,136 B against 1,112 B: the 24 B handler holds the repository, whose context field it replaces) and measured the same (JIT 265 and
+  266 ns against 268 and 269 ns, NativeAOT 395 and 392 ns against 385 and 392 ns); a publish per scope to one instance handler 40 B more
+  (664 B against 624 B) and 5 to 8 ns more under both runtimes, to five 200 B more (1,080 B against 880 B) and 28 to 43 ns (JIT) or 26 to
+  30 ns (NativeAOT) more, each handler built on first use; from the long-lived scope every synchronous shape allocates and measures the
+  same (JIT 122 to 127 ns, NativeAOT 148 to 151 ns). A static container costs exactly what a static handler costs, and an `async`
+  `Handle` that completes synchronously allocates nothing more in any shape and adds about 8 ns (JIT) and 10 ns (NativeAOT), its state
+  machine. These replace the research micro-benchmark's estimates (24 B and 4.7 ns under the JIT, 24 B and 5.7 ns under NativeAOT, per
+  scope, for one request handler with no behaviors): the bytes held, and behind two behaviors the time is within run-to-run variation.
+  `HostAllocationTests` pins the host's own instance handlers' scope bytes in the benchmark host's layouts, the differences
+  BenchmarkDotNet measured (3, 5 and 25 pointers: one handler object of three pointers over a static entry's scope for a request whose
+  constructor-only service it holds, plus the handler field and the services a publish context keeps for building its handlers on first
+  use). Building a notification's instance handlers on first use (owner decision 76) adds no allocation and, per handler, no cost outside
+  run-to-run noise under the JIT and about 0.03 ns under NativeAOT; the measured pairs are under Instance handler classes, Failures. A
+  parameterless non-disposable instance handler costs nothing per scope (owner decision 78). A host with a disposable
   instance handler (owner decision 79) costs nothing in a scope that builds none of them: such a scope allocates exactly what it does in
   a host without one. A scope that builds a disposable handler pays, per instance, its transient disposer (24 B on 64-bit) and, for the
   scope's first disposable service of any kind, Microsoft's container's list of the scope's disposables (88 B on 64-bit: a 32 B
@@ -2156,7 +2171,9 @@ A failed gate does **not** stop implementation (decided 2026-11-26). The measure
 Scenarios: `Send` through the typed overload and the generic entry point (and, at depth 0 only, Keryx's `IMediator.Send` from a call site
 compiled in the Keryx host, which the host intercepts: owner decision 61, below); 0, 1, 3 and 8 behaviors; synchronous and `Task.Yield`
 handlers; `Stream` of 100 items with 0 and 3 stream behaviors; `Publish` to 1, 5, 25, 50 and 100 handlers (the last three: owner decision
-41, below); the generic `Send` across 20, 50 and 1,000 request types (owner decisions 54 and 68, below). Keryx also runs
+41, below); the generic `Send` across 20, 50 and 1,000 request types (owner decisions 54 and 68, below); and, Keryx only, the real-world
+behaviors and publish-per-scope scenarios with its handlers written in each handler shape (`HandlerShapes*`, owner decisions 81 and 83,
+below). Keryx also runs
 `SendUnitYieldValueTask` and `SendUnitYieldTask` (an `IRequest` whose `ValueTask`/`Task` handler yields, against the same handler awaited
 directly), the benchmark the Performance contract names for `UnitAdapter.ToUnit`.
 
@@ -2266,6 +2283,19 @@ above:
   subject has the same handlers; its handlers are named `Handler001` to `Handler100`. The runner builds the fan-out containers only for the
   fan-out scenarios, and references ZeroAlloc.Mediator's fan-out project under an extern alias (its generated types are internal with the
   same names in every assembly).
+- **Handler shapes (Keryx only, owner decisions 81 and 83, 2026-12-02).** `RealWorldBehaviors`, `RealWorldBehaviorsScopePerRequest` and
+  `RealWorldPublish1` and `5ScopePerRequest` with Keryx's handlers written in each handler shape: a static `Handle` with injected
+  parameters in a non-static class (today's shape, the one every other Keryx row measures), the same `Handle` in a static container, and
+  an instance handler class with constructor injection, each also with an `async` `Handle` that awaits a lookup that completes
+  synchronously (`HandlerShapesBehaviors`, `HandlerShapesBehaviorsScopePerRequest`, `HandlerShapesPublish1ScopePerRequest`,
+  `HandlerShapesPublish5ScopePerRequest`). The other libraries have one handler shape each and are not in them. The subjects live in a Keryx
+  host of their own, `test/benchmark-subjects/Keryx.Benchmarks.HandlerShapes.KeryxHost`, for the reason the fan-out notifications do: in
+  `Keryx.Benchmarks.KeryxHost` their pipelines would have grown every scope-per-request row's scope state and their types its generic
+  dispatch, and that host's generated mediator is unchanged by them. Each shape's types are nested in a class of their own with the same
+  names (`StaticShape.TypicalPing`, `ContainerShape.TypicalPing`, ...), so the logging behavior's messages cost the same in every shape;
+  the behaviors and the work are the real-world scenarios'. Each class has two categories with the static row as the baseline: the typed
+  overloads (the comparison) and `IMediator`, whose rows also carry each shape's position in the host's linear generic dispatch (static
+  last). The runner builds this host's container only for these scenarios.
 - **Dispatch scaling (20, 50 and 1,000 request types, owner decisions 54 and 68).** `Send` of the next request of a sequence of 1,024
   (`DispatchSequence`: every type once and random picks for the rest, shuffled, all from one fixed seed, so every library at a given size
   sends the same requests in the same order and every handler is reached), one request per call, from the long-lived scope, to synchronous
