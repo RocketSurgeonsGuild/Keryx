@@ -12,7 +12,7 @@ public sealed record Ping(int Id) : IRequest<Pong>;
 public sealed record TypicalPing(int Id) : IRequest<Pong>;
 public sealed record QueryPing(int Id) : IRequest<Pong>;
 
-public static partial class PingHandler
+internal static partial class PingHandler
 {
     private static ValueTask<Pong> Handle(Ping request)
     {
@@ -21,7 +21,7 @@ public static partial class PingHandler
     }
 }
 
-public partial class TypicalPingHandler
+internal partial class TypicalPingHandler
 {
     [Behavior(typeof(LoggingBehavior))]
     [Behavior(typeof(ValidationBehavior))]
@@ -33,7 +33,7 @@ public partial class TypicalPingHandler
     }
 }
 
-public partial class QueryPingHandler
+internal partial class QueryPingHandler
 {
     private static async ValueTask<Pong> Handle(QueryPing request, SqliteConnection connection, CancellationToken cancellationToken)
     {

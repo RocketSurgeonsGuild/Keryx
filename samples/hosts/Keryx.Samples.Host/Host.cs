@@ -25,7 +25,7 @@ public sealed record OrderShipped(int Number) : IOrderEvent;
 ///     The host's own handler of a library notification type, in a static container: the host's pipelines call it through its generated
 ///     static entry with the services they resolved, and never construct its <c>Invoker</c>.
 /// </summary>
-public static partial class PrintPlacedOrder
+internal static partial class PrintPlacedOrder
 {
     private static ValueTask Handle(OrderPlaced notification, IActivityLog log)
     {
@@ -41,7 +41,7 @@ public static partial class PrintPlacedOrder
 ///     safe for concurrent publishes. It writes its summary to the singleton log when disposed; a handler disposes only what it created, never
 ///     the services it was given.
 /// </summary>
-public sealed partial class SummarizeShipments(IActivityLog log) : IDisposable
+internal sealed partial class SummarizeShipments(IActivityLog log) : IDisposable
 {
     private readonly ConcurrentQueue<int> _shipped = new();
 

@@ -205,15 +205,15 @@ namespace Sample
         private sealed class __Notification0
         {
             public readonly int? Service0;
-            public readonly global::Values.NotedHandler Handler2;
-            public readonly global::Values.NotedLimitHandler Handler3;
+            public readonly object Handler2;
+            public readonly object Handler3;
 
             public __Notification0(global::System.IServiceProvider serviceProvider)
             {
                 Service0 = serviceProvider.GetService(typeof(int)) is int __value0 ? (int?)__value0 : null;
                 var __service1 = serviceProvider.GetService(typeof(long?)) is long __value1 ? (long?)__value1 : null;
-                Handler2 = new global::Values.NotedHandler(__service1, Service0 ?? 5);
-                Handler3 = new global::Values.NotedLimitHandler(__service1 ?? 6L);
+                Handler2 = __HandlerAccess0.Create(__service1, Service0 ?? 5);
+                Handler3 = __HandlerAccess1.Create(__service1 ?? 6L);
             }
 
             /// <summary>Runs every handler in handler order (sequential), then reports every failure in one AggregateException.</summary>
@@ -255,7 +255,7 @@ namespace Sample
                 task.GetAwaiter().GetResult();
                 try
                 {
-                    task = Handler2.InvokeAsync(notification, cancellationToken);
+                    task = __HandlerAccess0.InvokeAsync(Handler2, notification, cancellationToken);
                 }
                 catch (global::System.Exception exception)
                 {
@@ -271,7 +271,7 @@ namespace Sample
                 task.GetAwaiter().GetResult();
                 try
                 {
-                    task = Handler3.InvokeAsync(notification, cancellationToken);
+                    task = __HandlerAccess1.InvokeAsync(Handler3, notification, cancellationToken);
                 }
                 catch (global::System.Exception exception)
                 {
@@ -317,7 +317,7 @@ namespace Sample
                 {
                     try
                     {
-                        await Handler2.InvokeAsync(notification, cancellationToken).ConfigureAwait(false);
+                        await __HandlerAccess0.InvokeAsync(Handler2, notification, cancellationToken).ConfigureAwait(false);
                     }
                     catch (global::System.Exception exception)
                     {
@@ -329,7 +329,7 @@ namespace Sample
                 {
                     try
                     {
-                        await Handler3.InvokeAsync(notification, cancellationToken).ConfigureAwait(false);
+                        await __HandlerAccess1.InvokeAsync(Handler3, notification, cancellationToken).ConfigureAwait(false);
                     }
                     catch (global::System.Exception exception)
                     {
@@ -342,6 +342,28 @@ namespace Sample
                     throw new global::System.AggregateException(exceptions);
                 }
             }
+        }
+
+        /// <summary>The unsafe accessors of <c>Values.NotedHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
+        private static class __HandlerAccess0
+        {
+            [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
+            [return: global::System.Runtime.CompilerServices.UnsafeAccessorType("Values.NotedHandler, Values")]
+            public static extern object Create(long? service0, int service1);
+
+            [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Method, Name = "InvokeAsync")]
+            public static extern global::System.Threading.Tasks.ValueTask InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Values.NotedHandler, Values")] object handler, global::Values.Noted message, global::System.Threading.CancellationToken cancellationToken);
+        }
+
+        /// <summary>The unsafe accessors of <c>Values.NotedLimitHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
+        private static class __HandlerAccess1
+        {
+            [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
+            [return: global::System.Runtime.CompilerServices.UnsafeAccessorType("Values.NotedLimitHandler, Values")]
+            public static extern object Create(long? service0);
+
+            [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Method, Name = "InvokeAsync")]
+            public static extern global::System.Threading.Tasks.ValueTask InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Values.NotedLimitHandler, Values")] object handler, global::Values.Noted message, global::System.Threading.CancellationToken cancellationToken);
         }
     }
 }

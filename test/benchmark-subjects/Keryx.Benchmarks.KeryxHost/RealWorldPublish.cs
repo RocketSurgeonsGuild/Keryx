@@ -28,145 +28,145 @@ public sealed record ParallelQueryPinged1(int Id) : INotification;
 [PublishStrategy(PublishStrategy.Parallel)]
 public sealed record ParallelQueryPinged5(int Id) : INotification;
 
-public partial class TypicalPinged1Handler
+internal partial class TypicalPinged1Handler
 {
     private static ValueTask Handle(TypicalPinged1 notification, IPongRepository repository, ILogger<TypicalPinged1> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class TypicalPinged5HandlerA
+internal partial class TypicalPinged5HandlerA
 {
     private static ValueTask Handle(TypicalPinged5 notification, IPongRepository repository, ILogger<TypicalPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class TypicalPinged5HandlerB
+internal partial class TypicalPinged5HandlerB
 {
     private static ValueTask Handle(TypicalPinged5 notification, IPongRepository repository, ILogger<TypicalPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class TypicalPinged5HandlerC
+internal partial class TypicalPinged5HandlerC
 {
     private static ValueTask Handle(TypicalPinged5 notification, IPongRepository repository, ILogger<TypicalPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class TypicalPinged5HandlerD
+internal partial class TypicalPinged5HandlerD
 {
     private static ValueTask Handle(TypicalPinged5 notification, IPongRepository repository, ILogger<TypicalPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class TypicalPinged5HandlerE
+internal partial class TypicalPinged5HandlerE
 {
     private static ValueTask Handle(TypicalPinged5 notification, IPongRepository repository, ILogger<TypicalPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class LoggedPinged1Handler
+internal partial class LoggedPinged1Handler
 {
     private static ValueTask Handle(LoggedPinged1 notification, IPongRepository repository, ILogger<LoggedPinged1> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class LoggedPinged5HandlerA
+internal partial class LoggedPinged5HandlerA
 {
     private static ValueTask Handle(LoggedPinged5 notification, IPongRepository repository, ILogger<LoggedPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class LoggedPinged5HandlerB
+internal partial class LoggedPinged5HandlerB
 {
     private static ValueTask Handle(LoggedPinged5 notification, IPongRepository repository, ILogger<LoggedPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class LoggedPinged5HandlerC
+internal partial class LoggedPinged5HandlerC
 {
     private static ValueTask Handle(LoggedPinged5 notification, IPongRepository repository, ILogger<LoggedPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class LoggedPinged5HandlerD
+internal partial class LoggedPinged5HandlerD
 {
     private static ValueTask Handle(LoggedPinged5 notification, IPongRepository repository, ILogger<LoggedPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class LoggedPinged5HandlerE
+internal partial class LoggedPinged5HandlerE
 {
     private static ValueTask Handle(LoggedPinged5 notification, IPongRepository repository, ILogger<LoggedPinged5> logger) =>
         PingedWork.Lookup(notification.Id, repository, logger);
 }
 
-public partial class QueryPinged1Handler
+internal partial class QueryPinged1Handler
 {
     private static ValueTask Handle(QueryPinged1 notification, SqliteConnection connection, ILogger<QueryPinged1> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class QueryPinged5HandlerA
+internal partial class QueryPinged5HandlerA
 {
     private static ValueTask Handle(QueryPinged5 notification, SqliteConnection connection, ILogger<QueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class QueryPinged5HandlerB
+internal partial class QueryPinged5HandlerB
 {
     private static ValueTask Handle(QueryPinged5 notification, SqliteConnection connection, ILogger<QueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class QueryPinged5HandlerC
+internal partial class QueryPinged5HandlerC
 {
     private static ValueTask Handle(QueryPinged5 notification, SqliteConnection connection, ILogger<QueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class QueryPinged5HandlerD
+internal partial class QueryPinged5HandlerD
 {
     private static ValueTask Handle(QueryPinged5 notification, SqliteConnection connection, ILogger<QueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class QueryPinged5HandlerE
+internal partial class QueryPinged5HandlerE
 {
     private static ValueTask Handle(QueryPinged5 notification, SqliteConnection connection, ILogger<QueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class ParallelQueryPinged1Handler
+internal partial class ParallelQueryPinged1Handler
 {
     private static ValueTask Handle(ParallelQueryPinged1 notification, SqliteConnection connection, ILogger<ParallelQueryPinged1> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class ParallelQueryPinged5HandlerA
+internal partial class ParallelQueryPinged5HandlerA
 {
     private static ValueTask Handle(ParallelQueryPinged5 notification, SqliteConnection connection, ILogger<ParallelQueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class ParallelQueryPinged5HandlerB
+internal partial class ParallelQueryPinged5HandlerB
 {
     private static ValueTask Handle(ParallelQueryPinged5 notification, SqliteConnection connection, ILogger<ParallelQueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class ParallelQueryPinged5HandlerC
+internal partial class ParallelQueryPinged5HandlerC
 {
     private static ValueTask Handle(ParallelQueryPinged5 notification, SqliteConnection connection, ILogger<ParallelQueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class ParallelQueryPinged5HandlerD
+internal partial class ParallelQueryPinged5HandlerD
 {
     private static ValueTask Handle(ParallelQueryPinged5 notification, SqliteConnection connection, ILogger<ParallelQueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);
 }
 
-public partial class ParallelQueryPinged5HandlerE
+internal partial class ParallelQueryPinged5HandlerE
 {
     private static ValueTask Handle(ParallelQueryPinged5 notification, SqliteConnection connection, ILogger<ParallelQueryPinged5> logger, CancellationToken cancellationToken) =>
         PingedWork.QueryAsync(notification.Id, connection, logger, cancellationToken);

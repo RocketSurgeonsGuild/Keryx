@@ -161,8 +161,8 @@ public class HandlerRuntimeTests : GeneratorTest
         var assembly = await CompileAsync(cancellationToken);
 
         var greet = assembly.GetType("Sample.GreetHandler")!;
-        var handler = Activator.CreateInstance(greet, Activator.CreateInstance(assembly.GetType("Sample.Greeter")!), 2, "!")!;
-        var greeting = await (ValueTask<string>)greet.GetMethod("InvokeAsync")!.Invoke(handler, [Create(assembly, "Sample.Greet", "keryx"), cancellationToken])!;
+        var handler = New(greet, Activator.CreateInstance(assembly.GetType("Sample.Greeter")!)!, 2, "!");
+        var greeting = await (ValueTask<string>)greet.GetMethod("InvokeAsync", AnyMember)!.Invoke(handler, [Create(assembly, "Sample.Greet", "keryx"), cancellationToken])!;
         await Assert.That(greeting).IsEqualTo("hello keryx!");
 
         var count = await (ValueTask<int>)Invoke(assembly, "Sample.CountHandler", Create(assembly, "Sample.Count", 41), cancellationToken);
@@ -192,7 +192,7 @@ public class HandlerRuntimeTests : GeneratorTest
     {
         var assembly = await CompileAsync(cancellationToken);
 
-        await Assert.That(assembly.GetCustomAttribute<KeryxManifestAttribute>()?.FormatVersion).IsEqualTo(1);
+        await Assert.That(assembly.GetCustomAttribute<KeryxManifestAttribute>()?.FormatVersion).IsEqualTo(2);
 
         var greet = assembly.GetType("Sample.GreetHandler")!;
         var manifest = greet.GetCustomAttribute<KeryxHandlerAttribute>()!;
@@ -200,7 +200,7 @@ public class HandlerRuntimeTests : GeneratorTest
         await Assert.That(manifest.Kind).IsEqualTo(HandlerKind.Request);
         await Assert.That(manifest.StaticInvoker).IsFalse();
 
-        var parameters = greet.GetConstructors().Single().GetParameters();
+        var parameters = greet.GetConstructors(AnyMember & ~BindingFlags.Static).Single().GetParameters();
         await Assert.That(parameters.Select(static p => p.Name!)).IsEquivalentTo(["greeter", "repeat", "suffix"]);
         await Assert.That(parameters[0].GetCustomAttribute<FromKeyedServicesAttribute>()?.Key).IsEqualTo("polite");
         await Assert.That(parameters[1].DefaultValue).IsEqualTo(2);
@@ -256,7 +256,7 @@ public class HandlerRuntimeTests : GeneratorTest
         foreach (var container in (string[])["GreetHandler", "CountHandler", "TouchHandler", "WaitHandler", "NumbersHandler", "HappenedHandler"])
         {
             await Assert.That(assembly.GetType("Sample." + container, throwOnError: true)!.GetCustomAttribute<KeryxHandlerAttribute>()).IsNull().Because(container);
-            await Assert.That(assembly.GetType($"Sample.{container}+Invoker", throwOnError: true)!.IsNestedPublic).IsTrue().Because(container);
+            await Assert.That(assembly.GetType($"Sample.{container}+Invoker", throwOnError: true)!.IsNestedAssembly).IsTrue().Because(container);
         }
 
         var greet = assembly.GetType("Sample.GreetHandler+Invoker")!;
@@ -265,7 +265,7 @@ public class HandlerRuntimeTests : GeneratorTest
         await Assert.That(manifest.Kind).IsEqualTo(HandlerKind.Request);
         await Assert.That(manifest.StaticInvoker).IsFalse();
 
-        var parameters = greet.GetConstructors().Single().GetParameters();
+        var parameters = greet.GetConstructors(AnyMember & ~BindingFlags.Static).Single().GetParameters();
         await Assert.That(parameters.Select(static p => p.Name!)).IsEquivalentTo(["greeter", "repeat", "suffix"]);
         await Assert.That(parameters[0].GetCustomAttribute<FromKeyedServicesAttribute>()?.Key).IsEqualTo("polite");
         await Assert.That(parameters[1].DefaultValue).IsEqualTo(2);
@@ -288,15 +288,22 @@ public class HandlerRuntimeTests : GeneratorTest
     }
 
     private static object Create(Assembly assembly, string typeName, params object[] arguments) =>
-        Activator.CreateInstance(assembly.GetType(typeName)!, arguments)!;
+        New(assembly.GetType(typeName)!, arguments);
 
     private static object Invoke(Assembly assembly, string handlerType, object message, CancellationToken cancellationToken) =>
-        assembly.GetType(handlerType)!.GetMethod("InvokeAsync", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, [message, cancellationToken])!;
+        assembly.GetType(handlerType)!.GetMethod("InvokeAsync", AnyMember)!.Invoke(null, [message, cancellationToken])!;
 
     private static object InvokeInvoker(Assembly assembly, string container, object?[] services, object message, CancellationToken cancellationToken)
     {
         var invokerType = assembly.GetType(container + "+Invoker", throwOnError: true)!;
-        var invoker = Activator.CreateInstance(invokerType, services)!;
-        return invokerType.GetMethod("InvokeAsync", BindingFlags.Public | BindingFlags.Instance)!.Invoke(invoker, [message, cancellationToken])!;
+        var invoker = New(invokerType, services);
+        return invokerType.GetMethod("InvokeAsync", AnyMember)!.Invoke(invoker, [message, cancellationToken])!;
     }
+
+    /// <summary>The generated members of a handler class are internal.</summary>
+    private const BindingFlags AnyMember = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+    /// <summary>Constructs a handler class (or a static container's Invoker) through its internal generated constructor.</summary>
+    private static object New(Type type, params object[] arguments) =>
+        Activator.CreateInstance(type, AnyMember & ~BindingFlags.Static, null, arguments, null)!;
 }

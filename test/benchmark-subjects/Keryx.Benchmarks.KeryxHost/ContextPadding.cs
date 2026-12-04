@@ -57,142 +57,142 @@ public sealed record CtxNotification10(int Value) : INotification;
 public sealed record CtxNotification11(int Value) : INotification;
 public sealed record CtxNotification12(int Value) : INotification;
 
-public partial class CtxRequest00Handler
+internal partial class CtxRequest00Handler
 {
     private static ValueTask<int> Handle(CtxRequest00 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest01Handler
+internal partial class CtxRequest01Handler
 {
     private static ValueTask<int> Handle(CtxRequest01 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest02Handler
+internal partial class CtxRequest02Handler
 {
     private static ValueTask<int> Handle(CtxRequest02 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest03Handler
+internal partial class CtxRequest03Handler
 {
     private static ValueTask<int> Handle(CtxRequest03 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest04Handler
+internal partial class CtxRequest04Handler
 {
     private static ValueTask<int> Handle(CtxRequest04 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest05Handler
+internal partial class CtxRequest05Handler
 {
     private static ValueTask<int> Handle(CtxRequest05 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest06Handler
+internal partial class CtxRequest06Handler
 {
     private static ValueTask<int> Handle(CtxRequest06 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest07Handler
+internal partial class CtxRequest07Handler
 {
     private static ValueTask<int> Handle(CtxRequest07 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest08Handler
+internal partial class CtxRequest08Handler
 {
     private static ValueTask<int> Handle(CtxRequest08 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest09Handler
+internal partial class CtxRequest09Handler
 {
     private static ValueTask<int> Handle(CtxRequest09 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest10Handler
+internal partial class CtxRequest10Handler
 {
     private static ValueTask<int> Handle(CtxRequest10 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest11Handler
+internal partial class CtxRequest11Handler
 {
     private static ValueTask<int> Handle(CtxRequest11 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest12Handler
+internal partial class CtxRequest12Handler
 {
     private static ValueTask<int> Handle(CtxRequest12 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxRequest13Handler
+internal partial class CtxRequest13Handler
 {
     private static ValueTask<int> Handle(CtxRequest13 request, ContextPadService service) => new(request.Value + service.Offset);
 }
 
-public partial class CtxStream00Handler
+internal partial class CtxStream00Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream00 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream01Handler
+internal partial class CtxStream01Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream01 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream02Handler
+internal partial class CtxStream02Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream02 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream03Handler
+internal partial class CtxStream03Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream03 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream04Handler
+internal partial class CtxStream04Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream04 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream05Handler
+internal partial class CtxStream05Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream05 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream06Handler
+internal partial class CtxStream06Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream06 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream07Handler
+internal partial class CtxStream07Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream07 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream08Handler
+internal partial class CtxStream08Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream08 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream09Handler
+internal partial class CtxStream09Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream09 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream10Handler
+internal partial class CtxStream10Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream10 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream11Handler
+internal partial class CtxStream11Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream11 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxStream12Handler
+internal partial class CtxStream12Handler
 {
     private static IAsyncEnumerable<int> Handle(CtxStream12 request, ContextPadService service) => Common.Numbers.Range(request.Count + service.Offset);
 }
 
-public partial class CtxNotification00Handler
+internal partial class CtxNotification00Handler
 {
     private static ValueTask Handle(CtxNotification00 notification, ContextPadService service)
     {
@@ -201,7 +201,7 @@ public partial class CtxNotification00Handler
     }
 }
 
-public partial class CtxNotification01Handler
+internal partial class CtxNotification01Handler
 {
     private static ValueTask Handle(CtxNotification01 notification, ContextPadService service)
     {
@@ -210,7 +210,7 @@ public partial class CtxNotification01Handler
     }
 }
 
-public partial class CtxNotification02Handler
+internal partial class CtxNotification02Handler
 {
     private static ValueTask Handle(CtxNotification02 notification, ContextPadService service)
     {
@@ -219,7 +219,7 @@ public partial class CtxNotification02Handler
     }
 }
 
-public partial class CtxNotification03Handler
+internal partial class CtxNotification03Handler
 {
     private static ValueTask Handle(CtxNotification03 notification, ContextPadService service)
     {
@@ -228,7 +228,7 @@ public partial class CtxNotification03Handler
     }
 }
 
-public partial class CtxNotification04Handler
+internal partial class CtxNotification04Handler
 {
     private static ValueTask Handle(CtxNotification04 notification, ContextPadService service)
     {
@@ -237,7 +237,7 @@ public partial class CtxNotification04Handler
     }
 }
 
-public partial class CtxNotification05Handler
+internal partial class CtxNotification05Handler
 {
     private static ValueTask Handle(CtxNotification05 notification, ContextPadService service)
     {
@@ -246,7 +246,7 @@ public partial class CtxNotification05Handler
     }
 }
 
-public partial class CtxNotification06Handler
+internal partial class CtxNotification06Handler
 {
     private static ValueTask Handle(CtxNotification06 notification, ContextPadService service)
     {
@@ -255,7 +255,7 @@ public partial class CtxNotification06Handler
     }
 }
 
-public partial class CtxNotification07Handler
+internal partial class CtxNotification07Handler
 {
     private static ValueTask Handle(CtxNotification07 notification, ContextPadService service)
     {
@@ -264,7 +264,7 @@ public partial class CtxNotification07Handler
     }
 }
 
-public partial class CtxNotification08Handler
+internal partial class CtxNotification08Handler
 {
     private static ValueTask Handle(CtxNotification08 notification, ContextPadService service)
     {
@@ -273,7 +273,7 @@ public partial class CtxNotification08Handler
     }
 }
 
-public partial class CtxNotification09Handler
+internal partial class CtxNotification09Handler
 {
     private static ValueTask Handle(CtxNotification09 notification, ContextPadService service)
     {
@@ -282,7 +282,7 @@ public partial class CtxNotification09Handler
     }
 }
 
-public partial class CtxNotification10Handler
+internal partial class CtxNotification10Handler
 {
     private static ValueTask Handle(CtxNotification10 notification, ContextPadService service)
     {
@@ -291,7 +291,7 @@ public partial class CtxNotification10Handler
     }
 }
 
-public partial class CtxNotification11Handler
+internal partial class CtxNotification11Handler
 {
     private static ValueTask Handle(CtxNotification11 notification, ContextPadService service)
     {
@@ -300,7 +300,7 @@ public partial class CtxNotification11Handler
     }
 }
 
-public partial class CtxNotification12Handler
+internal partial class CtxNotification12Handler
 {
     private static ValueTask Handle(CtxNotification12 notification, ContextPadService service)
     {

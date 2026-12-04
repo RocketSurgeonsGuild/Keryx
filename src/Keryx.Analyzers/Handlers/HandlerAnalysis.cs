@@ -1265,7 +1265,7 @@ internal static class HandlerAnalysis
                     Descriptors.InvalidHandlerClass,
                     location,
                     false,
-                    ImmutableDictionary<string, string?>.Empty.Add(Descriptors.MakePublicProperty, "true"),
+                    ImmutableDictionary<string, string?>.Empty.Add(Descriptors.MakeInternalProperty, "true"),
                     typeName,
                     isHandlerClass
                         ? "must be public or internal, not private or protected, because generated code outside the class uses its handler"

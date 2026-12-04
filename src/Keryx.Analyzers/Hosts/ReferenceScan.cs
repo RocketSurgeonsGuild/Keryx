@@ -29,12 +29,16 @@ internal static class ReferenceScan
     ///     2: global behaviors are static behavior classes with <c>[GlobalBehavior]</c> on the class or on a behavior method. 3: the
     ///     referenced-host flag is gone (a host is an MSBuild property, not an assembly attribute). 4: a handler records the static container
     ///     of a generated <c>Invoker</c> (owner decision 70, OQ-100). 5: internal handler classes are kept (a host reaches them through
-    ///     unsafe accessors).
+    ///     unsafe accessors). 6: a handler records the constructor its manifest lists (<c>KeryxHandler.Services</c>) and
+    ///     <c>KeryxHandler.Instance</c> (manifest format 2).
     /// </remarks>
-    public const int ProjectionDataVersion = 5;
+    public const int ProjectionDataVersion = 6;
 
     /// <summary>The newest <c>KeryxManifest.FormatVersion</c> this Keryx reads (ADR 0001, Versioning). A newer one is KRX032.</summary>
-    public const int CurrentFormatVersion = 1;
+    public const int CurrentFormatVersion = 2;
+
+    /// <summary>The first format whose generated members are internal and whose entries list the constructor (<c>KeryxHandler.Services</c>).</summary>
+    public const int InternalMembersFormatVersion = 2;
 
     /// <summary>The <c>KeryxHandler.Kind</c> values a host understands.</summary>
     private const int MaxHandlerKind = (int)HandlerKind.Notification;
@@ -247,6 +251,10 @@ internal static class ReferenceScan
         var behaviors = ImmutableArray.CreateBuilder<KeryxTypeReference>();
         var order = 0;
         var staticInvoker = false;
+        var instance = false;
+        var serviceTypes = ImmutableArray<TypedConstant>.Empty;
+        var serviceKeys = ImmutableArray<TypedConstant>.Empty;
+        var serviceDefaults = ImmutableArray<TypedConstant>.Empty;
         foreach (var argument in attribute.NamedArguments)
         {
             switch (argument.Key)
@@ -267,9 +275,38 @@ internal static class ReferenceScan
                 case "StaticInvoker" when argument.Value.Value is bool value:
                     staticInvoker = value;
                     break;
+                case "Instance" when argument.Value.Value is bool value:
+                    instance = value;
+                    break;
+                case "Services" when argument.Value is { Kind: TypedConstantKind.Array, IsNull: false }:
+                    serviceTypes = argument.Value.Values;
+                    break;
+                case "ServiceKeys" when argument.Value is { Kind: TypedConstantKind.Array, IsNull: false }:
+                    serviceKeys = argument.Value.Values;
+                    break;
+                case "ServiceDefaults" when argument.Value is { Kind: TypedConstantKind.Array, IsNull: false }:
+                    serviceDefaults = argument.Value.Values;
+                    break;
                 default:
                     break;
             }
+        }
+
+        var services = ImmutableArray.CreateBuilder<ReferencedServiceModel>(serviceTypes.Length);
+        for (var i = 0; i < serviceTypes.Length; i++)
+        {
+            if (serviceTypes[i].Value is not ITypeSymbol serviceType)
+            {
+                return null;
+            }
+
+            services.Add(
+                new(
+                    Reference(serviceType),
+                    i < serviceKeys.Length ? serviceKeys[i].Value as string : null,
+                    i < serviceDefaults.Length ? serviceDefaults[i].Value as string : null
+                )
+            );
         }
 
         return new(
@@ -279,7 +316,9 @@ internal static class ReferenceScan
             behaviors.ToImmutable(),
             order,
             staticInvoker,
-            HandlerAnalysis.IsStaticContainerInvoker(type) ? Reference(type.ContainingType) : null
+            HandlerAnalysis.IsStaticContainerInvoker(type) ? Reference(type.ContainingType) : null,
+            services.ToImmutable(),
+            instance
         );
     }
 
