@@ -789,7 +789,7 @@ public class HandlerGeneratorTests : GeneratorTest
     }
 
     [Test]
-    public async Task Should_Skip_Handlers_That_Are_Not_Public_Outside_A_Host(CancellationToken cancellationToken)
+    public async Task Should_Generate_Internal_Handlers_And_Skip_Internal_Signatures_Outside_A_Host(CancellationToken cancellationToken)
     {
         var result = await Generate(
             """

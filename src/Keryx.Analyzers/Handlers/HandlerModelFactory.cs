@@ -95,7 +95,7 @@ internal static class HandlerModelFactory
             parameters.MoveToImmutable(),
             signature.Kind == HandlerKind.Notification ? ImmutableArray<string>.Empty : Behaviors(method, symbols),
             signature.Kind == HandlerKind.Notification ? Order(method, symbols) : 0,
-            !issues.HasOutsideHostErrors && classAccess == AccessLevel.Public && signatureAccess == AccessLevel.Public,
+            !issues.HasOutsideHostErrors && classAccess != AccessLevel.Restricted && signatureAccess == AccessLevel.Public,
             classAccess,
             signatureAccess,
             !method.IsStatic,

@@ -35,7 +35,7 @@ internal static class HandlerEmitter
     ///     The source of the handler class's generated half, or <see langword="null" /> when nothing may be generated for it in this
     ///     compilation.
     /// </summary>
-    public static SourceText? Emit(HandlerModel model, bool isHost)
+    public static SourceText? Emit(HandlerModel model, bool isHost, string? marker = null)
     {
         // In a host, generated code outside the class must reach the class and every type its members mention (OQ-24, OQ-29), and the
         // constructor of an instance handler class, which its pipeline context calls.
@@ -49,7 +49,7 @@ internal static class HandlerEmitter
         // handler stays out of the manifest with the host's other internal handlers, as does an instance handler class whose constructor
         // a referencing host could not call (OQ-103).
         var memberAccess = model.SignatureAccess == AccessLevel.Public ? "public" : "internal";
-        var inManifest = model.InManifest;
+        var inManifest = model.InManifest(isHost);
 
         var writer = new CodeWriter(capacity: 2048);
         if (model.Namespace is { } ns)
@@ -73,16 +73,16 @@ internal static class HandlerEmitter
 
         if (model.HasInvokerClass)
         {
-            WriteInvokerClass(writer, model, memberAccess, inManifest);
+            WriteInvokerClass(writer, model, memberAccess, inManifest, marker);
         }
         else
         {
-            WriteMembers(writer, model, memberAccess);
+            WriteMembers(writer, model, memberAccess, marker);
         }
 
         if (isHost)
         {
-            WriteStaticEntry(writer, model);
+            WriteStaticEntry(writer, model, marker);
         }
 
         for (var i = 0; i < model.Types.Count; i++)
@@ -154,7 +154,7 @@ internal static class HandlerEmitter
     ///     handler, then the invoker. A non-static class keeps them on itself (owner decision 71). An instance handler class gets the instance
     ///     invoker only: its services are its own constructor's (owner decision 72), so it has no injected parameters.
     /// </summary>
-    private static void WriteMembers(CodeWriter writer, HandlerModel model, string memberAccess)
+    private static void WriteMembers(CodeWriter writer, HandlerModel model, string memberAccess, string? marker)
     {
         var injected = Injected(model);
         foreach (var parameter in injected)
@@ -169,12 +169,14 @@ internal static class HandlerEmitter
             writer.Member();
             writer.Documentation("<summary>Creates the handler with the services its handler method injects.</summary>");
             writer.Line(CodeWriter.GeneratedCodeAttribute);
+            Marker(writer, marker);
             WriteConstructor(writer, memberAccess + " " + model.Types[^1].Name, injected);
         }
 
         writer.Member();
         writer.Documentation("<summary>Runs the handler only. No behaviors run.</summary>");
         writer.Line(CodeWriter.GeneratedCodeAttribute);
+        Marker(writer, marker);
         WriteInvoker(
             writer,
             model,
@@ -188,7 +190,7 @@ internal static class HandlerEmitter
     ///     with <c>[GeneratedCode]</c> at type level, holding the fields, the constructor and the instance <c>InvokeAsync</c>, and carrying
     ///     the manifest entry. <c>InvokeAsync</c> calls the container's private handler method, which a nested class can reach.
     /// </summary>
-    private static void WriteInvokerClass(CodeWriter writer, HandlerModel model, string memberAccess, bool inManifest)
+    private static void WriteInvokerClass(CodeWriter writer, HandlerModel model, string memberAccess, bool inManifest, string? marker)
     {
         var injected = Injected(model);
         writer.Member();
@@ -209,10 +211,12 @@ internal static class HandlerEmitter
 
         writer.Member();
         writer.Documentation("<summary>Creates the invoker with the services the handler method injects.</summary>");
+        Marker(writer, marker);
         WriteConstructor(writer, memberAccess + " " + HandlerAnalysis.InvokerClassName, injected);
 
         writer.Member();
         writer.Documentation("<summary>Runs the handler only. No behaviors run.</summary>");
+        Marker(writer, marker);
         WriteInvoker(
             writer,
             model,
@@ -244,7 +248,7 @@ internal static class HandlerEmitter
     ///     pipelines hold the services and call it, so they never construct the handler class or the <c>Invoker</c> (owner decision 44). It
     ///     is internal: only the host's own generated code calls it, and referenced handlers keep their public constructor and InvokeAsync.
     /// </summary>
-    private static void WriteStaticEntry(CodeWriter writer, HandlerModel model)
+    private static void WriteStaticEntry(CodeWriter writer, HandlerModel model, string? marker)
     {
         var injected = Injected(model);
         if (injected.Length == 0)
@@ -266,12 +270,44 @@ internal static class HandlerEmitter
             "</summary>"
         );
         writer.Line(CodeWriter.GeneratedCodeAttribute);
+        Marker(writer, marker);
         WriteInvoker(
             writer,
             model,
             $"internal static {InvokerReturnType(model)} {HandlerAnalysis.StaticEntryName}({model.MessageType} {MessageName(model)}{parameters}, {CancellationToken} cancellationToken)",
             Invocation(model, "")
         );
+    }
+
+    /// <summary>
+    ///     <c>[Experimental("KRX050")]</c>, on every member Keryx generates into a handler class (the constructor, <c>InvokeAsync</c>, the
+    ///     constructor and <c>InvokeAsync</c> of a static container's <c>Invoker</c>, and a host's static entry): they are for a host's
+    ///     generated code, which suppresses the diagnostic, so any other use of them is the error KRX050. The <c>Invoker</c> class itself is
+    ///     not marked: <c>ExcludeHandler(typeof(C.Invoker))</c> names it (OQ-100). <see langword="null" /> when the compilation has no
+    ///     <c>System.Diagnostics.CodeAnalysis.ExperimentalAttribute</c> it can use (before .NET 8); the attribute's <c>Message</c> is .NET 10's.
+    /// </summary>
+    public static string? ExperimentalMarker(Microsoft.CodeAnalysis.Compilation compilation)
+    {
+        if (compilation.GetTypeByMetadataName("System.Diagnostics.CodeAnalysis.ExperimentalAttribute") is not { } attribute
+         || !compilation.IsSymbolAccessibleWithin(attribute, compilation.Assembly))
+        {
+            return null;
+        }
+
+        var message = attribute.GetMembers("Message").Length > 0 ? ", Message = \"" + ExperimentalMessage + "\"" : "";
+        return "[global::System.Diagnostics.CodeAnalysis.Experimental(\"" + HandlerAnalysis.GeneratedMemberDiagnosticId + "\"" + message + ")]";
+    }
+
+    /// <summary>The message of KRX050 where <c>[Experimental]</c> takes one.</summary>
+    public const string ExperimentalMessage =
+        "This member is generated by Keryx for a host's generated code. Send the request, or publish the notification, through the mediator instead.";
+
+    private static void Marker(CodeWriter writer, string? marker)
+    {
+        if (marker is not null)
+        {
+            writer.Line(marker);
+        }
     }
 
     private static ParameterModel[] Injected(HandlerModel model) => [.. model.Parameters.Where(static p => p.Role == ParameterRole.Injected)];

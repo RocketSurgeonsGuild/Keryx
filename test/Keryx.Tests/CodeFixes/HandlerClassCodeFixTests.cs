@@ -36,7 +36,7 @@ public class HandlerClassCodeFixTests : CodeFixTest
     }
 
     [Test]
-    public async Task Should_Make_The_Handler_Class_Public_Outside_A_Host(CancellationToken cancellationToken)
+    public async Task Should_Make_A_Private_Handler_Class_Public(CancellationToken cancellationToken)
     {
         var result = await FixAsync<HandlerAnalyzer, HandlerClassCodeFixProvider>(
             """
@@ -46,16 +46,21 @@ public class HandlerClassCodeFixTests : CodeFixTest
 
             public sealed record Command : IRequest<int>;
 
-            partial class CommandHandler
-            {
-                private static int Handle(Command request) => 1;
-            }
+            public sealed record Other : IRequest<int>;
 
-            internal static partial class Container
+            public static partial class Container
             {
-                public static partial class Nested
+                private static partial class Nested
                 {
                     private static int Handle(Command request) => 1;
+                }
+
+                private partial class Middle
+                {
+                    public static partial class Inner
+                    {
+                        private static int Handle(Other request) => 1;
+                    }
                 }
             }
             """,

@@ -73,6 +73,14 @@
         <ProjectReference Include="..\benchmark-subjects\Keryx.Benchmarks.HandlerShapes.KeryxHost\Keryx.Benchmarks.HandlerShapes.KeryxHost.csproj" />
     </ItemGroup>
     <!--
+        The referenced-handler-shape subjects: a handler library with public and internal handler classes, and a Keryx host over it that
+        reaches the internal ones through unsafe accessors (Comparison/ReferencedShapeBenchmarks.cs).
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\benchmark-subjects\Keryx.Benchmarks.ReferencedShapes.Handlers\Keryx.Benchmarks.ReferencedShapes.Handlers.csproj" />
+        <ProjectReference Include="..\benchmark-subjects\Keryx.Benchmarks.ReferencedShapes.KeryxHost\Keryx.Benchmarks.ReferencedShapes.KeryxHost.csproj" />
+    </ItemGroup>
+    <!--
         The dispatch-scaling subjects (owner decision 54; 100 dropped by decision 68): 20, 50 and 1,000 request types, one project per library
         and size, referenced from DispatchScaleSubjects.props, which test/benchmark-subjects/GenerateDispatchScale.cs writes with them.
     -->

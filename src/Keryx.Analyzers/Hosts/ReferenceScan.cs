@@ -28,9 +28,10 @@ internal static class ReferenceScan
     /// <remarks>
     ///     2: global behaviors are static behavior classes with <c>[GlobalBehavior]</c> on the class or on a behavior method. 3: the
     ///     referenced-host flag is gone (a host is an MSBuild property, not an assembly attribute). 4: a handler records the static container
-    ///     of a generated <c>Invoker</c> (owner decision 70, OQ-100).
+    ///     of a generated <c>Invoker</c> (owner decision 70, OQ-100). 5: internal handler classes are kept (a host reaches them through
+    ///     unsafe accessors).
     /// </remarks>
-    public const int ProjectionDataVersion = 4;
+    public const int ProjectionDataVersion = 5;
 
     /// <summary>The newest <c>KeryxManifest.FormatVersion</c> this Keryx reads (ADR 0001, Versioning). A newer one is KRX032.</summary>
     public const int CurrentFormatVersion = 1;
@@ -153,8 +154,10 @@ internal static class ReferenceScan
         var handlers = ImmutableArray.CreateBuilder<ReferencedHandlerModel>();
         foreach (var scanned in handlerTypes)
         {
-            if (scanned.IsAccessible
-             && ScanSymbolNames.FindType(assembly, scanned.MetadataName) is { } type
+            // An internal handler class is kept whether or not this compilation can name it (the projection is cached per assembly, and
+            // InternalsVisibleTo differs per host): the composition reaches one it cannot name through unsafe accessors.
+            if (ScanSymbolNames.FindType(assembly, scanned.MetadataName) is { } type
+             && ( scanned.IsAccessible || TypeAccessibility.OfDeclaration(type) != AccessLevel.Restricted )
              && type.GetAttributes().FirstOrDefault(a => KeryxSymbols.IsAttribute(a, symbols.KeryxHandlerAttribute)) is { } attribute
              && Handler(type, attribute) is { } handler)
             {

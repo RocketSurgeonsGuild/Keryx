@@ -480,12 +480,16 @@ internal static class HostComposer
 
         /// <summary>
         ///     The type a manifest names, or <see langword="null" /> after reporting KRX034 when it does not resolve, or is not accessible from
-        ///     the host.
+        ///     the host. A handler class (<paramref name="handlerClass" />) need not be accessible when it is internal: generated code reaches
+        ///     it through unsafe accessors (<see cref="HostHandlerModel.AccessorType" />).
         /// </summary>
-        public INamedTypeSymbol? Resolve(KeryxTypeReference reference, string manifestAssembly)
+        public INamedTypeSymbol? Resolve(KeryxTypeReference reference, string manifestAssembly, bool handlerClass = false)
         {
             var type = _resolver.Resolve(reference.ToTypeReference());
-            if (type is not null && !ContainsError(type) && Compilation.IsSymbolAccessibleWithin(type.OriginalDefinition, Compilation.Assembly))
+            if (type is not null
+             && !ContainsError(type)
+             && ( Compilation.IsSymbolAccessibleWithin(type.OriginalDefinition, Compilation.Assembly)
+                 || ( handlerClass && TypeAccessibility.OfDeclaration(type.OriginalDefinition) != AccessLevel.Restricted ) ))
             {
                 return type;
             }
@@ -536,7 +540,7 @@ internal static class HostComposer
         /// </summary>
         public ResolvedHandler? Resolve(ReferencedHandlerModel handler, string manifestAssembly, out ITypeSymbol? target)
         {
-            var handlerClass = Resolve(handler.HandlerClass, manifestAssembly);
+            var handlerClass = Resolve(handler.HandlerClass, manifestAssembly, handlerClass: true);
             target = handler.TargetType is { } targetType ? Resolve(targetType, manifestAssembly) : null;
             var behaviors = ImmutableArray.CreateBuilder<ITypeSymbol>(handler.Behaviors.Count);
             var resolved = handlerClass is not null && target is not null;
