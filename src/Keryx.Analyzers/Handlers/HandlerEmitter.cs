@@ -11,7 +11,7 @@ namespace Keryx.Analyzers.Handlers;
 internal static class HandlerEmitter
 {
     /// <summary>The manifest format this Keryx writes and reads (ADR 0001, Versioning).</summary>
-    public const int ManifestFormatVersion = 1;
+    public const int ManifestFormatVersion = 2;
 
     /// <summary>The hint name of the assembly manifest. It does not end in <c>.Keryx.g.cs</c>, so no handler class can take it.</summary>
     public const string ManifestHintName = "KeryxManifest.g.cs";
@@ -43,11 +43,11 @@ internal static class HandlerEmitter
             return null;
         }
 
-        // Member accessibility follows the signature alone: a signature that mentions internal types gets internal members, which compile
-        // in a class of any accessibility (a public or protected internal class's public members could not take an internal type). Such a
-        // handler stays out of the manifest with the host's other internal handlers, as does an instance handler class whose constructor
-        // a referencing host could not call (OQ-103).
-        var memberAccess = model.SignatureAccess == AccessLevel.Public ? "public" : "internal";
+        // The generated members are internal whatever the class is: they are for a host's generated code, which is in the same assembly or
+        // reaches them through unsafe accessors, and internal members compile in a class of any accessibility with a signature of any. A
+        // handler whose signature mentions internal types stays out of the manifest with the host's other internal handlers, as does an
+        // instance handler class whose constructor a referencing host could not call (OQ-103).
+        const string memberAccess = "internal";
         var inManifest = model.InManifest(isHost);
 
         var writer = new CodeWriter(capacity: 2048);
@@ -104,8 +104,8 @@ internal static class HandlerEmitter
     /// <summary>
     ///     The handler class's <c>[KeryxHandler]</c> manifest entry. A <c>typeof</c> operand cannot carry a top-level nullable annotation, and
     ///     dropping a nested one (<c>Tag&lt;Ping, string&gt;</c> for a request that responds with <c>string?</c>) breaks a nullable constraint
-    ///     (CS8631), so with behaviors the attribute is written with the nullable context disabled (<c>#nullable disable</c> before it and
-    ///     <c>#nullable enable</c>, not <c>restore</c>, which returns to the project default, disabled for generated code, after it).
+    ///     (CS8631), so with behaviors or services the attribute is written with the nullable context disabled (<c>#nullable disable</c>
+    ///     before it and <c>#nullable enable</c>, not <c>restore</c>, which returns to the project default, disabled for generated code, after it).
     ///     Attribute metadata keeps no annotations anyway.
     /// </summary>
     private static void WriteHandlerAttribute(CodeWriter writer, HandlerModel model)
@@ -136,8 +136,29 @@ internal static class HandlerEmitter
             attribute.Append(", StaticInvoker = true");
         }
 
+        // The constructor a host calls: reference assemblies drop the internal generated members, so the manifest carries its parameters.
+        var services = model.Instance ? [.. model.ConstructorParameters] : Injected(model);
+        if (model.Instance)
+        {
+            attribute.Append(", Instance = true");
+        }
+
+        if (services.Length > 0)
+        {
+            attribute.Append(", Services = new global::System.Type[] { ");
+            for (var i = 0; i < services.Length; i++)
+            {
+                attribute.Append(i == 0 ? "typeof(" : ", typeof(").Append(services[i].TypeOf ?? TypeOfOperand(services[i].Type)).Append(')');
+            }
+
+            attribute.Append(" }");
+        }
+
+        AppendExpressions(attribute, "ServiceKeys", services, static p => p.ServiceKey);
+        AppendExpressions(attribute, "ServiceDefaults", services, static p => p.DefaultValue);
+
         attribute.Append(")]");
-        if (model.Behaviors.Count == 0)
+        if (model.Behaviors.Count == 0 && services.Length == 0)
         {
             writer.Line(attribute.ToString());
             return;
@@ -146,6 +167,26 @@ internal static class HandlerEmitter
         writer.Directive("#nullable disable");
         writer.Line(attribute.ToString());
         writer.Directive("#nullable enable");
+    }
+
+    /// <summary>
+    ///     A <c>string[]</c> manifest argument with one C# expression, or <see langword="null" />, per service; nothing when every one is
+    ///     <see langword="null" />. The nulls need the nullable context disabled, like the <c>typeof</c> operands of behaviors.
+    /// </summary>
+    private static void AppendExpressions(StringBuilder attribute, string name, ParameterModel[] services, Func<ParameterModel, string?> expression)
+    {
+        if (!services.Any(p => expression(p) is not null))
+        {
+            return;
+        }
+
+        attribute.Append(", ").Append(name).Append(" = new string[] { ");
+        for (var i = 0; i < services.Length; i++)
+        {
+            attribute.Append(i == 0 ? "" : ", ").Append(expression(services[i]) is { } text ? Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(text, quote: true) : "null");
+        }
+
+        attribute.Append(" }");
     }
 
     /// <summary>
@@ -245,7 +286,7 @@ internal static class HandlerEmitter
     /// <summary>
     ///     In a host, the static entry of a handler with injected parameters, on the handler class itself (a static container's too): its
     ///     pipelines hold the services and call it, so they never construct the handler class or the <c>Invoker</c> (owner decision 44). It
-    ///     is internal: only the host's own generated code calls it, and referenced handlers keep their public constructor and InvokeAsync.
+    ///     is internal, like every generated member: only the host's own generated code calls it.
     /// </summary>
     private static void WriteStaticEntry(CodeWriter writer, HandlerModel model, string? marker)
     {

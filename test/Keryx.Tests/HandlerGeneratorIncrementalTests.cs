@@ -182,7 +182,7 @@ public class HandlerGeneratorIncrementalTests : GeneratorTest
         // every other handler's output and the manifest stay Cached or Unchanged.
         var first = await GenerateAsync(cancellationToken);
         var before = first.GeneratedSources<HandlerGenerator>();
-        await Assert.That(before[FetchHintName]).Contains("public sealed class Invoker");
+        await Assert.That(before[FetchHintName]).Contains("internal sealed class Invoker");
 
         var second = await first.RerunAsync(
             static compilation => Replace(compilation, ("Query request, IClock clock) => \"fetched\"", "Query request, IClock clock, IServiceProvider services) => \"fetched\"")),

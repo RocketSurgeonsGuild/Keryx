@@ -191,7 +191,8 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(mediator).Contains("global::Orders.Doubling.Handle<Link2>(");
         // A referenced handler with injected parameters is constructed by its pipeline context, never registered (owner decision 42), with
         // the IJournal the context resolved once and shares with the Journaled behavior (owner decision 43).
-        await Assert.That(mediator).Contains("Handler = new global::Orders.CreateOrderHandler(Service0);");
+        await Assert.That(mediator).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Orders.CreateOrderHandler, Orders\")]");
+        await Assert.That(mediator).Matches(@"Handler = __HandlerAccess\d+\.Create\(Service0\);");
         await Assert.That(Source(result, HostEmitter.ServiceCollectionExtensionsHintName)).DoesNotContain("CreateOrderHandler");
     }
 
@@ -227,13 +228,14 @@ public class CrossAssemblyTests : HostTest
         foreach (var hint in (string[])[HostEmitter.MediatorHintName, HostEmitter.ServiceCollectionExtensionsHintName])
         {
             var composed = Source(result, hint);
-            await Assert.That(composed.Replace("global::Orders.CreateOrderHandler.Invoker", "global::Orders.CreateOrderHandler", StringComparison.Ordinal)
-                                      .Replace("global::Orders.AuditEvents.Invoker", "global::Orders.AuditEvents", StringComparison.Ordinal))
+            await Assert.That(composed.Replace("Orders.CreateOrderHandler+Invoker, Orders", "Orders.CreateOrderHandler, Orders", StringComparison.Ordinal)
+                                      .Replace("Orders.AuditEvents+Invoker, Orders", "Orders.AuditEvents, Orders", StringComparison.Ordinal)
+                                      .Replace(".Invoker</c>, a referenced handler class", "</c>, a referenced handler class", StringComparison.Ordinal))
                         .IsEqualTo(Source(classResult, hint));
         }
 
-        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("Handler = new global::Orders.CreateOrderHandler.Invoker(Service0);");
-        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("new global::Orders.AuditEvents.Invoker(");
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Orders.CreateOrderHandler+Invoker, Orders\")]");
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Orders.AuditEvents+Invoker, Orders\")]");
 
         var host = result.Assembly!;
         var journal = Create(host, "Sample.Journal");
@@ -259,6 +261,8 @@ public class CrossAssemblyTests : HostTest
     private const string NamingLibrary = """
         using System.Threading.Tasks;
         using Keryx;
+
+        [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("NamingHost")]
 
         namespace Lib;
 
@@ -342,7 +346,8 @@ public class CrossAssemblyTests : HostTest
     public async Task ExcludeHandler_Names_A_Referenced_Static_Containers_Handler_By_Its_Container_Or_Its_Invoker(CancellationToken cancellationToken)
     {
         // OQ-100: an ExcludeHandler naming a referenced static container or its generated Invoker matches the handler. A notification handler
-        // is excluded either way (no KRX036); a request handler is KRX039 either way and stays.
+        // is excluded either way (no KRX036); a request handler is KRX039 either way and stays. The Invoker is internal, so only a host the
+        // library names in InternalsVisibleTo (NamingHost) can name it; any other host names the container.
         var library = await CompileLibraryAsync("Lib", NamingLibrary, cancellationToken);
         var result = await GenerateAsync(
             """
@@ -354,7 +359,8 @@ public class CrossAssemblyTests : HostTest
             namespace Sample;
             """,
             [library],
-            cancellationToken
+            cancellationToken,
+            projectName: "NamingHost"
         );
 
         // KRX039 is the generator's error; the generated code itself compiles.
@@ -482,7 +488,8 @@ public class CrossAssemblyTests : HostTest
             }
             """,
             [library],
-            cancellationToken
+            cancellationToken,
+            projectName: "NamingHost"
         );
 
         await Assert.That(result.FinalCompilation.GetDiagnostics(cancellationToken).Where(static d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
@@ -562,7 +569,7 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(result.AnalyzerResults[typeof(Analyzers.Diagnostics.HandlerAnalyzer)].Diagnostics.Select(static d => d.Id)).IsEquivalentTo(["KRX023"]);
         await Assert.That(Diagnostics(result).Where(static d => !d.StartsWith("KRX035", StringComparison.Ordinal))).IsEmpty();
         var mediator = Source(result, HostEmitter.MediatorHintName);
-        await Assert.That(mediator).Contains("global::Orders.GetNameHandler.InvokeAsync(");
+        await Assert.That(mediator).Contains("UnsafeAccessorType(\"Orders.GetNameHandler, Orders\")");
         await Assert.That(mediator).DoesNotContain("MyGetName");
     }
 
@@ -581,7 +588,7 @@ public class CrossAssemblyTests : HostTest
                          ]
                      );
         var mediator = Source(result, HostEmitter.MediatorHintName);
-        await Assert.That(mediator).Contains("global::Orders.GetNameHandler.InvokeAsync(");
+        await Assert.That(mediator).Contains("UnsafeAccessorType(\"Orders.GetNameHandler, Orders\")");
         await Assert.That(mediator).Contains("Send(global::Orders.GetName request");
         await Assert.That(mediator).DoesNotContain("MyGetName");
     }
@@ -621,9 +628,9 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(errors.All(static d => d.Descriptor.HelpLinkUri == Analyzers.Diagnostics.Descriptors.HelpLinkBase + "krx039")).IsTrue();
         await AssertComposedAsWithoutAsync(result, without, cancellationToken);
         var mediator = Source(result, HostEmitter.MediatorHintName);
-        await Assert.That(mediator).Contains("global::Orders.GetNameHandler.InvokeAsync(");
+        await Assert.That(mediator).Contains("UnsafeAccessorType(\"Orders.GetNameHandler, Orders\")");
         await Assert.That(mediator).Contains("Send(global::Orders.GetName request");
-        await Assert.That(mediator).Contains("global::Orders.CountdownHandler.InvokeAsync(");
+        await Assert.That(mediator).Contains("UnsafeAccessorType(\"Orders.CountdownHandler, Orders\")");
         await Assert.That(mediator).Contains("Stream(global::Orders.Countdown request");
     }
 
@@ -882,7 +889,7 @@ public class CrossAssemblyTests : HostTest
         // With the base's assembly referenced, the host composes and constructs it.
         var composed = await HostBuilder.WithProjectName("Composed").AddCompilationReferences(library, bases).AddSources(Usings + "namespace Sample;").Build().GenerateAsync(cancellationToken);
         composed.AssertCompilationWasSuccessful();
-        await Assert.That(Source(composed, HostEmitter.MediatorHintName)).Contains("public static readonly global::Lib.GetName.Handler Instance = new global::Lib.GetName.Handler();");
+        await Assert.That(Source(composed, HostEmitter.MediatorHintName)).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.GetName+Handler, Lib\")]");
     }
 
     [Test]
@@ -895,7 +902,7 @@ public class CrossAssemblyTests : HostTest
         // Nothing of the assembly is read, so its request is not reported as unhandled either.
         await Assert.That(Diagnostics(result))
                     .IsEquivalentTo(
-                         ["KRX032: Assembly 'Future' carries a Keryx manifest of format version 2, but the Keryx in this project reads format versions up to 1; upgrade Keryx in this project"]
+                         ["KRX032: Assembly 'Future' carries a Keryx manifest of format version 3, but the Keryx in this project reads format versions up to 2; upgrade Keryx in this project"]
                      );
         await AssertWithoutLocationAsync(HostDiagnostics(result));
     }
@@ -963,7 +970,7 @@ public class CrossAssemblyTests : HostTest
     public async Task A_Test_Host_Constructs_An_App_Hosts_Static_Container_Invoker(CancellationToken cancellationToken)
     {
         // Owner decision 70: the app host's own static container is called through its static entry there, and its Invoker, generated in
-        // every assembly and public, is what the app host's manifest names, so a test host that references the app host constructs the
+        // every assembly and internal, is what the app host's manifest names, so a test host that references the app host constructs the
         // Invoker as it constructs any referenced handler, with the service it resolves. Hidden's handler is public here, so the test host
         // has no KRX030 and compiles.
         var app = await CompileLibraryAsync(
@@ -972,7 +979,7 @@ public class CrossAssemblyTests : HostTest
             cancellationToken,
             kind: LibraryKind.Host
         );
-        await Assert.That(app.Assembly!.GetType("App.Answered+Invoker", throwOnError: true)!.IsNestedPublic).IsTrue();
+        await Assert.That(app.Assembly!.GetType("App.Answered+Invoker", throwOnError: true)!.IsNestedAssembly).IsTrue();
 
         var result = await HostBuilder.AddCompilationReferences(app)
                                       .AddSources(Usings + "namespace Sample;\n\npublic sealed class Answer : App.IAnswer { public int Value => 42; }\n")
@@ -981,7 +988,7 @@ public class CrossAssemblyTests : HostTest
         result.AssertCompilationWasSuccessful();
 
         var mediator = Source(result, HostEmitter.MediatorHintName);
-        await Assert.That(mediator).Contains("new global::App.Answered.Invoker(");
+        await Assert.That(mediator).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"App.Answered+Invoker, App\")]");
         await Assert.That(mediator).DoesNotContain("global::App.Answered.__keryx_InvokeAsync");
 
         var host = result.Assembly!;
@@ -1527,8 +1534,9 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(ErrorIds(result)).IsEmpty();
         await Assert.That(Diagnostics(result)).IsEmpty();
         var mediator = Source(result, HostEmitter.MediatorHintName);
-        await Assert.That(mediator).Contains("public global::Lib.PingedHandler? Handler0;");
-        await Assert.That(mediator).Contains("Handler = new global::Lib.PingHandler(");
+        await Assert.That(mediator).Contains("public object? Handler0;");
+        await Assert.That(mediator).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.PingHandler, Lib\")]");
+        await Assert.That(mediator).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.PingedHandler, Lib\")]");
         await Assert.That(mediator).Contains("__disposer.Set(Handler);");
         await Assert.That(mediator).Contains("__disposer.Set(handler);");
         await Assert.That(mediator).Contains("internal sealed class __KeryxHandlerDisposer : global::System.IDisposable, global::System.IAsyncDisposable");
@@ -1630,7 +1638,7 @@ public class CrossAssemblyTests : HostTest
         var diagnostics = HostDiagnostics(result).ToArray();
         await Assert.That(diagnostics.Select(static d => d.GetMessage(CultureInfo.InvariantCulture)))
                     .IsEquivalentTo(["Behavior 'Tagged' does not fit 'NameHandler.Handle': 'GetName' does not satisfy the constraint 'TRequest : ITagged'"]);
-        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("new global::Lib.NameHandler.Invoker(");
+        await Assert.That(Source(result, HostEmitter.MediatorHintName)).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.NameHandler+Invoker, Lib\")]");
     }
 
     [Test]
@@ -1847,13 +1855,13 @@ public class CrossAssemblyTests : HostTest
 
             var file = Path.Combine(directory, "ctp", "Keryx.ctpjson");
             var text = await File.ReadAllTextAsync(file, cancellationToken);
-            await Assert.That(text).Contains("\"formatVersion\":2");
-            await File.WriteAllTextAsync(file, text.Replace("\"formatVersion\":2", "\"formatVersion\":7", StringComparison.Ordinal), cancellationToken);
+            await Assert.That(text).Contains("\"formatVersion\":3");
+            await File.WriteAllTextAsync(file, text.Replace("\"formatVersion\":3", "\"formatVersion\":7", StringComparison.Ordinal), cancellationToken);
 
             var second = await ScanCacheHostAsync("Second", future, directory, cancellationToken, file);
             await Assert.That(second.Select(static d => d.GetMessage(CultureInfo.InvariantCulture)))
                         .IsEquivalentTo(
-                             ["Assembly 'Future' carries a Keryx manifest of format version 7, but the Keryx in this project reads format versions up to 1; upgrade Keryx in this project"]
+                             ["Assembly 'Future' carries a Keryx manifest of format version 7, but the Keryx in this project reads format versions up to 2; upgrade Keryx in this project"]
                          );
         }
         finally
@@ -1879,7 +1887,7 @@ public class CrossAssemblyTests : HostTest
             var file = Path.Combine(directory, "ctp", "Keryx.ctpjson");
             var text = await File.ReadAllTextAsync(file, cancellationToken);
             var stale = System.Text.RegularExpressions.Regex.Replace(
-                text.Replace("\"formatVersion\":2", "\"formatVersion\":7", StringComparison.Ordinal),
+                text.Replace("\"formatVersion\":3", "\"formatVersion\":7", StringComparison.Ordinal),
                 "\"[Vv]ersion\":\\s*" + ReferenceScan.ProjectionDataVersion.ToString(CultureInfo.InvariantCulture) + "\\b",
                 "\"version\":1"
             );
@@ -1890,7 +1898,7 @@ public class CrossAssemblyTests : HostTest
             var second = await ScanCacheHostAsync("Second", future, directory, cancellationToken, file);
             await Assert.That(second.Select(static d => d.GetMessage(CultureInfo.InvariantCulture)))
                         .IsEquivalentTo(
-                             ["Assembly 'Future' carries a Keryx manifest of format version 2, but the Keryx in this project reads format versions up to 1; upgrade Keryx in this project"]
+                             ["Assembly 'Future' carries a Keryx manifest of format version 3, but the Keryx in this project reads format versions up to 2; upgrade Keryx in this project"]
                          );
         }
         finally
@@ -1953,7 +1961,7 @@ public class CrossAssemblyTests : HostTest
         """;
 
     private const string FutureLibrary = """
-        [assembly: Keryx.Internal.KeryxManifest(FormatVersion = 2)]
+        [assembly: Keryx.Internal.KeryxManifest(FormatVersion = 3)]
 
         namespace Future;
 
@@ -1972,10 +1980,12 @@ public class CrossAssemblyTests : HostTest
         GeneratorTestResults[] libraries,
         CancellationToken cancellationToken,
         bool withHandlerAnalyzer = false,
-        bool ownLoadContext = false
+        bool ownLoadContext = false,
+        string? projectName = null
     )
     {
         var builder = ( ownLoadContext ? HostBuilder.WithAssemblyLoadContext(NewLoadContext()) : HostBuilder ).AddCompilationReferences(libraries);
+        builder = projectName is null ? builder : builder.WithProjectName(projectName);
         builder = withHandlerAnalyzer ? builder.WithAnalyzer<Analyzers.Diagnostics.HandlerAnalyzer>() : builder;
         return await builder.AddSources(Usings + host).Build().GenerateAsync(cancellationToken);
     }

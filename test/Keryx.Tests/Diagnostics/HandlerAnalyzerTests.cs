@@ -256,7 +256,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(Ping + source, cancellationToken, host: true);
 
         await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX004"]);
-        await Assert.That(diagnostics[0].Properties.ContainsKey("MakePublic")).IsTrue();
+        await Assert.That(diagnostics[0].Properties.ContainsKey("MakeInternal")).IsTrue();
     }
 
     [Test]
@@ -613,7 +613,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments(false, "public static int Invoker { get; set; }")]
     [Arguments(false, "public static void Invoker() { }")]
     [Arguments(true, "public static void Invoker<T>() { }")]
-    [Arguments(false, "public sealed class Invoker { }")]
+    [Arguments(false, "internal sealed class Invoker { }")]
     [Arguments(true, "public static partial class Invoker { }")]
     public async Task KRX015_Member_Named_Invoker_In_A_Static_Container_That_Injects(bool host, string member, CancellationToken cancellationToken)
     {
@@ -702,7 +702,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
         await Assert.That(Ids(result.AnalyzerResults[typeof(HandlerAnalyzer)].Diagnostics)).IsEmpty();
         result.AssertCompilationWasSuccessful();
         var generated = result.Results[typeof(HandlerGenerator)].SyntaxTrees.Single(static t => Path.GetFileName(t.FilePath).StartsWith("H.", StringComparison.Ordinal)).ToString();
-        await Assert.That(generated).Contains("public sealed class Invoker\n");
+        await Assert.That(generated).Contains("internal sealed class Invoker\n");
     }
 
     /// <summary>

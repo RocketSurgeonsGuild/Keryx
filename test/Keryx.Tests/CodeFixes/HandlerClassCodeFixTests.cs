@@ -36,7 +36,7 @@ public class HandlerClassCodeFixTests : CodeFixTest
     }
 
     [Test]
-    public async Task Should_Make_A_Private_Handler_Class_Public(CancellationToken cancellationToken)
+    public async Task Should_Make_A_Private_Handler_Class_Internal(CancellationToken cancellationToken)
     {
         var result = await FixAsync<HandlerAnalyzer, HandlerClassCodeFixProvider>(
             """

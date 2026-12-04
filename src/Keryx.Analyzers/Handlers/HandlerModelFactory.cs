@@ -58,7 +58,8 @@ internal static class HandlerModelFactory
                     CSharpText.Type(parameter.Type),
                     role,
                     role == ParameterRole.Injected ? ServiceKey(parameter) : null,
-                    role == ParameterRole.Injected ? CSharpText.DefaultValue(parameter) : null
+                    role == ParameterRole.Injected ? CSharpText.DefaultValue(parameter) : null,
+                    role == ParameterRole.Injected ? CSharpText.TypeOf(parameter.Type) : null
                 )
             );
         }
@@ -71,12 +72,23 @@ internal static class HandlerModelFactory
 
         // An instance handler class's constructor is the one Keryx calls (owner decision 74; KRX007 makes sure there is exactly one).
         var constructorAccess = AccessLevel.Public;
+        var constructorParameters = ImmutableArray.CreateBuilder<ParameterModel>();
         if (!method.IsStatic && HandlerAnalysis.InstanceConstructor(handlerClass) is { } constructor)
         {
             constructorAccess = TypeAccessibility.OfDeclaredAccessibility(constructor.DeclaredAccessibility);
             foreach (var parameter in constructor.Parameters)
             {
                 constructorAccess = TypeAccessibility.Min(constructorAccess, TypeAccessibility.Of(parameter.Type));
+                constructorParameters.Add(
+                    new(
+                        parameter.Name,
+                        CSharpText.Type(parameter.Type),
+                        ParameterRole.Injected,
+                        ServiceKey(parameter),
+                        CSharpText.DefaultValue(parameter),
+                        CSharpText.TypeOf(parameter.Type)
+                    )
+                );
             }
         }
 
@@ -99,7 +111,8 @@ internal static class HandlerModelFactory
             classAccess,
             signatureAccess,
             !method.IsStatic,
-            constructorAccess
+            constructorAccess,
+            constructorParameters.ToImmutable()
         );
     }
 

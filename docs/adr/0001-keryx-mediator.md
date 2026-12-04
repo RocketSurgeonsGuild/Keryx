@@ -494,9 +494,10 @@ class is an **instance handler class** (Instance handler classes). The rules bel
 
 - Every type in the containing chain is `partial` (KRX004, with a code fix). No type in the chain is file-local (`file`), because Keryx
   cannot generate the other half of a file-local type from another file (KRX004).
-- The handler class and every containing type are `public` or `internal`. A library's internal handler classes are in its manifest
-  like its public ones, when their signature is public: a referencing host that cannot name the class reaches it through unsafe
-  accessors (Internal handler classes, below). A host's own internal handlers are for its own mediator and are left out of its
+- The handler class and every containing type are `internal` or `public`; `internal` is the default to write, and what KRX004's code
+  fix adds. A library's internal handler classes are in its manifest like its public ones, when their signature is public. The
+  generated members are internal either way, and a referencing host reaches them through unsafe accessors (Internal handler classes,
+  below). A host's own internal handlers are for its own mediator and are left out of its
   manifest. A handler class or containing type narrower than `internal` (`private`, `protected`, `private protected`) is KRX004,
   because generated code outside the class cannot reach it; `protected internal` counts as `internal`. The handler generator skips such
   a handler.
@@ -851,17 +852,23 @@ state, so their constructor services live for the process, as a root-resolved co
 
 ### Internal handler classes
 
-A handler class of an assembly that is not a host may be `internal` (as may the types that contain it), so the projects that reference
-the library see its messages and not their handlers. Everything the host's generated code names stays public: the message, the response,
-the injected parameter types and an instance handler class's constructor with its parameter types (KRX016, OQ-103). The generated
-members keep following the signature (`public` for a public signature), so they are public members of an internal class: a reference
-assembly keeps them, and the host reads the constructor's parameters, `[FromKeyedServices]` keys and default values from it exactly as
-it does for a public class. The manifest entry (`[KeryxHandler]`) is the same, and so is `FormatVersion`.
+The members Keryx generates into a handler class are `internal`, whatever the class is (owner, 2026-12-04): the constructor,
+`InvokeAsync`, a static container's `Invoker` class with its constructor and `InvokeAsync`, and a host's static entry. A handler class
+of an assembly that is not a host may itself be `internal` (as may the types that contain it), so the projects that reference the
+library see its messages and not their handlers. Everything the host's generated code names stays public: the message, the response,
+the injected parameter types and an instance handler class's constructor with its parameter types (KRX016, OQ-103).
+
+A reference assembly, which a project reference compiles against, leaves out the internal members of an assembly that names no
+friend, so a host cannot read the generated constructor from the handler class. The manifest entry carries it instead (manifest
+format 2): `KeryxHandler.Services` lists the parameter types of the constructor the host calls, `ServiceKeys` and `ServiceDefaults`
+their `[FromKeyedServices]` keys and default values as C# expressions (omitted when no parameter has one), and `Instance = true` marks
+an instance handler class, which the host used to tell by the absence of `[GeneratedCode]` on a public constructor. A `typeof` keeps no
+top-level nullable annotation, so the host annotates a reference-type parameter whose default is `null` again.
 
 A host composes such a handler like any referenced handler (owner decisions 42 and 73: constructed by its pipeline context, once per
-scope, or shared, or disposed with the scope). Only how generated code reaches the class differs. When the host's compilation cannot
-name it (`Compilation.IsSymbolAccessibleWithin` is false, so a library that names the host in `[InternalsVisibleTo]` is not affected),
-the host emits one accessor class per handler class and holds the handler as `object`:
+scope, or shared, or disposed with the scope). Only how generated code reaches the class differs. Unless the library names the host in
+`[InternalsVisibleTo]` (`IAssemblySymbol.GivesAccessTo`; such a host names the class and its members directly), the host emits one
+accessor class per referenced handler class, public or internal, and holds the handler as `object`:
 
 ```csharp
 private static class __HandlerAccess0
@@ -882,14 +889,19 @@ A static invoker has no `Create` and a `StaticMethod` accessor called with `null
 targets (KRX031). The runtime binds an accessor at its first call and the call is direct afterwards; NativeAOT resolves it at compile
 time and keeps the target. A member the runtime does not find (the library loaded is not the one the host was built against) is a
 `MissingMethodException` at the handler's first use. The handlers run the same pipelines, share the same context services and count
-the same toward the Performance contract; the Benchmarks section's referenced-handler-shape scenarios measure the accessors against
-`new` and a direct call.
+the same toward the Performance contract; the Benchmarks section's referenced-handler-shape scenarios measure the accessors, and
+measured them against `new` and a direct call while public handler classes still had public members.
+
+A manifest of format 1 (a library built with a Keryx whose generated members were public) is still read: the host takes the
+constructor from the class's one public constructor, calls a public handler class directly and an internal one through accessors.
 
 The generated members of every handler class (the constructor, `InvokeAsync`, an `Invoker`'s constructor and `InvokeAsync`, a host's
 static entry) carry `[Experimental("KRX050")]` where the compilation has the attribute (.NET 8 and later; with .NET 10's `Message`),
 so code that uses one outside generated code is the compiler error KRX050. A host's generated files disable KRX050 in their header
 pragma, beside CS0612 and CS0618; an accessor names no symbol, so it needs nothing. An `Invoker` class itself is not marked, because
-`ExcludeHandler(typeof(C.Invoker))` names it (OQ-100). A test that calls the invoker directly suppresses KRX050.
+`ExcludeHandler(typeof(C.Invoker))` names it (OQ-100): in the container's own assembly, or in a host the library names in
+`[InternalsVisibleTo]`; any other host names the container. A test that calls the invoker directly suppresses KRX050, and one in
+another assembly also needs `[InternalsVisibleTo]`.
 
 ### Injected parameters
 
@@ -1061,7 +1073,7 @@ assemblies), KRX030–KRX039 host-only rules, KRX040–KRX049 attribute placemen
   refactoring between a static `Handle` with injected parameters and an instance handler class ("Use constructor injection", both ways) is
   not offered (open-questions OQ-111).
 - **KRX002**: make the method `private`, keeping it static or instance.
-- **KRX004**: add the missing `partial` modifiers and, for a type narrower than `internal`, `public`.
+- **KRX004**: add the missing `partial` modifiers and, for a type narrower than `internal`, `internal`.
 - **KRX014**: retired with the rule (owner decision 69); its _Remove `static`_ fix is gone.
 - **KRX026**: _Move to the constructor_: removes the parameter from `Handle` and adds it, with its attributes (`[FromKeyedServices]`)
   and default value, to the class's primary constructor, creating one when a non-record class declares no constructor; when the class
@@ -1960,7 +1972,7 @@ Behaviors are not registered: they are static, and the pipeline contexts resolve
 Each assembly that runs the generator carries its manifest **in compiled metadata**, so it works for project references and for NuGet
 packages built elsewhere:
 
-- `[assembly: KeryxManifest(FormatVersion = 1)]`.
+- `[assembly: KeryxManifest(FormatVersion = 2)]`.
 - On every generated handler partial whose signature is public (the class itself is public or, outside a host, internal), one
   type-level attribute; for a static container whose handler injects services, on its generated `Invoker` instead (owner decision 70),
   the class a host constructs:
@@ -2000,7 +2012,9 @@ assemblies strip private members). That is why the generator copies everything t
 **Static containers and instance handlers need no manifest change** (owner decisions 69 to 81). A static container's `Invoker` and an
 instance handler class have the public surface a host already composes for a referenced handler: `[KeryxHandler]` without
 `StaticInvoker`, exactly one public constructor whose parameters carry `[FromKeyedServices]` and defaults, and a public instance
-`InvokeAsync(request, cancellationToken)`. No attribute, attribute property or `FormatVersion` is added. A host classifies a referenced
+`InvokeAsync(request, cancellationToken)`. No attribute, attribute property or `FormatVersion` is added. (Manifest format 2 replaces
+this paragraph: the generated members are internal, the entry lists the constructor and `Instance`; Internal handler classes, above.
+What follows is how a host reads a format 1 manifest.) A host classifies a referenced
 handler class in this order (open-questions OQ-99): `StaticInvoker = true` is a static invoker; otherwise Keryx's `[GeneratedCode]` on
 its public constructor or on the class (an `Invoker`), which reference assemblies keep, makes it a constructed static handler;
 otherwise it is an instance handler class, whose constructor the user wrote. Only the last is treated as an instance handler: built
@@ -2097,7 +2111,10 @@ disposable class in the first two groups is still KRX034, as today.
 
 ### Versioning
 
-- `KeryxManifest.FormatVersion` starts at 1. A host reads every format version up to its own and reports KRX032 for a newer one.
+- `KeryxManifest.FormatVersion` starts at 1 and is 2 since the generated members became internal (2026-12-04): a format 2 entry
+  lists the constructor the host calls (`Services`, `ServiceKeys`, `ServiceDefaults`) and `Instance`, because a host can no longer read
+  them from the class. A host reads every format version up to its own (a format 1 library's public members directly) and reports
+  KRX032 for a newer one, so a host on an older Keryx reports KRX032 for a format 2 library; upgrading Keryx in the host fixes it.
 - Static containers and instance handler classes keep `FormatVersion` at 1 (owner decisions 69 to 81): what they put in metadata is a
   shape every Keryx host already composes, so an older host composes a newer library's `Invoker` or instance handler as a referenced
   handler, built in the context's constructor and never disposed or shared. So in an older host a referenced notification instance
@@ -2565,8 +2582,10 @@ CI publishes the sample host with `PublishAot=true`, treats every IL2xxx/IL3xxx 
 
 - **Handler interface (`IRequestHandler<,>`):** rejected. It forces a public instance method and hides which methods are handlers from the
   analyzer.
-- **`[UnsafeAccessor]` for private handlers:** rejected in favor of generated public partials, which work everywhere including AOT and
-  across assemblies.
+- **`[UnsafeAccessor]` for private handlers:** rejected at first in favor of generated public partials, which work everywhere
+  including AOT and across assemblies. Since .NET 10's `[UnsafeAccessorType]` a host reaches the internal generated members of
+  referenced handler classes through accessors (Internal handler classes); the `Handle` method itself is still called by generated
+  code in its own class.
 - **Delegate-chain pipeline:** rejected because it allocates per call.
 - **Typed next delegates** (a `delegate ValueTask<TResponse> RequestNext<TResponse>(CancellationToken)`, and its stream and
   notification counterparts, passed to the behavior method in place of the `TNext : struct, INext<TResponse>` type parameter):

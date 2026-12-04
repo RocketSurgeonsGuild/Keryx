@@ -269,6 +269,7 @@ internal static class HostModelFactory
         ImmutableArray<ITypeSymbol> attached,
         int order,
         bool staticInvoker,
+        ReferencedConstructor? manifestConstructor,
         BehaviorCatalog catalog,
         out string? problem
     )
@@ -290,7 +291,24 @@ internal static class HostModelFactory
         var services = ImmutableArray.CreateBuilder<ServiceParameterModel>();
         var shared = false;
         var instance = false;
-        if (!staticInvoker)
+        if (manifestConstructor is not null)
+        {
+            // Manifest format 2: the constructor the manifest lists. A typeof operand keeps no top-level nullable annotation, so an optional
+            // reference type (a null default) is annotated again for the generated code that passes it.
+            if (!staticInvoker)
+            {
+                services.AddRange(
+                    manifestConstructor.Parameters.Select(static p => Service(
+                            p is { Default: "null", Type.IsReferenceType: true } ? p.Type.WithNullableAnnotation(NullableAnnotation.Annotated) : p.Type,
+                            p.Key,
+                            p.Default
+                        )
+                    )
+                );
+                instance = manifestConstructor.Instance;
+            }
+        }
+        else if (!staticInvoker)
         {
             if (handlerClass.InstanceConstructors.Where(static c => c.DeclaredAccessibility == Accessibility.Public).ToArray() is not [var constructor])
             {
@@ -347,17 +365,19 @@ internal static class HostModelFactory
             Instance: instance,
             Disposable: instance && disposable,
             AsyncDisposable: instance && asyncDisposable,
-            AccessorType: AccessorType(handlerClass, catalog.Compilation)
+            AccessorType: AccessorType(handlerClass, catalog.Compilation, internalMembers: manifestConstructor is not null)
         );
     }
 
     /// <summary>
-    ///     The assembly-qualified runtime name of a referenced handler class the host's generated code cannot name (an internal class of an
-    ///     assembly that does not give the host <c>InternalsVisibleTo</c>), for <c>[UnsafeAccessorType]</c>; <see langword="null" /> when the
-    ///     host can name the class.
+    ///     The assembly-qualified runtime name of a referenced handler class whose generated members the host's generated code cannot name,
+    ///     for <c>[UnsafeAccessorType]</c>: with <paramref name="internalMembers" /> (manifest format 2) any class of an assembly that does
+    ///     not give the host <c>InternalsVisibleTo</c>, otherwise (format 1, public members) a class the host cannot name.
+    ///     <see langword="null" /> when the host names the class and its members directly.
     /// </summary>
-    public static string? AccessorType(INamedTypeSymbol handlerClass, Compilation compilation) =>
+    public static string? AccessorType(INamedTypeSymbol handlerClass, Compilation compilation, bool internalMembers) =>
         compilation.IsSymbolAccessibleWithin(handlerClass, compilation.Assembly)
+     && ( !internalMembers || handlerClass.ContainingAssembly.GivesAccessTo(compilation.Assembly) )
             ? null
             : ScanSymbolNames.GetFullMetadataName(handlerClass) + ", " + ( handlerClass.ContainingAssembly?.Identity.Name ?? "" );
 
@@ -472,3 +492,16 @@ internal static class HostModelFactory
         );
     }
 }
+
+/// <summary>
+///     The constructor a format 2 manifest lists for a referenced handler (<c>KeryxHandler.Services</c>), resolved in the host's compilation.
+/// </summary>
+/// <param name="Parameters">Its parameters, in order. Empty for a static invoker.</param>
+/// <param name="Instance"><c>KeryxHandler.Instance</c>: the class is an instance handler class.</param>
+internal sealed record ReferencedConstructor(ImmutableArray<ReferencedConstructorParameter> Parameters, bool Instance);
+
+/// <summary>One parameter of a <see cref="ReferencedConstructor" />.</summary>
+/// <param name="Type">The parameter type.</param>
+/// <param name="Key">The <c>[FromKeyedServices]</c> key as a C# expression, or <see langword="null" />.</param>
+/// <param name="Default">The default value as a C# expression, or <see langword="null" /> when the service is required.</param>
+internal sealed record ReferencedConstructorParameter(ITypeSymbol Type, string? Key, string? Default);

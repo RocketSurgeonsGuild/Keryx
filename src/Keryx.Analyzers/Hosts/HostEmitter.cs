@@ -1055,10 +1055,10 @@ internal static partial class HostEmitter
         resolution.Add($"{field} = {creation.Append(')')};");
     }
 
-    /// <summary>The type generated code holds a handler as: its class, or <c>object</c> for one it cannot name (<see cref="HostHandlerModel.AccessorType" />).</summary>
+    /// <summary>The type generated code holds a handler as: its class, or <c>object</c> for one whose generated members it cannot name (<see cref="HostHandlerModel.AccessorType" />).</summary>
     private static string HandlerType(HostHandlerModel handler) => handler.AccessorType is null ? handler.HandlerClass : "object";
 
-    /// <summary>The start of a handler's construction, before the argument list: <c>new H</c>, or the constructor accessor of a class generated code cannot name.</summary>
+    /// <summary>The start of a handler's construction, before the argument list: <c>new H</c>, or the constructor accessor of a class whose constructor generated code cannot name.</summary>
     private static string HandlerCreation(HostHandlerModel handler) =>
         handler.AccessorType is null ? "new " + handler.HandlerClass : HandlerAccessName(handler.AccessorIndex) + "." + AccessorCreateName;
 
@@ -1073,9 +1073,9 @@ internal static partial class HostEmitter
     private const string UnsafeAccessorType = "global::System.Runtime.CompilerServices.UnsafeAccessorType";
 
     /// <summary>
-    ///     The accessor classes of the referenced handler classes generated code cannot name (internal classes of assemblies that do not give
-    ///     the host <c>InternalsVisibleTo</c>): one <c>private static class</c> per handler class with <c>[UnsafeAccessor]</c> methods the
-    ///     runtime binds to the class's public members, the constructor (unless its invoker is static) and <c>InvokeAsync</c>. The class is
+    ///     The accessor classes of the referenced handler classes whose generated members generated code cannot name (they are internal,
+    ///     in assemblies that do not give the host <c>InternalsVisibleTo</c>): one <c>private static class</c> per handler class with
+    ///     <c>[UnsafeAccessor]</c> methods the runtime binds to the class's members, the constructor (unless its invoker is static) and <c>InvokeAsync</c>. The class is
     ///     named by <c>[UnsafeAccessorType]</c> and held as <c>object</c>; a call through an accessor is a direct call, without reflection, and
     ///     Native AOT and trimming keep its target. A member the runtime does not find (the assembly loaded at run time is not the one the
     ///     host was built against) is a <c>MissingMethodException</c> at the handler's first use.
@@ -1088,7 +1088,7 @@ internal static partial class HostEmitter
             var type = Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(handler.AccessorType!, quote: true);
             writer.Member();
             writer.Documentation(
-                $"<summary>The unsafe accessors of <c>{Display(handler.HandlerClass)}</c>, a referenced handler class this assembly cannot name.</summary>"
+                $"<summary>The unsafe accessors of <c>{Display(handler.HandlerClass)}</c>, a referenced handler class whose internal members this assembly cannot name.</summary>"
             );
             writer.Line($"private static class {HandlerAccessName(i)}");
             writer.Open();

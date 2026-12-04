@@ -8,7 +8,8 @@ namespace Keryx.Tests.Hosts;
 /// <summary>
 ///     Internal handler classes of a referenced library: the library's manifest lists them, and a host that cannot name them holds them as
 ///     <c>object</c> and constructs and calls them through <c>[UnsafeAccessor]</c> methods (<c>[UnsafeAccessorType]</c>), in every handler
-///     shape. A host the library names in <c>InternalsVisibleTo</c> names them directly. Also KRX050, the <c>[Experimental]</c> diagnostic
+///     shape, reading each constructor from the manifest (the generated members are internal, and a reference assembly drops them). A host
+///     the library names in <c>InternalsVisibleTo</c> names them directly. Also KRX050, the <c>[Experimental]</c> diagnostic
 ///     of the members Keryx generates into handler classes.
 /// </summary>
 [Timeout(ModuleInitializer.TestTimeout)]
@@ -208,6 +209,33 @@ public class InternalHandlerTests : HostTest
         await Assert.That(result.Results[typeof(HostGenerator)].Diagnostics).IsEmpty();
         result.AssertCompilationWasSuccessful();
         await VerifyMediator(result);
+    }
+
+    [Test]
+    public async Task A_Host_Composes_From_A_Reference_Assembly_Which_Has_No_Internal_Members(CancellationToken cancellationToken)
+    {
+        // A project reference hands the compiler the library's reference assembly, which drops internal members (the library names no
+        // friend): the generated constructors and InvokeAsync are not there, so the host reads each constructor from the manifest
+        // (KeryxHandler.Services) and generates the same code as against the full assembly.
+        var library = await CompileLibraryAsync("Lib", Library, cancellationToken);
+        using var image = new MemoryStream();
+        var emitted = library.FinalCompilation.Emit(image, options: new(metadataOnly: true, includePrivateMembers: false), cancellationToken: cancellationToken);
+        await Assert.That(emitted.Success).IsTrue();
+
+        var full = await HostBuilder.AddCompilationReferences(library).AddSources(Usings + "namespace Sample;").Build().GenerateAsync(cancellationToken);
+        var result = await HostBuilder.WithAssemblyLoadContext(NewLoadContext())
+                                      .AddReferences(MetadataReference.CreateFromImage(image.ToArray()))
+                                      .AddSources(Usings + "namespace Sample;")
+                                      .Build()
+                                      .GenerateAsync(cancellationToken);
+
+        var handler = result.FinalCompilation.GetTypeByMetadataName("Lib.InjectedHandler")!;
+        await Assert.That(handler.GetMembers("InvokeAsync")).IsEmpty();
+        await Assert.That(handler.InstanceConstructors.Where(static c => !c.IsImplicitlyDeclared)).IsEmpty();
+        await Assert.That(result.Results[typeof(HostGenerator)].Diagnostics).IsEmpty();
+        await Assert.That(result.FinalCompilation.GetDiagnostics(cancellationToken).Where(static d => d.Severity == DiagnosticSeverity.Error)).IsEmpty();
+        await Assert.That(TestSources.HostSource(result, Analyzers.Hosts.HostEmitter.MediatorHintName))
+                    .IsEqualTo(TestSources.HostSource(full, Analyzers.Hosts.HostEmitter.MediatorHintName));
     }
 
     /// <summary>The lines of <see cref="HostTest.Usings" />, which every host source starts with.</summary>
