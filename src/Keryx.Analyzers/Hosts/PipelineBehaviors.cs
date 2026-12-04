@@ -621,7 +621,7 @@ internal static class PipelineBehaviors
     public static BehaviorTarget? Target(HandlerKind kind, ITypeSymbol message, ITypeSymbol? response) =>
         (kind, response) switch
         {
-            (HandlerKind.Request, { } responseType) => new BehaviorTarget(BehaviorKind.Request, message, responseType),
+            (HandlerKind.Request, _) => new BehaviorTarget(BehaviorKind.Request, message, response),
             (HandlerKind.Stream, { } item) => new BehaviorTarget(BehaviorKind.Stream, message, item),
             _ => null,
         };
@@ -656,7 +656,7 @@ internal static class PipelineBehaviors
             CSharpText.Type(type),
             BehaviorOrdering.Operand(type),
             match.Method.Kind,
-            method.Name,
+            match.Method.Name,
             match.TypeArguments.Select(static t => t is null ? "" : CSharpText.Type(t)).ToImmutableArray(),
             match.Method.Roles,
             phase,

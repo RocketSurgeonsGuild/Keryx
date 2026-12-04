@@ -15,7 +15,10 @@ namespace Keryx.Analyzers.Hosts;
 /// <param name="Kind">What the handler handles.</param>
 /// <param name="MessageType">The request, stream request or notification parameter type, fully qualified, without a nullable annotation.</param>
 /// <param name="MessageIsValueType">Whether the message type is a struct (unboxed on the generic path, KRX021).</param>
-/// <param name="ResponseType">The request's <c>TResponse</c> or the stream request's <c>TItem</c>; <see langword="null" /> for a notification.</param>
+/// <param name="ResponseType">
+///     The request's <c>TResponse</c> or the stream request's <c>TItem</c>; <see langword="null" /> for a notification and for a request
+///     with no response (<c>IRequest</c>).
+/// </param>
 /// <param name="StaticInvoker">Whether <c>InvokeAsync</c> is static: the handler has no injected parameters and is never constructed.</param>
 /// <param name="StaticEntry">
 ///     Whether the handler is the host's own and has injected parameters, so the handler generator gives it the static entry

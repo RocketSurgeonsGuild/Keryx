@@ -52,7 +52,7 @@ public class CompilationRuleTests : AnalyzerTest
             [
                 .. TestReferences.Framework,
                 TestReferences.ComponentModel,
-                MetadataReference.CreateFromFile(typeof(Unit).Assembly.Location),
+                MetadataReference.CreateFromFile(typeof(IRequest).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute).Assembly.Location),
             ],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)

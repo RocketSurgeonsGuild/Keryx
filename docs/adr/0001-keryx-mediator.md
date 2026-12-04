@@ -227,6 +227,11 @@ byte for byte unchanged. An instance handler costs a scope 24 B for `TypicalPing
 five, as `HostAllocationTests` pins; these measured values replace the Performance contract's research estimates.
 `[MethodImpl(AggressiveInlining)]` on the instance `InvokeAsync` and `__SendN` was tried and is not generated (Instance handler classes;
 Performance contract; Benchmarks; open-questions, "Benchmarks and allocation pins").
+Amended 2026-12-04 (Keryx issue 6, the owner's decisions of that day): the `Unit` type and `UnitAdapter` are removed. `IRequest` is its
+own interface, not `IRequest<Unit>`; `ISender` has `Send(IRequest)`, which returns a plain `ValueTask`, as every send path of a request
+with no response does; such a request runs request behavior methods whose `next` is the non-generic `INext`; and from an open request
+behavior method with a response Keryx generates that method into the `partial` behavior class, with the new warning KRX028 and its two
+code fixes where it cannot (Behaviors, Requests with no response).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -261,7 +266,7 @@ One NuGet package, **`Keryx`**, contains:
 
 | Assembly                                       | TFM                              | Contents                                                                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Keryx.dll` (`lib/`)                           | `netstandard2.0;net10.0;net11.0` | All public types: interfaces, attributes, `Unit`, `Phase`, exceptions, runtime helpers. `IsAotCompatible` on net10+.                                                                                                                                                                                                                                                      |
+| `Keryx.dll` (`lib/`)                           | `netstandard2.0;net10.0;net11.0` | All public types: interfaces, attributes, `Phase`, exceptions, runtime helpers. `IsAotCompatible` on net10+.                                                                                                                                                                                                                                                              |
 | `Keryx.Analyzers.dll` (`analyzers/dotnet/cs`)  | `netstandard2.0`                 | Incremental generators (`HandlerGenerator`, `HostGenerator`), `DiagnosticAnalyzer`s and `CodeFixProvider`s. References `Microsoft.CodeAnalysis.CSharp`, `Microsoft.CodeAnalysis.CSharp.Workspaces` (code fixes only) and `System.Text.Json` (shipped beside it); `Specular.Scanning.Sources` is compiled in as source (`PrivateAssets=all`). No reference to `Keryx.dll`. |
 | `System.Text.Json.dll` (`analyzers/dotnet/cs`) | `netstandard2.0`                 | Needed at analyzer run time by `Specular.Scanning.Sources` and by the ScanCache JSON context.                                                                                                                                                                                                                                                                             |
 
@@ -350,21 +355,17 @@ All public types live in the `Keryx` namespace. Types used only by generated cod
 ```csharp
 namespace Keryx;
 
-public readonly struct Unit : IEquatable<Unit>, IComparable<Unit>
-{
-    public static readonly Unit Value = default;
-    // Equals, GetHashCode, CompareTo, ==, !=, ToString() => "()"
-}
-
 // Requests are invariant on purpose: generated dispatch reinterprets ValueTask<TExact> as ValueTask<TResponse>.
 public interface IRequest<TResponse> { }
-public interface IRequest : IRequest<Unit> { }
+// A request with no response. Its own interface, not a closing of IRequest<TResponse>: there is no Unit type.
+public interface IRequest { }
 public interface IStreamRequest<TItem> { }
 public interface INotification { }
 
 public interface ISender
 {
     ValueTask<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
+    ValueTask Send(IRequest request, CancellationToken cancellationToken = default);
     IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default);
 }
 
@@ -393,7 +394,7 @@ behavior constraints.
 
 **Requests are sealed.** Every request and stream request class or record is `sealed` (a struct always is): one that is neither sealed
 nor abstract (or closed) is KRX024, with the code fix _Make sealed_. A hierarchy of requests is an abstract or closed request base with
-sealed cases (`abstract record Command : IRequest<Unit>`, `abstract record Query<T> : IRequest<T>`, `closed record Shape : IRequest<int>`),
+sealed cases (`abstract record Command : IRequest`, `abstract record Query<T> : IRequest<T>`, `closed record Shape : IRequest<int>`),
 and each sealed case has its own handler; a handler that takes the base is KRX003. The analyzers build against Roslyn 5.0, which has no
 API for closed types, so a closed type is recognized by its `closed` modifier (the token text) on the declaring syntax, and by the
 `IsClosedTypeAttribute` the compiler writes into metadata for a type from a referenced assembly. The compiler makes a closed type
@@ -429,9 +430,12 @@ sealing irrelevant; the sealed rule returned on 2026-11-26 as KRX024 (owner deci
 **Generic requests** (`GetById<T>`) are not supported in v1 (KRX012). The supported pattern is a generic abstract base plus sealed closed
 subtypes, each with its own handler. Generic _response_ types (`IRequest<List<Order>>`, `IRequest<Result<Order>>`) are fully supported.
 
-**Requests with no response** implement `IRequest`, which is `IRequest<Unit>`. Their handlers may return `ValueTask`, `Task`,
-`ValueTask<Unit>`, `Task<Unit>` or synchronous `void`. Behaviors see `TResponse = Unit`, so one behavior shape covers both cases. Every
-send path, typed overloads included, returns `ValueTask<Unit>` for them.
+**Requests with no response** implement `IRequest`, which is its own interface and not a closing of `IRequest<TResponse>`: Keryx has no
+`Unit` type (amended 2026-12-04; until then `IRequest` was `IRequest<Unit>`). Their handlers return `ValueTask`, `Task` or synchronous
+`void`. Every send path returns a plain `ValueTask` for them: `ISender.Send(IRequest)`, the typed overloads and the interceptors. A type
+that implements `IRequest` and a closing of `IRequest<TResponse>` is KRX011, like one that implements two closings. Their pipelines run
+the request behavior methods whose `next` is the non-generic `INext`, which Keryx generates from an open method with a response
+(Behaviors, Requests with no response).
 
 ## Handlers
 
@@ -462,9 +466,6 @@ design: KRX003 on the method and KRX001 on the request (OQ-101).
 
 A candidate whose method is `static` is a **static handler**; one whose method is an instance method is an **instance handler**, and its
 class is an **instance handler class** (Instance handler classes). The rules below apply to both unless they say otherwise.
-
-A request that implements `IRequest<Unit>` directly counts as an `IRequest`: its handler may also return `ValueTask`, `Task` or
-synchronous `void`.
 
 ### Handler rules
 
@@ -634,11 +635,10 @@ public partial class CreateOrder
 - Return adaptation happens once, in `InvokeAsync`:
     - `Task<T>` → `new ValueTask<T>(task)` (no allocation);
     - synchronous `T` → `new ValueTask<T>(result)`;
-    - synchronous `void` for `IRequest` → call the handler, then return `new ValueTask<Unit>(Unit.Value)` (no allocation);
-    - non-generic `ValueTask`/`Task` for `IRequest` → `ValueTask<Unit>` through `Keryx.Internal.UnitAdapter.ToUnit(...)`, which returns a
-      completed `ValueTask<Unit>` without allocating when the source already completed successfully, and otherwise awaits through an async
-      helper (pooled builder on net10+, plain builder on netstandard2.0);
-    - notification handlers' `Task` → `new ValueTask(task)`.
+    - synchronous `void` for `IRequest` → call the handler, then `return default;` (a completed `ValueTask`, no allocation);
+    - non-generic `ValueTask` for `IRequest` or a notification → returned as it is;
+    - non-generic `Task` for `IRequest` or a notification → `new ValueTask(task)` (no allocation). Keryx generates no async method for
+      any of them (the `UnitAdapter` of the first design is removed with `Unit`).
 - Constructor parameters copy `[FromKeyedServices(key)]` and default values from the handler's parameters, so the host can read them from
   metadata.
 
@@ -722,8 +722,8 @@ public static partial class ShipOrder
     {
         /// <summary>Runs the handler only. No behaviors run.</summary>
         [global::System.CodeDom.Compiler.GeneratedCode("Keryx", "1.0.0")]
-        public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> InvokeAsync(global::ShipOrder.Command request, global::System.Threading.CancellationToken cancellationToken) =>
-            global::Keryx.Internal.UnitAdapter.ToUnit(Handle(request, cancellationToken));
+        public global::System.Threading.Tasks.ValueTask InvokeAsync(global::ShipOrder.Command request, global::System.Threading.CancellationToken cancellationToken) =>
+            Handle(request, cancellationToken);
     }
 }
 ```
@@ -1026,6 +1026,7 @@ assemblies), KRX030–KRX039 host-only rules, KRX040–KRX049 attribute placemen
 | KRX025 | Error                | analyzer                            | A static handler's class implements `IDisposable` or `IAsyncDisposable`, directly or through another interface. Static handlers are stateless and Keryx never disposes their objects; inject the disposable service instead. Reported on the class, in libraries and hosts alike; the handler generator skips the handler. Not reported for an instance handler class, which a host disposes with the scope (owner decision 79).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | KRX026 | Error                | analyzer                            | An instance handler method takes a parameter other than its request or notification and one `CancellationToken` ("Handler 'X.Handler.Handle' is an instance method and injects 'clock'; an instance handler takes its services through its class's constructor"; owner decision 72). Reported on the parameter, but not on one KRX013 already reports for its kind (`ref`, `in`, `out`, `params`); a ref struct or pointer parameter gets KRX026 only (open-questions OQ-108). Reported in libraries and hosts alike; the generators skip the handler. Code fix: _Move to the constructor_.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | KRX027 | Warning              | analyzer                            | An instance handler class has mutable instance state: a non-readonly instance field, a field-like instance event (its backing field), an instance property with a `set` accessor (not `init`), or a primary-constructor parameter that a member body writes (assignment, compound assignment, `??=`, `++`/`--`, a `ref` or `out` argument), declared in the class or in a base class declared in the same compilation (owner decision 77). Static fields and properties are not reported (open-questions OQ-104). A written parameter is found by syntax, conservatively: a write that a same-named parameter, local or member (a base class's too, which the name then binds to) could also mean is not counted, nor one in a field or property initializer outside a lambda, which runs once while the instance is constructed (open-questions OQ-109). One instance serves every call of its pipeline in a scope, concurrent calls included, and a parameterless one the whole process. Reported on the member (on the class, naming the member, for a base class's); the handler is generated as usual. |
+| KRX028 | Warning              | analyzer                            | An open request behavior method with a response (`Handle<TRequest, TResponse, TNext>`) for which Keryx cannot generate the method for requests with no response (Behaviors, Requests with no response): the class or a type that contains it is not `partial` or is file-local, the body uses the response, or both `Handle` and `HandleAsync` are taken. Reported on the method, with the first reason; the behavior then applies only to requests with a response. Not reported when the class declares that method itself, or for a method whose constraints limit it to requests with a response. Code fixes: make the class and its containing types `partial`; write the method into the class, rewritten as far as possible, to finish by hand.                                                                                                                                                                                                                                                                                                                                                      |
 | KRX030 | Error (configurable) | host                                | A **referenced** request or stream request type has no handler anywhere in the composed set: a safety net, since each assembly checks its own requests (KRX001). Covers request types in referenced assemblies (from the scan), including types declared in another host; it catches an internal handler of a referenced host, or a library built with KRX001 suppressed. The host's own request types are KRX001's. Reported without a location (a referenced type has no source location), so its severity is set for the whole host: a global AnalyzerConfig file (`.globalconfig`, `is_global = true`), `<NoWarn>` or `<WarningsAsErrors>`, not a per-file `.editorconfig` section.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | KRX031 | Error                | host                                | A host (`KeryxHost` is `true`) targets a framework older than `net10.0`. `KeryxHost` defaults to `true` only on `net10.0` or newer (Opting in), so this is a project that sets it to `true` itself; the message says to target `net10.0` or newer or stop setting `KeryxHost` to `true`. Reported without a location. The host generator emits nothing there (KRX030 is still reported).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | KRX032 | Error                | host                                | A referenced assembly's manifest has a newer `FormatVersion` than this Keryx understands. The message says to upgrade Keryx in this project.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -1148,12 +1149,15 @@ public static class CheckStock
 }
 ```
 
-Requests with no response are `IRequest<Unit>`, so a request behavior sees `TResponse = Unit` and one shape covers both cases.
+A request with no response (`IRequest`) has no `TResponse`: it runs request behavior methods of a second shape, which Keryx generates
+from the first (Requests with no response, below).
 
 ### Behavior methods
 
 A **behavior method** is a `static` method named `Handle` or `HandleAsync` (equivalent) in a class that carries a kind attribute. The
-user writes it; the host's generated pipeline calls it directly. There is no generated half and no `partial` requirement.
+user writes it; the host's generated pipeline calls it directly. Nothing is generated for it, with one exception: for an open
+request behavior method Keryx generates the method for requests with no response into the class, which is `partial` for that (Requests
+with no response; KRX028).
 
 - **The class** is `static` and not generic, and carries at least one kind attribute. One class may carry several. For each kind
   attribute it carries, it declares exactly one behavior method of that kind.
@@ -1183,7 +1187,7 @@ user writes it; the host's generated pipeline calls it directly. There is no gen
       the annotated type there and checks it with its nullability (see Matching). Further constraints on those type parameters narrow
       where it applies (see Matching); or
     - **fully closed:** generic only in `TNext`. The message parameter is a concrete request, stream request or notification type, and
-      the `next` constraint carries exactly that request's response or item type (`INext<Unit>` for an `IRequest`).
+      the `next` constraint carries exactly that request's response or item type (for an `IRequest`, the non-generic `INext` and a `ValueTask` return type).
 
     A partially open method (some positions open and some closed, or an open position inside a constructed type such as
     `INext<Result<T>>`) is KRX019. Full type-parameter unification is future work.
@@ -1207,6 +1211,66 @@ declared order. The call is a direct static call: no interface, no virtual or ge
 behavior is created once per scope and pipeline, however many behavior methods of the pipeline inject it: they share the context's one
 instance with each other and with the pipeline's handlers (Injected parameters, Shared services in a pipeline context). Nothing is registered in DI for a behavior, so a behavior cannot be
 replaced through DI; exclude it with `ExcludeBehavior` and attach another.
+
+### Requests with no response
+
+Amended 2026-12-04 (Keryx issue 6). An `IRequest` has no response type, so `Handle<TRequest, TResponse, TNext>` cannot be closed over
+it. Its pipeline runs **request behavior methods for requests with no response**: `next` is a method type parameter constrained
+`struct, INext` (the non-generic interface a notification behavior uses), the return type is `ValueTask`, and the method is fully open
+(`Handle<TRequest, TNext>` with `where TRequest : IRequest`, or an interface that derives from it) or closed over one `IRequest` type.
+A `Handle`/`HandleAsync` whose `next` is `INext` is this kind when its message is constrained to (or is) an `IRequest`, and a
+notification behavior method otherwise. A class that carries `[RequestBehavior]` declares at most one method of each of the two shapes,
+and at least one of them (KRX019 otherwise). A closed method over a request with a response whose `next` is `INext`, or the reverse, is
+KRX019.
+
+**Keryx generates the method.** For a behavior class that declares only an open method with a response, the handler generator writes
+the other one into the class, in `{class}.IRequest.Keryx.g.cs`, in the assembly that declares the behavior, so a referencing host finds
+it in metadata like any behavior method. The generated method is the source text of the original with these edits:
+
+- the response type parameter is removed from the type parameter list;
+- a type syntax that names `ValueTask<TResponse>`, `Task<TResponse>`, `INext<TResponse>`, `IRequest<TResponse>`,
+  `ConfiguredValueTaskAwaitable<TResponse>` or `ConfiguredTaskAwaitable<TResponse>` loses its type argument list (the non-generic type is
+  declared next to the generic one, so the name as written still binds), and
+  `[AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]` becomes the non-generic builder;
+- `return await X;` becomes `{ await X; return; }`; `_ = await X;` becomes `await X;`; `return default;`, `return default!;` and
+  `return default(TResponse);` become `return;`;
+- a local whose only uses are `return` statements (`var response = await next.InvokeAsync(ct); ...; return response;`) is dropped: its
+  declaration becomes the `await`, and each `return response;` becomes `return;`.
+
+Everything else is copied as it is, with its trivia: the attributes (so `[BehaviorOrder]`, `[RunsAfter]` and a method-level
+`[GlobalBehavior]` hold for both methods), the modifiers, the parameters and the body. The file repeats the namespaces of the original,
+block or file scoped as written, with their `using` directives and extern aliases, and the partial declarations of the class and the
+types that contain it, and takes the nullable context the method has in its file. The method keeps its name, unless the class already
+declares a method of that name with the copy's arity and parameter count (a notification behavior method written alike, which would
+differ only in its constraints, CS0111): then it takes the other of `Handle`/`HandleAsync`.
+
+**When it cannot (KRX028, warning).** The rewrite is checked with the semantic model of the original: every type syntax and every
+expression whose type mentions the response type parameter must be one of the forms above, a member of a task type that its non-generic
+form also has (`InvokeAsync`, `ConfigureAwait`, `AsTask`, `Preserve`, `WaitAsync`, `IsCompleted` and the like), or `new ValueTask<TResponse>(task)`
+over a `Task<TResponse>`; a generic call must not take the response as a type argument, written or inferred. Anything else uses the
+response (its value, `typeof(TResponse)`, a service typed over it, a lambda that returns it), and Keryx generates nothing. So does a
+class, or a type that contains it, that is not `partial` or is file-local. The method is then reported as KRX028 with the first reason,
+and the behavior applies only to requests with a response. Two code fixes: _make the class partial_ (offered for that reason), and
+_write the method for requests with no response_, which inserts the rewritten text after the original, as far as the rewrite goes, and
+leaves what uses the response for the user to finish (it may not compile until they do; owner decision of 2026-12-04). A hand-written
+method always wins: with one in the class Keryx generates nothing and reports nothing.
+
+**No copy and no diagnostic** for a method whose constraints already limit it to requests with a response: any constraint on the
+response type parameter (`where TResponse : struct`, `class`, `notnull`, a type), or a message constraint other than
+`IRequest<TResponse>` itself that carries the response (`where TRequest : ICommand<TResponse>`). A closed method is never copied.
+
+**In a host.** A generator does not see another generator's output, so the host generator plans the same copy for the behaviors of its
+own source (`BehaviorCopies.Plan`, shared with the handler generator, the analyzer and the code fix) and calls the method by the name
+and type arguments the handler generator gives it; for a referenced behavior it reads the generated method from metadata. Matching
+(below) checks an open method for requests with no response against the message constraints alone; for a planned copy it reads
+`IRequest<TResponse>` in the source method's constraints as `IRequest`. A behavior class without a method for requests with no response
+does not match an `IRequest`: skipped silently in the assembly and global scopes, KRX009 when attached to the handler.
+
+Alternatives considered for this amendment: a hidden `Unit`-like type argument generated per assembly (keeps the adapter and its async
+state machine on every such send, which is what the amendment removes); requiring the user to write both methods, with only a code fix
+(every behavior then carries two methods; rejected by the owner in favor of generation, with the code fix kept for the bodies that
+cannot be generated); a generated sibling class instead of a `partial` behavior class (the copy could not use the class's private
+members).
 
 ### Three ways to attach a behavior
 
@@ -1580,7 +1644,8 @@ token, so each can observe it. An `OperationCanceledException` thrown by a handl
 - A `[NotificationBehavior]` wraps the whole `Publish` call, including all handlers and the strategy, once per publish (also with zero
   handlers). The last link of the publish pipeline runs the handlers under the publish strategy. Attached with `[Behavior]` on the
   notification type, per assembly (`[assembly: Behavior]` in the notification type's assembly) or globally.
-- It uses the non-generic `INext` and returns plain `ValueTask`, rather than `INext<Unit>` and `ValueTask<Unit>`.
+- It uses the non-generic `INext` and returns plain `ValueTask`, as a request behavior method for requests with no response does; the
+  message constraint (`INotification` or `IRequest`) tells the two apart.
 - It uses phases, order, constraints and exclusion exactly like request behaviors.
 - `TNotification` is always the **concrete published type**. Constraints are checked against it.
 - Handlers in a publish are called directly, without per-handler pipelines, under either strategy. There is no per-handler behavior:
@@ -1671,7 +1736,7 @@ internal sealed partial class KeryxMediator : IMediator
 
     // ISender / IPublisher members, plus typed overloads per request and notification:
     public ValueTask<Guid> Send(CreateOrder.Command request, CancellationToken cancellationToken = default);
-    public ValueTask<Unit> Send(DeleteOrder.Command request, CancellationToken cancellationToken = default);   // IRequest
+    public ValueTask Send(DeleteOrder.Command request, CancellationToken cancellationToken = default);         // IRequest
     public IAsyncEnumerable<Order> Stream(ListOrders.Query request, CancellationToken cancellationToken = default);
     public ValueTask Publish(OrderCreated notification, CancellationToken cancellationToken = default);
 }
@@ -1717,7 +1782,7 @@ internal sealed partial class KeryxMediator : IMediator
   suppressed KRX024) is never composed: a referenced one is KRX038 in the host, the host's own one is KRX024 there, and neither gets a
   typed overload or a dispatch section, so sending one throws `KeryxHandlerNotFoundException` and no generated path depends on a request
   type that is not sealed (owner decision 18, open-questions-v1 OQ-68).
-- A typed overload for an `IRequest` returns `ValueTask<Unit>`, exactly as the pipeline produces it. There is no second adapter.
+- A typed overload for an `IRequest` returns `ValueTask`, exactly as the pipeline produces it. There is no adapter.
 - **Interceptors** (owner decision 61, 2026-11-29). A typed overload binds only where the receiver's static type is `KeryxMediator`;
   code written against `IMediator`, `ISender` or `IPublisher` binds the generic methods. So the host generator intercepts, in the host's
   own source, every call of `ISender.Send<TResponse>`, `ISender.Stream<TItem>` and `IPublisher.Publish<TNotification>` whose receiver's
@@ -1761,6 +1826,12 @@ internal sealed partial class KeryxMediator : IMediator
 
 ### Generic entry points
 
+- `Send(IRequest)` dispatches the requests with no response as `Send<TResponse>` dispatches the others (below), over its own set of
+  types (`__NoResponseRequestIndex` and `__noResponseRequestTypes` above the threshold). A pipeline of such a request returns `ValueTask`,
+  which is what `Send(IRequest)` returns, so nothing is reinterpreted: the section of a class request calls its pipeline method directly
+  (`case global::Sample.Delete r: return __Send3(r, cancellationToken);`), and only a struct request has an arm, which unboxes it
+  outside the dispatching method. A request type is in exactly one of the two switches, so a request with no response sent as
+  `IRequest<TResponse>` does not compile, and one the host does not know throws `KeryxHandlerNotFoundException` from either.
 - `Send<TResponse>(IRequest<TResponse>)` starts with `if (request is null) { throw __RequestIsNull(); }`, where the non-inlined
   `__RequestIsNull()` returns `new ArgumentNullException("request")`, the exception `ArgumentNullException.ThrowIfNull(request)` throws
   (owner decision 58, open-questions-v1 OQ-88): in a `Send` with 1,000 request types neither the JIT nor ILC inlined the call of
@@ -2149,9 +2220,10 @@ These replace the draft's "minimal allocations" and the handoff's "must not allo
   `List<object>` and its 56 B first array of four); a publish context that builds one on first use holds the scope's provider too (8 B).
   `HostAllocationTests` pins all of it (open-questions OQ-95).
 - **Send, yielding handler:** Keryx-generated code allocates nothing beyond the state-machine boxes of async methods the user wrote
-  (handler and behaviors). The only generated async path is `UnitAdapter.ToUnit` (non-generic `ValueTask`/`Task` → `ValueTask<Unit>`). It
-  uses `PoolingAsyncValueTaskMethodBuilder` on net10+ and must add 0 bytes in steady state; a benchmark checks it. Typed `IRequest`
-  overloads return `ValueTask<Unit>`, so they add no second adapter.
+  (handler and behaviors). Keryx generates no async method on the send path: the pipeline of a request with no response returns its
+  handler's `ValueTask` as it is (a `Task` wrapped in one), so it adds 0 bytes in steady state; a benchmark checks it (amended
+  2026-12-04: until then the handler's task went through `UnitAdapter.ToUnit`, the one generated async path). A request behavior method
+  Keryx generates for requests with no response is `async` exactly when the method it is written from is.
 - **Stream:** with no stream behaviors, `Stream` returns the handler's enumerable as is: 0 extra allocations. With stream behaviors, per
   `Stream` call: one iterator per stream behavior (its own `async` iterator). Links are structs and add nothing. Documented exception: one
   linked `CancellationTokenSource` when the `Stream()` token and the `WithCancellation` token are both cancellable and differ. 0 per item.
@@ -2221,7 +2293,7 @@ handlers; `Stream` of 100 items with 0 and 3 stream behaviors; `Publish` to 1, 5
 behaviors and publish-per-scope scenarios with its handlers written in each handler shape (`HandlerShapes*`, owner decisions 81 and 83,
 below). Keryx also runs
 `SendUnitYieldValueTask` and `SendUnitYieldTask` (an `IRequest` whose `ValueTask`/`Task` handler yields, against the same handler awaited
-directly), the benchmark the Performance contract names for `UnitAdapter.ToUnit`.
+directly), the benchmark the Performance contract names for a request with no response (the names keep `Unit` from the first design).
 
 Real-world `Ping` -> `Pong` scenarios (owner decision 30, 2026-11-27), for every subject where the library has an API for them:
 
@@ -2768,7 +2840,7 @@ The draft listed these as open. They are decided:
 | A request in a contracts assembly triggers MED001 there. | A request's handler lives in the request's own assembly, so a request is never declared without its handler: KRX001 applies in every assembly, hosts included, and a handler elsewhere is KRX023 (2026-11-26; the earlier answer, `[assembly: KeryxContracts]`, is in future-requirements.md). Contracts assemblies declare notifications. The host reports KRX030 for a referenced request it cannot compose a handler for (error, severity configurable). |
 | Where does caching sit relative to `Transaction`?        | `Phase.Caching = 450`: after `Default`, before `Transaction`, so a cache hit never opens a transaction.                                                                                                                                                                                                                                                                                                                                                     |
 | Keyed services as handler parameters.                    | Supported in v1 through `[FromKeyedServices(key)]` with a constant key (KRX018).                                                                                                                                                                                                                                                                                                                                                                            |
-| Requests with no response.                               | `IRequest : IRequest<Unit>` with `readonly struct Unit`; handlers may return `ValueTask`/`Task`/synchronous `void`; every send path, typed overloads included, returns `ValueTask<Unit>` (decided 2026-11-26).                                                                                                                                                                                                                                              |
+| Requests with no response.                               | `IRequest` is its own interface and there is no `Unit`; handlers return `ValueTask`/`Task`/synchronous `void`; every send path, typed overloads included, returns `ValueTask`; request behaviors get a generated method for them (decided 2026-11-26 as `IRequest<Unit>`, replaced 2026-12-04, Keryx issue 6).                                                                                                                                              |
 | Notifications as a v2 feature.                           | In v1: `INotification`, `IPublisher`, sequential default with opt-in parallel, run all then `AggregateException` (even for one failure, and on cancellation), polymorphic handlers, `[HandlerOrder]`, notification behaviors that wrap each publish.                                                                                                                                                                                                        |
 
 New questions that come up during implementation go to `docs/adr/open-questions.md`. The entries decided during the v1 work, up to

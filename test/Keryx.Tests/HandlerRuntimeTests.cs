@@ -169,12 +169,11 @@ public class HandlerRuntimeTests : GeneratorTest
         await Assert.That(count).IsEqualTo(42);
 
         var touched = Invoke(assembly, "Sample.TouchHandler", Create(assembly, "Sample.Touch"), cancellationToken);
-        await Assert.That(( (ValueTask<Unit>)touched ).IsCompletedSuccessfully).IsTrue();
-        await Assert.That(await (ValueTask<Unit>)touched).IsEqualTo(Unit.Value);
+        await Assert.That(( (ValueTask)touched ).IsCompletedSuccessfully).IsTrue();
+        await (ValueTask)touched;
         await Assert.That((int)assembly.GetType("Sample.TouchHandler")!.GetField("Touched")!.GetValue(null)!).IsEqualTo(1);
 
-        var waited = await (ValueTask<Unit>)Invoke(assembly, "Sample.WaitHandler", Create(assembly, "Sample.Wait"), cancellationToken);
-        await Assert.That(waited).IsEqualTo(Unit.Value);
+        await (ValueTask)Invoke(assembly, "Sample.WaitHandler", Create(assembly, "Sample.Wait"), cancellationToken);
 
         var numbers = new List<int>();
         await foreach (var number in (IAsyncEnumerable<int>)Invoke(assembly, "Sample.NumbersHandler", Create(assembly, "Sample.Numbers", 3), cancellationToken))
@@ -229,12 +228,11 @@ public class HandlerRuntimeTests : GeneratorTest
         await Assert.That(count).IsEqualTo(42);
 
         var touched = InvokeInvoker(assembly, "Sample.TouchHandler", [greeter], Create(assembly, "Sample.Touch"), cancellationToken);
-        await Assert.That(( (ValueTask<Unit>)touched ).IsCompletedSuccessfully).IsTrue();
-        await Assert.That(await (ValueTask<Unit>)touched).IsEqualTo(Unit.Value);
+        await Assert.That(( (ValueTask)touched ).IsCompletedSuccessfully).IsTrue();
+        await (ValueTask)touched;
         await Assert.That((int)assembly.GetType("Sample.TouchHandler")!.GetField("Touched")!.GetValue(null)!).IsEqualTo(1);
 
-        var waited = await (ValueTask<Unit>)InvokeInvoker(assembly, "Sample.WaitHandler", [greeter], Create(assembly, "Sample.Wait"), cancellationToken);
-        await Assert.That(waited).IsEqualTo(Unit.Value);
+        await (ValueTask)InvokeInvoker(assembly, "Sample.WaitHandler", [greeter], Create(assembly, "Sample.Wait"), cancellationToken);
 
         var numbers = new List<int>();
         await foreach (var number in (IAsyncEnumerable<int>)InvokeInvoker(assembly, "Sample.NumbersHandler", [greeter], Create(assembly, "Sample.Numbers", 3), cancellationToken))

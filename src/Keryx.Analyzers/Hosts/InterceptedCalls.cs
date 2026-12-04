@@ -12,7 +12,7 @@ namespace Keryx.Analyzers.Hosts;
 /// <summary>The <c>ISender</c> or <c>IPublisher</c> method a host intercepts (ADR 0001, Typed overloads; owner decision 61).</summary>
 internal enum InterceptedMethod : byte
 {
-    /// <summary><c>ISender.Send&lt;TResponse&gt;</c>.</summary>
+    /// <summary><c>ISender.Send&lt;TResponse&gt;</c>, and <c>ISender.Send(IRequest)</c> for a request with no response.</summary>
     Send,
 
     /// <summary><c>ISender.Stream&lt;TItem&gt;</c>.</summary>
@@ -27,7 +27,10 @@ internal enum InterceptedMethod : byte
 ///     <c>ISender</c>, <c>IPublisher</c> or <c>IMediator</c> receiver, before the host knows whether its argument's type has a typed overload.
 /// </summary>
 /// <param name="Method">The method called.</param>
-/// <param name="TypeArgument">The method's type argument (<c>TResponse</c>, <c>TItem</c> or <c>TNotification</c>), fully qualified, with nullable annotations.</param>
+/// <param name="TypeArgument">
+///     The method's type argument (<c>TResponse</c>, <c>TItem</c> or <c>TNotification</c>), fully qualified, with nullable annotations;
+///     empty for <c>Send(IRequest)</c>, which has none.
+/// </param>
 /// <param name="ArgumentType">
 ///     The static type of the message argument before its conversion to the parameter type, fully qualified, as the composition names message
 ///     types.
@@ -51,7 +54,7 @@ internal sealed record InterceptedLocationModel(int Version, string Data, string
 ///     method with that type argument and that argument type.
 /// </summary>
 /// <param name="Method">The method intercepted.</param>
-/// <param name="TypeArgument">The type argument, fully qualified, with nullable annotations.</param>
+/// <param name="TypeArgument">The type argument, fully qualified, with nullable annotations; empty for <c>Send(IRequest)</c>.</param>
 /// <param name="ArgumentType">The argument's static type: a type with a typed overload on <c>KeryxMediator</c>.</param>
 /// <param name="ArgumentIsValueType">Whether the argument is a struct, which arrives boxed and is unboxed.</param>
 /// <param name="Locations">The calls, ordered by file, line and column.</param>
@@ -187,7 +190,7 @@ internal static class InterceptedCalls
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
         var semanticModel = context.SemanticModel;
-        if (semanticModel.GetOperation(invocation, cancellationToken) is not IInvocationOperation { TargetMethod: { IsGenericMethod: true } method } operation)
+        if (semanticModel.GetOperation(invocation, cancellationToken) is not IInvocationOperation { TargetMethod: { } method } operation)
         {
             return null;
         }
@@ -237,8 +240,11 @@ internal static class InterceptedCalls
             return null;
         }
 
-        var typeArgument = method.TypeArguments[0];
-        if (!IsNameable(typeArgument) || !compilation.IsSymbolAccessibleWithin(typeArgument, compilation.Assembly))
+        // Send(IRequest), for a request with no response, has no type argument.
+        var typeArgument = method.TypeArguments is [var only] ? only : null;
+        if (typeArgument is null
+                ? kind != InterceptedMethod.Send || method.IsGenericMethod
+                : !IsNameable(typeArgument) || !compilation.IsSymbolAccessibleWithin(typeArgument, compilation.Assembly))
         {
             return null;
         }
@@ -258,7 +264,7 @@ internal static class InterceptedCalls
         var position = name.GetLocation().GetLineSpan().StartLinePosition;
         return new(
             kind,
-            CSharpText.Type(typeArgument),
+            typeArgument is null ? "" : CSharpText.Type(typeArgument),
             CSharpText.Type(argumentType.WithNullableAnnotation(NullableAnnotation.NotAnnotated)),
             new(location.Version, location.Data, invocation.SyntaxTree.FilePath, position.Line + 1, position.Character + 1)
         );

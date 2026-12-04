@@ -1,0 +1,71 @@
+﻿{
+  Before: [
+    using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+
+namespace Sample;
+
+public interface ILog { void Write(object? value); }
+
+[RequestBehavior]
+public static partial class Logs
+{
+    /// <summary>Logs the response.</summary>
+    public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, ILog log, CancellationToken cancellationToken)
+        where TRequest : IRequest<TResponse>
+        where TNext : struct, INext<TResponse>
+    {
+        log.Write("before");
+        var response = await next.InvokeAsync(cancellationToken);
+        log.Write(response);
+        return response;
+    }
+}
+  ],
+  Actions: [
+    {
+      Diagnostic: KRX028: Request behavior 'Logs.Handle' does not apply to requests with no response (IRequest): uses the response value in 'var response = await next.InvokeAsync(cancellationToken);',
+      Title: Write 'Handle' for requests with no response,
+      EquivalenceKey: Keryx.WriteNoResponseBehavior,
+      After: {
+        Input0.cs:
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+
+namespace Sample;
+
+public interface ILog { void Write(object? value); }
+
+[RequestBehavior]
+public static partial class Logs
+{
+    /// <summary>Logs the response.</summary>
+    public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, ILog log, CancellationToken cancellationToken)
+        where TRequest : IRequest<TResponse>
+        where TNext : struct, INext<TResponse>
+    {
+        log.Write("before");
+        var response = await next.InvokeAsync(cancellationToken);
+        log.Write(response);
+        return response;
+    }
+
+    public static async ValueTask Handle<TRequest, TNext>(TRequest request, TNext next, ILog log, CancellationToken cancellationToken)
+        where TRequest : IRequest
+        where TNext : struct, INext
+    {
+        log.Write("before");
+        var response = await next.InvokeAsync(cancellationToken);
+        log.Write(response);
+        return response;
+    }
+}
+      },
+      Remaining: [
+        CS0815: Cannot assign void to an implicitly-typed variable
+      ]
+    }
+  ]
+}

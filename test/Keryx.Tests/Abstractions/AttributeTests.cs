@@ -39,7 +39,7 @@ public class AttributeTests
     [Test]
     public async Task Every_Public_Attribute_Is_Covered()
     {
-        var attributes = typeof(Unit).Assembly.GetExportedTypes()
+        var attributes = typeof(IRequest).Assembly.GetExportedTypes()
                                      .Where(static t => typeof(Attribute).IsAssignableFrom(t))
                                      .Select(static t => t.Name)
                                      .Order(StringComparer.Ordinal)
@@ -122,14 +122,14 @@ public class AttributeTests
     [Test]
     public async Task Internal_Types_Are_Hidden_From_IntelliSense()
     {
-        var internalTypes = typeof(Unit).Assembly.GetExportedTypes()
+        var internalTypes = typeof(IRequest).Assembly.GetExportedTypes()
                                         .Where(static t => t.Namespace == "Keryx.Internal")
                                         .Select(static t => t.Name)
                                         .Order(StringComparer.Ordinal)
                                         .ToArray();
 
-        await Assert.That(internalTypes).IsEquivalentTo(["HandlerKind", "KeryxHandlerAttribute", "KeryxManifestAttribute", "UnitAdapter"]);
-        foreach (var type in typeof(Unit).Assembly.GetExportedTypes().Where(static t => t.Namespace == "Keryx.Internal"))
+        await Assert.That(internalTypes).IsEquivalentTo(["HandlerKind", "KeryxHandlerAttribute", "KeryxManifestAttribute"]);
+        foreach (var type in typeof(IRequest).Assembly.GetExportedTypes().Where(static t => t.Namespace == "Keryx.Internal"))
         {
             var browsable = type.GetCustomAttribute<EditorBrowsableAttribute>(false);
             await Assert.That(browsable?.State).IsEqualTo(EditorBrowsableState.Never);
@@ -139,7 +139,7 @@ public class AttributeTests
     [Test]
     public async Task Public_Types_Are_In_The_Keryx_Or_Keryx_Internal_Namespace()
     {
-        var namespaces = typeof(Unit).Assembly.GetExportedTypes().Select(static t => t.Namespace ?? "").Distinct().Order(StringComparer.Ordinal).ToArray();
+        var namespaces = typeof(IRequest).Assembly.GetExportedTypes().Select(static t => t.Namespace ?? "").Distinct().Order(StringComparer.Ordinal).ToArray();
 
         await Assert.That(namespaces).IsEquivalentTo(["Keryx", "Keryx.Internal"]);
     }

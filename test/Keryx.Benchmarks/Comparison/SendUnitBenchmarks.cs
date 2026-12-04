@@ -1,7 +1,9 @@
-// Send of an IRequest (no response) whose handler returns non-generic ValueTask / Task and awaits Task.Yield(): the one async path Keryx
-// generates, UnitAdapter.ToUnit (ADR 0001, Performance contract, "Send, yielding handler": it must add 0 bytes in steady state; this is the
-// benchmark that checks it). Keryx only: the other libraries adapt void-like handlers their own way, which is not what this checks. The
-// baseline awaits the same handler body directly, so its allocated column is the handler's own state machine and nothing else.
+// Send of an IRequest (no response) whose handler returns non-generic ValueTask / Task and awaits Task.Yield(). The pipeline of such a
+// request returns the handler's ValueTask as it is (a Task wrapped in one), so Keryx adds no async path of its own (ADR 0001, Performance
+// contract, "Send, yielding handler": it must add 0 bytes in steady state; this is the benchmark that checks it). Keryx only: the other
+// libraries adapt void-like handlers their own way, which is not what this checks. The baseline awaits the same handler body directly, so
+// its allocated column is the handler's own state machine and nothing else. The names keep "Unit" from when such a request responded with
+// one, so results stay comparable across that change.
 using BenchmarkDotNet.Attributes;
 using B = Keryx.Benchmarks.Baseline;
 using K = Keryx.Benchmarks.KeryxHost;
@@ -19,10 +21,10 @@ public class SendUnitYieldValueTask : ComparisonBenchmark
     public ValueTask Baseline() => B.Handlers.Handle(_baseline);
 
     [Benchmark]
-    public ValueTask<Unit> Keryx_Typed() => KeryxTyped.Send(_keryx);
+    public ValueTask Keryx_Typed() => KeryxTyped.Send(_keryx);
 
     [Benchmark]
-    public ValueTask<Unit> Keryx_Generic() => KeryxGeneric.Send(_keryx);
+    public ValueTask Keryx_Generic() => KeryxGeneric.Send(_keryx);
 }
 
 /// <summary><c>Send</c> of an <c>IRequest</c> whose handler is <c>async Task</c> and awaits <c>Task.Yield()</c>.</summary>
@@ -36,8 +38,8 @@ public class SendUnitYieldTask : ComparisonBenchmark
     public Task Baseline() => B.Handlers.Handle(_baseline);
 
     [Benchmark]
-    public ValueTask<Unit> Keryx_Typed() => KeryxTyped.Send(_keryx);
+    public ValueTask Keryx_Typed() => KeryxTyped.Send(_keryx);
 
     [Benchmark]
-    public ValueTask<Unit> Keryx_Generic() => KeryxGeneric.Send(_keryx);
+    public ValueTask Keryx_Generic() => KeryxGeneric.Send(_keryx);
 }

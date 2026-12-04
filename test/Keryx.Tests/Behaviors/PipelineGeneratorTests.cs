@@ -62,7 +62,7 @@ public class PipelineGeneratorTests : HostTest
 
                                            [RequestBehavior]
                                            [GlobalBehavior]
-                                           public static class Nested
+                                           public static partial class Nested
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>, Outer<TResponse>.IMarker
@@ -71,7 +71,7 @@ public class PipelineGeneratorTests : HostTest
 
                                            [RequestBehavior]
                                            [GlobalBehavior]
-                                           public static class Eq
+                                           public static partial class Eq
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>
@@ -81,7 +81,7 @@ public class PipelineGeneratorTests : HostTest
 
                                            [RequestBehavior]
                                            [GlobalBehavior]
-                                           public static class Creates
+                                           public static partial class Creates
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>
@@ -128,14 +128,14 @@ public class PipelineGeneratorTests : HostTest
                                            }
 
                                            [RequestBehavior]
-                                           file static class FileLocal
+                                           file static partial class FileLocal
                                            {
                                                public static ValueTask<string> Handle<TNext>(Pong request, TNext next) where TNext : struct, INext<string> => next.InvokeAsync(default);
                                            }
 
                                            [RequestBehavior]
                                            [GlobalBehavior]
-                                           file static class FileLocalGlobal
+                                           file static partial class FileLocalGlobal
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                                                    where TRequest : IRequest<TResponse>
@@ -143,7 +143,7 @@ public class PipelineGeneratorTests : HostTest
                                            }
 
                                            [RequestBehavior]
-                                           file static class FileLocalAssembly
+                                           file static partial class FileLocalAssembly
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                                                    where TRequest : IRequest<TResponse>
@@ -151,7 +151,7 @@ public class PipelineGeneratorTests : HostTest
                                            }
 
                                            [RequestBehavior]
-                                           public static class AnnotatedConstraint
+                                           public static partial class AnnotatedConstraint
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse?>
@@ -160,7 +160,7 @@ public class PipelineGeneratorTests : HostTest
 
                                            [RequestBehavior]
                                            [GlobalBehavior]
-                                           public static class AnnotatedNext
+                                           public static partial class AnnotatedNext
                                            {
                                                public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>
@@ -190,7 +190,7 @@ public class PipelineGeneratorTests : HostTest
                                            public interface IAudit { void Write(string text); }
 
                                            [RequestBehavior]
-                                           public static class Audit
+                                           public static partial class Audit
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
                                                    TRequest request,
@@ -208,7 +208,7 @@ public class PipelineGeneratorTests : HostTest
                                            }
 
                                            [RequestBehavior]
-                                           public static class TickOnly
+                                           public static partial class TickOnly
                                            {
                                                public static ValueTask<int> HandleAsync<TNext>(TNext next, Tick request) where TNext : struct, INext<int> => next.InvokeAsync(default);
                                            }
@@ -264,7 +264,7 @@ public class PipelineGeneratorTests : HostTest
 
                                            [RequestBehavior]
                                            [BehaviorOrder(Phase.Default, Order = 1)]
-                                           public static class Outer
+                                           public static partial class Outer
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>
@@ -273,7 +273,7 @@ public class PipelineGeneratorTests : HostTest
 
                                            [RequestBehavior]
                                            [BehaviorOrder(Phase.Default, Order = 2)]
-                                           public static class Clocked
+                                           public static partial class Clocked
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, IClock clock, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>
@@ -282,7 +282,7 @@ public class PipelineGeneratorTests : HostTest
 
                                            [RequestBehavior]
                                            [BehaviorOrder(Phase.Default, Order = 3)]
-                                           public static class Inner
+                                           public static partial class Inner
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>
@@ -382,7 +382,7 @@ public class PipelineGeneratorTests : HostTest
                 $$"""
                   [RequestBehavior]
                   [BehaviorOrder(Phase.Default, Order = {{k}})]
-                  public static class Step{{k}}
+                  public static partial class Step{{k}}
                   {
                       public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, {{clock}}CancellationToken cancellationToken)
                           where TRequest : IRequest<TResponse>

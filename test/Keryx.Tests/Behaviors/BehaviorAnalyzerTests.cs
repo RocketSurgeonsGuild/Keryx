@@ -28,7 +28,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
         $$"""
           [RequestBehavior]
           {{attributes}}
-          public static class {{name}}
+          public static partial class {{name}}
           {
               {{methodAttributes}}
               public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
@@ -45,7 +45,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
           [RequestBehavior]
           [StreamBehavior]
           {{attributes}}
-          public static class {{name}}
+          public static partial class {{name}}
           {
               {{requestAttributes}}
               public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
@@ -258,7 +258,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
           + Behavior("Open")
           + """
             [RequestBehavior]
-            public static class CommandsOnly
+            public static partial class CommandsOnly
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>, ICommand
@@ -267,7 +267,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             }
 
             [RequestBehavior]
-            public static class ForCount
+            public static partial class ForCount
             {
                 public static ValueTask<int> Handle<TNext>(Count request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<int> =>
                     next.InvokeAsync(cancellationToken);
@@ -400,7 +400,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             public sealed record Marked : IRequest<string>, Outer<string>.IMarker, Outer<string>.IInner<Marked>;
 
             [RequestBehavior]
-            public static class Nested
+            public static partial class Nested
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>, Outer<TResponse>.IMarker
@@ -409,7 +409,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             }
 
             [RequestBehavior]
-            public static class NestedGeneric
+            public static partial class NestedGeneric
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>, Outer<TResponse>.IInner<TRequest>
@@ -461,7 +461,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
 
             [RequestBehavior]
             [StreamBehavior]
-            public static class Nullable
+            public static partial class Nullable
             {
                 public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse?>
@@ -475,7 +475,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             }
 
             [RequestBehavior]
-            public static class NullableNext
+            public static partial class NullableNext
             {
                 public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -484,7 +484,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             }
 
             [RequestBehavior]
-            public static class NullableValue
+            public static partial class NullableValue
             {
                 public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse?>
@@ -573,35 +573,35 @@ public class BehaviorAnalyzerTests : AnalyzerTest
         "is not static; a behavior is a static class whose behavior methods the pipeline calls directly"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X<T> { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X<T> { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); }",
         "is generic; a behavior method carries the type parameters, its class does not"
     )]
     [Arguments(
-        "[RequestBehavior, StreamBehavior] public static class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); }",
+        "[RequestBehavior, StreamBehavior] public static partial class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); }",
         "carries [StreamBehavior] but declares no stream behavior method; add a static Handle or HandleAsync whose 'next' is a type parameter constrained 'struct, IStreamNext<TItem>'"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); public static ValueTask<int> HandleAsync<TNext>(Count r, TNext n, CancellationToken c) where TNext : struct, INext<int> => n.InvokeAsync(c); }",
-        "declares more than one request behavior method; a behavior class declares exactly one behavior method of each kind it carries"
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); public static ValueTask<int> HandleAsync<TNext>(Count r, TNext n, CancellationToken c) where TNext : struct, INext<int> => n.InvokeAsync(c); }",
+        "declares more than one request behavior method of one shape; a behavior class declares at most one for requests with a response ('next' is INext<TResponse>) and one for requests with none ('next' is INext)"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<string> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string> where TNext : struct, INext<string> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string> where TNext : struct, INext<string> => n.InvokeAsync(c); }",
         "is partially open: its message is the type parameter 'TRequest', but its 'next' carries 'string'; an open behavior method's 'next' carries the response (or item) type parameter, as in INext<TResponse>"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<TResponse> Handle<TResponse, TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TResponse, TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
         "is partially open: its message 'Ping' is closed, but its 'next' carries 'TResponse'; a closed behavior method is generic only in 'next'"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, T, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, T, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
         "has type parameters other than its message, response and 'next' ones ('T'); an open behavior method is generic only in those"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : INext<string> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : INext<string> => n.InvokeAsync(c); }",
         "has a 'next' type parameter 'TNext' without the 'struct' constraint; 'next' is the generated link struct, constrained 'struct, INext<TResponse>'"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static Task<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c).AsTask(); }",
+        "[RequestBehavior] public static partial class X { public static Task<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c).AsTask(); }",
         "returns 'Task<string>'; a request behavior method returns ValueTask<string>"
     )]
     [Arguments(
@@ -609,19 +609,19 @@ public class BehaviorAnalyzerTests : AnalyzerTest
         "returns 'ValueTask<string>'; a stream behavior method returns IAsyncEnumerable<string>"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<int> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<int> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<int> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<int> => n.InvokeAsync(c); }",
         "is closed over 'Ping', but its 'next' carries 'int' instead of 'string'; a closed behavior method's 'next' carries exactly the request's response type"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<string> Handle<TNext>(Names r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TNext>(Names r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); }",
         "has a 'next' constraint and a message type of different kinds: 'Names' is a stream message, but its 'next' is INext<TResponse>"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
         "has a 'next' constraint and a message type of different kinds: 'TRequest' is constrained to a stream message, but its 'next' is INext<TResponse>"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
         "has an open message type parameter 'TRequest' without the request message constraint; add 'where TRequest : IRequest<TResponse>'"
     )]
     [Arguments(
@@ -634,7 +634,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
     )]
     // A constraint to an interface that does not derive from the kind's message interface does not count (OQ-57).
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : ICommand where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : ICommand where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
         "has an open message type parameter 'TRequest' without the request message constraint; add 'where TRequest : IRequest<TResponse>'"
     )]
     [Arguments(
@@ -647,19 +647,19 @@ public class BehaviorAnalyzerTests : AnalyzerTest
     )]
     // Through a derived interface, the response or item type parameter must be the one the interface passes on.
     [Arguments(
-        "public interface ICommand<T> : IRequest<T> { } [RequestBehavior] public static class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : ICommand<int> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
+        "public interface ICommand<T> : IRequest<T> { } [RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : ICommand<int> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
         "has an open message type parameter 'TRequest' without the request message constraint; add 'where TRequest : IRequest<TResponse>'"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); public static IAsyncEnumerable<string> HandleAsync<TNext>(Names r, TNext n, CancellationToken c) where TNext : struct, IStreamNext<string> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); public static IAsyncEnumerable<string> HandleAsync<TNext>(Names r, TNext n, CancellationToken c) where TNext : struct, IStreamNext<string> => n.InvokeAsync(c); }",
         "is a stream behavior method (its 'next' is IStreamNext<TItem>), but the class does not carry [StreamBehavior]"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<string> Handle(Ping r) => default; }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle(Ping r) => default; }",
         "has no 'next' parameter; a behavior method takes 'next' as a method type parameter constrained 'struct' and INext<TResponse> (request), IStreamNext<TItem> (stream) or INext (notification)"
     )]
     [Arguments(
-        "[RequestBehavior] public static class X { public static ValueTask<string> Handle(Ping r, INext<string> n, CancellationToken c) => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle(Ping r, INext<string> n, CancellationToken c) => n.InvokeAsync(c); }",
         "takes 'next' as 'INext<string>'; 'next' is a method type parameter constrained 'struct, INext<TResponse>'"
     )]
     public async Task KRX019_Unsupported_Behavior_Shapes(string behavior, string reason, CancellationToken cancellationToken)
@@ -682,7 +682,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             [NotificationBehavior]
             [GlobalBehavior]
             [BehaviorOrder(Phase.Observability, Order = 2)]
-            public static class Everywhere
+            public static partial class Everywhere
             {
                 public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
                     TRequest request,
@@ -709,7 +709,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
 
             // Open methods with the message constraint plus further constraints, of each kind.
             [RequestBehavior]
-            public static class Commands
+            public static partial class Commands
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                     where TRequest : class, IRequest<TResponse>, ICommand
@@ -737,13 +737,13 @@ public class BehaviorAnalyzerTests : AnalyzerTest
                     next.InvokeAsync(default);
             }
 
-            // Closed methods need no message constraint; an IRequest's next carries Unit.
+            // Closed methods need no message constraint; an IRequest's next is the non-generic INext.
             public sealed record Delete : IRequest;
 
             [RequestBehavior]
-            public static class ClosedDelete
+            public static partial class ClosedDelete
             {
-                internal static ValueTask<Unit> HandleAsync<TNext>(Delete request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<Unit> =>
+                internal static ValueTask HandleAsync<TNext>(Delete request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext =>
                     next.InvokeAsync(cancellationToken);
             }
 
@@ -789,7 +789,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             Requests
           + $$"""
               [RequestBehavior]
-              public static class X
+              public static partial class X
               {
                   public static ValueTask<string> Handle<TNext>(Ping request, TNext next, CancellationToken cancellationToken, {{parameter}}) where TNext : struct, INext<string> =>
                       next.InvokeAsync(cancellationToken);
@@ -810,7 +810,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             Requests
           + $$"""
               [RequestBehavior]
-              public static class X
+              public static partial class X
               {
                   public static ValueTask<string> Handle<TNext>(Ping request, TNext next, {{parameter}}) where TNext : struct, INext<string> =>
                       next.InvokeAsync(default);
@@ -830,7 +830,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             Requests
           + """
             [RequestBehavior]
-            public static class X
+            public static partial class X
             {
                 public const string Key = "audit";
 
@@ -864,7 +864,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
                                      .Concat(new BehaviorAnalyzer().SupportedDiagnostics.Select(static d => d.Id))
                                      .ToArray();
         var diagnostics = await AnalyzeAsync<BehaviorAnalyzer>(
-            Requests + "[RequestBehavior] public static class X { static X() { } public static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default); }",
+            Requests + "[RequestBehavior] public static partial class X { static X() { } public static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default); }",
             cancellationToken
         );
 
@@ -888,7 +888,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             public static class NotABehavior { }
 
             [RequestBehavior]
-            public static class WithHelpers
+            public static partial class WithHelpers
             {
                 public static ValueTask<string> Handle<TNext>(Ping request, TNext next) where TNext : struct, INext<string> => next.InvokeAsync(default);
 
@@ -967,14 +967,14 @@ public class BehaviorAnalyzerTests : AnalyzerTest
                 private static string Handle(Ping request) => "";
 
                 [RequestBehavior]
-                private static class Hidden
+                private static partial class Hidden
                 {
                     public static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default);
                 }
             }
 
             [RequestBehavior]
-            internal static class PrivateMethod
+            internal static partial class PrivateMethod
             {
                 private static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default);
             }
@@ -983,13 +983,13 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             {
                 [RequestBehavior]
                 [GlobalBehavior]
-                private static class HiddenGlobal
+                private static partial class HiddenGlobal
                 {
                     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
                 }
 
                 [RequestBehavior]
-                internal static class HiddenGlobalMethod
+                internal static partial class HiddenGlobalMethod
                 {
                     [GlobalBehavior]
                     private static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
@@ -997,7 +997,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
 
                 [RequestBehavior]
                 [GlobalBehavior]
-                internal static class Reachable
+                internal static partial class Reachable
                 {
                     internal static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
                 }
@@ -1005,26 +1005,26 @@ public class BehaviorAnalyzerTests : AnalyzerTest
 
             // File-local types count as narrower than internal: generated code in another file cannot name them.
             [RequestBehavior]
-            file static class FileLocal
+            file static partial class FileLocal
             {
                 public static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default);
             }
 
             [RequestBehavior]
             [GlobalBehavior]
-            file static class FileLocalGlobal
+            file static partial class FileLocalGlobal
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
             }
 
             [RequestBehavior]
-            file static class FileLocalAssembly
+            file static partial class FileLocalAssembly
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
             }
 
             [RequestBehavior]
-            internal static class PrivateAssemblyMethod
+            internal static partial class PrivateAssemblyMethod
             {
                 private static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
             }
@@ -1053,13 +1053,13 @@ public class BehaviorAnalyzerTests : AnalyzerTest
     {
         const string source = Requests + """
             [RequestBehavior]
-            internal static class InternalClass
+            internal static partial class InternalClass
             {
                 public static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default);
             }
 
             [RequestBehavior]
-            public static class InternalMethod
+            public static partial class InternalMethod
             {
                 internal static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default);
             }
@@ -1071,7 +1071,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             }
 
             [RequestBehavior]
-            public static class InternalGlobal
+            public static partial class InternalGlobal
             {
                 [GlobalBehavior]
                 internal static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
@@ -1079,7 +1079,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
 
             [RequestBehavior]
             [GlobalBehavior]
-            public static class PublicGlobal
+            public static partial class PublicGlobal
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(default);
             }
@@ -1113,5 +1113,159 @@ public class BehaviorAnalyzerTests : AnalyzerTest
                              "'InternalNotificationMethod.Handle' must be public, because the notification 'Shipped' attaches it and this assembly is not a host",
                          ]
                      );
+    }
+
+    // KRX028 -----------------------------------------------------------------------------------------------------------------------------
+
+    private const string OpenSignature = """
+        <TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                where TRequest : IRequest<TResponse>
+                where TNext : struct, INext<TResponse>
+        """;
+
+    [Test]
+    [Arguments("public static class X", "=> next.InvokeAsync(cancellationToken);", "'X' is not partial, so Keryx cannot generate the method into it")]
+    [Arguments(
+        "public static partial class X",
+        "{ var response = await next.InvokeAsync(cancellationToken); System.GC.KeepAlive(response); return response; }",
+        "uses the response value in 'var response = await next.InvokeAsync(cancellationToken);'"
+    )]
+    [Arguments("public static partial class X", "{ return new ValueTask<TResponse>(default(TResponse)!); }", "creates a value from the response in 'new ValueTask<TResponse>(default(TResponse)!)'")]
+    [Arguments("public static partial class X", "{ System.GC.KeepAlive(typeof(TResponse)); return next.InvokeAsync(cancellationToken); }", "uses the response type in 'TResponse'")]
+    [Arguments("public static partial class X", "{ return Pass(next.InvokeAsync(cancellationToken)); static ValueTask<T> Pass<T>(ValueTask<T> task) => task; }", "passes the response type to 'Pass' in 'Pass(next.InvokeAsync(cancellationToken))'")]
+    [Arguments("public static partial class X", "{ var task = next.InvokeAsync(cancellationToken); return new(task.Result); }", "creates a value from the response in 'new(task.Result)'")]
+    [Arguments("public static partial class X", "{ var task = next.InvokeAsync(cancellationToken); _ = task.Result; return task; }", "uses the response value in '_ = task.Result;'")]
+    public async Task KRX028_Open_Request_Behaviors_Keryx_Cannot_Copy_For_Requests_With_No_Response(string declaration, string body, string reason, CancellationToken cancellationToken)
+    {
+        var diagnostics = await AnalyzeAsync<BehaviorAnalyzer>(
+            Requests + $"[RequestBehavior]\n{declaration}\n{{\n    public static {( body.Contains("await", StringComparison.Ordinal) ? "async " : "" )}ValueTask<TResponse> Handle{OpenSignature}\n        {body}\n}}\n",
+            cancellationToken
+        );
+
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX028"]);
+        await Assert.That(diagnostics[0].GetMessage(CultureInfo.InvariantCulture))
+                    .IsEqualTo($"Request behavior 'X.Handle' does not apply to requests with no response (IRequest): {reason}");
+        await Assert.That(string.Create(CultureInfo.InvariantCulture, $"{diagnostics[0].Severity}")).IsEqualTo("Warning");
+        await Assert.That(diagnostics[0].Location.SourceTree!.GetText(cancellationToken).ToString(diagnostics[0].Location.SourceSpan)).IsEqualTo("Handle");
+        await Assert.That(diagnostics[0].Properties.ContainsKey("AddPartial")).IsEqualTo(!declaration.Contains("partial", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task KRX028_Reports_Nothing_For_A_Method_Keryx_Copies_Or_That_Needs_No_Copy(CancellationToken cancellationToken)
+    {
+        var diagnostics = await AnalyzeAsync<BehaviorAnalyzer>(
+            Requests
+          + $$"""
+            public interface ICommandOf<T> : IRequest<T> { }
+            public sealed record Drop : IRequest;
+
+            [RequestBehavior]
+            public static partial class Copied
+            {
+                public static async ValueTask<TResponse> Handle{{OpenSignature}}
+                {
+                    var response = await next.InvokeAsync(cancellationToken);
+                    return response;
+                }
+            }
+
+            // Not partial, but its constraints limit it to requests with a response.
+            [RequestBehavior]
+            public static class ForCommands
+            {
+                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                    where TRequest : ICommandOf<TResponse>
+                    where TNext : struct, INext<TResponse> => next.InvokeAsync(cancellationToken);
+            }
+
+            [RequestBehavior]
+            public static class ForValues
+            {
+                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                    where TRequest : IRequest<TResponse>
+                    where TResponse : struct
+                    where TNext : struct, INext<TResponse> => next.InvokeAsync(cancellationToken);
+            }
+
+            // Not partial, with both methods written by hand.
+            [RequestBehavior]
+            public static class HandWritten
+            {
+                public static ValueTask<TResponse> Handle{{OpenSignature}} => next.InvokeAsync(cancellationToken);
+
+                public static ValueTask Handle<TRequest, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                    where TRequest : IRequest
+                    where TNext : struct, INext => next.InvokeAsync(cancellationToken);
+            }
+
+            // Only for requests with no response, open and closed.
+            [RequestBehavior]
+            public static class OnlyWithout
+            {
+                public static ValueTask Handle<TRequest, TNext>(TRequest request, TNext next) where TRequest : IRequest where TNext : struct, INext => next.InvokeAsync(default);
+            }
+
+            [RequestBehavior]
+            public static class ClosedDrop
+            {
+                public static ValueTask Handle<TNext>(Drop request, TNext next) where TNext : struct, INext => next.InvokeAsync(default);
+            }
+
+            public static partial class DropHandler
+            {
+                [Behavior(typeof(Copied))]
+                [Behavior(typeof(HandWritten))]
+                [Behavior(typeof(OnlyWithout))]
+                [Behavior(typeof(ClosedDrop))]
+                private static void Handle(Drop request) { }
+            }
+            """,
+            cancellationToken
+        );
+
+        await Assert.That(Ids(diagnostics)).IsEmpty();
+    }
+
+    [Test]
+    public async Task KRX009_A_Behavior_Without_A_Method_For_Requests_With_No_Response_Does_Not_Fit_An_IRequest(CancellationToken cancellationToken)
+    {
+        var diagnostics = await AnalyzeAsync<BehaviorAnalyzer>(
+            Requests
+          + """
+            public sealed record Drop : IRequest;
+
+            [RequestBehavior]
+            public static class ForValues
+            {
+                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+                    where TRequest : IRequest<TResponse>
+                    where TResponse : struct
+                    where TNext : struct, INext<TResponse> => next.InvokeAsync(cancellationToken);
+            }
+
+            [RequestBehavior]
+            public static class OnlyWithout
+            {
+                public static ValueTask Handle<TRequest, TNext>(TRequest request, TNext next) where TRequest : IRequest where TNext : struct, INext => next.InvokeAsync(default);
+            }
+
+            public static partial class DropHandler
+            {
+                [Behavior(typeof(ForValues))]
+                private static void Handle(Drop request) { }
+            }
+
+            public sealed record Tally : IRequest<int>;
+
+            public static partial class TallyHandler
+            {
+                [Behavior(typeof(OnlyWithout))]
+                private static int Handle(Tally request) => 1;
+            }
+            """,
+            cancellationToken
+        );
+
+        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX009", "KRX009"]);
     }
 }

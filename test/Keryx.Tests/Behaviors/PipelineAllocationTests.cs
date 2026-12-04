@@ -57,7 +57,7 @@ public class PipelineAllocationTests : HostTest
                 $$"""
                   [RequestBehavior]
                   [BehaviorOrder(Phase.Default, Order = {{k}})]
-                  public static class Pass{{k}}
+                  public static partial class Pass{{k}}
                   {
                       public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, object service, IServiceProvider services, CancellationToken cancellationToken)
                           where TRequest : IRequest<TResponse>
@@ -71,7 +71,7 @@ public class PipelineAllocationTests : HostTest
 
                   [RequestBehavior]
                   [BehaviorOrder(Phase.Default, Order = {{k}})]
-                  public static class Bare{{k}}
+                  public static partial class Bare{{k}}
                   {
                       public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                           where TRequest : IRequest<TResponse>
@@ -81,7 +81,7 @@ public class PipelineAllocationTests : HostTest
 
                   [RequestBehavior]
                   [BehaviorOrder(Phase.Default, Order = {{k}})]
-                  public static class Await{{k}}
+                  public static partial class Await{{k}}
                   {
                       public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                           where TRequest : IRequest<TResponse>
@@ -214,6 +214,32 @@ public class PipelineAllocationTests : HostTest
                       }
 
                       return smallest;
+                  }
+
+                  private static long Region(Func<ValueTask> send)
+                  {
+                      Complete(send());
+                      var smallest = long.MaxValue;
+                      for (var repeat = 0; repeat < 5; repeat++)
+                      {
+                          var before = GC.GetAllocatedBytesForCurrentThread();
+                          for (var i = 0; i < 1_000; i++)
+                          {
+                              Complete(send());
+                          }
+
+                          smallest = Math.Min(smallest, GC.GetAllocatedBytesForCurrentThread() - before);
+                      }
+
+                      return smallest;
+                  }
+
+                  private static void Complete(ValueTask task)
+                  {
+                      if (!task.IsCompletedSuccessfully)
+                      {
+                          throw new InvalidOperationException("The send did not complete synchronously.");
+                      }
                   }
 
                   private static T Complete<T>(ValueTask<T> task) =>

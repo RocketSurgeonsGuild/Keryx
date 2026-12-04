@@ -198,6 +198,12 @@ internal static class Verification
             return new(default(TResponse)!);
         }
 
+        public ValueTask Send(Keryx.IRequest request, CancellationToken cancellationToken = default)
+        {
+            Stack = Environment.StackTrace;
+            return default;
+        }
+
         public IAsyncEnumerable<TItem> Stream<TItem>(Keryx.IStreamRequest<TItem> request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
@@ -284,7 +290,6 @@ internal static class Verification
             Task<int> task => (await task, null),
             ValueTask<Pong> pong => Read(await pong),
             Task<Pong> pong => Read(await pong),
-            ValueTask<Unit> unit => (await Done(unit), null),
             ValueTask value => (await Done(value), null),
             Task task => (await Done(new ValueTask(task)), null),
             var other => throw new InvalidOperationException($"{method.Name} returned {other?.GetType().Name ?? "null"}."),
@@ -298,11 +303,6 @@ internal static class Verification
         return -1;
     }
 
-    private static async ValueTask<int> Done(ValueTask<Unit> task)
-    {
-        _ = await task;
-        return -1;
-    }
 
     /// <summary>A comparison scenario: its type, how to create it, and its <c>[Benchmark]</c> methods in name order.</summary>
     internal sealed class Scenario

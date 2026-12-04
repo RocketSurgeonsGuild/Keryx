@@ -10,7 +10,7 @@ namespace Keryx.Analyzers.Behaviors;
 /// </summary>
 /// <param name="Kind">The kind of behavior method that fits it.</param>
 /// <param name="Message">The request, stream request or concrete notification type.</param>
-/// <param name="Response">The response or item type; <see langword="null" /> for a notification.</param>
+/// <param name="Response">The response or item type; <see langword="null" /> for a notification and for a request with no response (<c>IRequest</c>).</param>
 internal readonly record struct BehaviorTarget(BehaviorKind Kind, ITypeSymbol Message, ITypeSymbol? Response);
 
 /// <summary>
@@ -48,9 +48,14 @@ internal static class BehaviorMatching
     public static bool TryMatch(BehaviorShape shape, BehaviorTarget target, Compilation compilation, out BehaviorMatch match, out string reason)
     {
         match = null!;
-        if (shape.Method(target.Kind) is not { } method)
+        var noResponse = target is { Kind: BehaviorKind.Request, Response: null };
+        if (shape.Method(target.Kind, noResponse) is not { } method)
         {
-            reason = $"it has no {BehaviorShapes.KindName(target.Kind)} behavior method (the class does not carry {BehaviorShapes.AttributeName(target.Kind)})";
+            reason = shape.Method(target.Kind, !noResponse) is null
+                ? $"it has no {BehaviorShapes.KindName(target.Kind)} behavior method (the class does not carry {BehaviorShapes.AttributeName(target.Kind)})"
+                : noResponse
+                    ? $"it has no request behavior method for a request with no response: '{Display(target.Message)}' is an IRequest, which takes a method whose 'next' is the non-generic INext (Keryx generates one from an open method with a response, see KRX028)"
+                    : $"its request behavior method is for requests with no response (its 'next' is the non-generic INext), but '{Display(target.Message)}' responds with '{Display(target.Response)}'";
             return false;
         }
 
@@ -82,7 +87,9 @@ internal static class BehaviorMatching
             return false;
         }
 
+        // The generated method for requests with no response does not have its source's response type parameter.
         var typeArguments = method.Method.TypeParameters
+                                  .Where(p => !SymbolEqualityComparer.Default.Equals(p, method.CopiedResponse))
                                   .Select(p => SymbolEqualityComparer.Default.Equals(p, method.Next) ? null : map.TryGetValue(p, out var argument) ? argument : p)
                                   .ToImmutableArray();
         var services = ImmutableArray.CreateBuilder<ITypeSymbol>();
@@ -119,8 +126,16 @@ internal static class BehaviorMatching
         oblivious = false;
         if (method.ResponseParameter is not { } responseParameter || target.Response is not { } targetResponse || method.Response is not { } carried)
         {
+            // A generated method for requests with no response is checked against its source's constraints, whose
+            // 'IRequest<TResponse>' it writes as 'IRequest'.
             map[messageParameter] = target.Message;
-            return ConstraintsHold([messageParameter], [target.Message], compilation, out reason);
+            return ConstraintsHold(
+                [messageParameter],
+                [target.Message],
+                compilation,
+                out reason,
+                method.Copy is null ? null : compilation.GetTypeByMetadataName(KnownTypeNames.IRequest)
+            );
         }
 
         var candidates = new List<ITypeSymbol>(2);
@@ -283,11 +298,17 @@ internal static class BehaviorMatching
     ///     <c>notnull</c> and <c>class</c>; a type constraint, after substitution, only through an identity, implicit reference or boxing
     ///     conversion.
     /// </summary>
+    /// <param name="parameters">The type parameters.</param>
+    /// <param name="arguments">Their type arguments.</param>
+    /// <param name="compilation">The compilation, for conversions.</param>
+    /// <param name="reason">The constraint that fails.</param>
+    /// <param name="request">When given, the non-generic <c>IRequest</c>, which stands in for every <c>IRequest&lt;&gt;</c> constraint.</param>
     public static bool ConstraintsHold(
         ImmutableArray<ITypeParameterSymbol> parameters,
         ImmutableArray<ITypeSymbol> arguments,
         Compilation compilation,
-        out string reason
+        out string reason,
+        INamedTypeSymbol? request = null
     )
     {
         var map = new Dictionary<ITypeParameterSymbol, ITypeSymbol>(SymbolEqualityComparer.Default);
@@ -296,6 +317,7 @@ internal static class BehaviorMatching
             map[parameters[i]] = arguments[i];
         }
 
+        var requestOfT = request is null ? null : compilation.GetTypeByMetadataName(KnownTypeNames.IRequestOfT);
         for (var i = 0; i < parameters.Length; i++)
         {
             var parameter = parameters[i];
@@ -331,7 +353,9 @@ internal static class BehaviorMatching
             {
                 foreach (var constraint in parameter.ConstraintTypes)
                 {
-                    var substituted = Substitute(constraint, map, compilation);
+                    var substituted = request is not null && KeryxSymbols.Is(constraint, requestOfT)
+                        ? request
+                        : Substitute(constraint, map, compilation);
 
                     // A nullable value type satisfies no interface constraint (CS0313), although Nullable<T> boxes to T's interfaces. An annotated
                     // reference type satisfies a non-annotated type constraint only with a nullability warning (CS8631), an error in generated

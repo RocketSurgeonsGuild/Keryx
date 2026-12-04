@@ -44,8 +44,8 @@ namespace Sample
         /// </summary>
         /// <param name="request">The request.</param>
         /// <param name="cancellationToken">The token passed to the handler.</param>
-        /// <returns>The handler's response.</returns>
-        public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> Send(global::Sample.Ship.Command request, global::System.Threading.CancellationToken cancellationToken = default)
+        /// <returns>A task that completes when the handler has run.</returns>
+        public global::System.Threading.Tasks.ValueTask Send(global::Sample.Ship.Command request, global::System.Threading.CancellationToken cancellationToken = default)
         {
             global::System.ArgumentNullException.ThrowIfNull(request);
             return __Send1(request, cancellationToken);
@@ -75,8 +75,6 @@ namespace Sample
             {
                 case global::Sample.Fetch.Query r:
                     return __Dispatch0<TResponse>(r, cancellationToken);
-                case global::Sample.Ship.Command r:
-                    return __Dispatch1<TResponse>(r, cancellationToken);
                 case global::Sample.Version.Query r:
                     return __Dispatch2<TResponse>(r, cancellationToken);
                 default:
@@ -92,17 +90,27 @@ namespace Sample
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private global::System.Threading.Tasks.ValueTask<TResponse> __Dispatch1<TResponse>(global::Sample.Ship.Command request, global::System.Threading.CancellationToken cancellationToken)
-        {
-            var response = __Send1(request, cancellationToken);
-            return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Threading.Tasks.ValueTask<global::Keryx.Unit>, global::System.Threading.Tasks.ValueTask<TResponse>>(ref response);
-        }
-
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private global::System.Threading.Tasks.ValueTask<TResponse> __Dispatch2<TResponse>(global::Sample.Version.Query request, global::System.Threading.CancellationToken cancellationToken)
         {
             var response = __Send2(request, cancellationToken);
             return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Threading.Tasks.ValueTask<int>, global::System.Threading.Tasks.ValueTask<TResponse>>(ref response);
+        }
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask Send(global::Keryx.IRequest request, global::System.Threading.CancellationToken cancellationToken = default)
+        {
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
+            switch (request)
+            {
+                case global::Sample.Ship.Command r:
+                    return __Send1(r, cancellationToken);
+                default:
+                    throw __HandlerNotFound(request.GetType());
+            }
         }
 
         /// <summary>
@@ -184,10 +192,10 @@ namespace Sample
         private __Pipeline0 __CreatePipeline0(__KeryxScopeState state) =>
             global::System.Runtime.CompilerServices.Unsafe.As<__Pipeline0>(global::System.Threading.Interlocked.CompareExchange(ref state.__pipeline0, new __Pipeline0(__serviceProvider), null) ?? state.__pipeline0);
 
-        private global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> __Send1(global::Sample.Ship.Command request, global::System.Threading.CancellationToken cancellationToken)
+        private global::System.Threading.Tasks.ValueTask __Send1(global::Sample.Ship.Command request, global::System.Threading.CancellationToken cancellationToken)
         {
             var pipeline = __GetPipeline1();
-            return global::Sample.Timed.Handle<global::Sample.Ship.Command, global::Keryx.Unit, __Pipeline1.Link1>(request, new(pipeline, request), pipeline.Service0, cancellationToken);
+            return global::Sample.Timed.Handle<global::Sample.Ship.Command, __Pipeline1.Link1>(request, new(pipeline, request), pipeline.Service0, cancellationToken);
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -289,9 +297,9 @@ namespace Sample
             }
 
             /// <summary>The <c>next</c> of <c>Sample.Timed</c>: the handler.</summary>
-            public readonly struct Link1(__Pipeline1 pipeline, global::Sample.Ship.Command request) : global::Keryx.INext<global::Keryx.Unit>
+            public readonly struct Link1(__Pipeline1 pipeline, global::Sample.Ship.Command request) : global::Keryx.INext
             {
-                public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> InvokeAsync(global::System.Threading.CancellationToken cancellationToken) =>
+                public global::System.Threading.Tasks.ValueTask InvokeAsync(global::System.Threading.CancellationToken cancellationToken) =>
                     pipeline.Handler.InvokeAsync(request, cancellationToken);
             }
         }

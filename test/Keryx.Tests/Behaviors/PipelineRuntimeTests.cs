@@ -56,7 +56,7 @@ public class PipelineRuntimeTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Outermost)]
-        public static class Outer
+        public static partial class Outer
         {
             public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -71,7 +71,7 @@ public class PipelineRuntimeTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Observability)]
-        public static class AssemblyWide
+        public static partial class AssemblyWide
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -85,7 +85,7 @@ public class PipelineRuntimeTests : HostTest
         [RequestBehavior]
         [GlobalBehavior]
         [BehaviorOrder(Phase.Security)]
-        public static class GlobalAudit
+        public static partial class GlobalAudit
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
                 IGreeter greeter,
@@ -106,7 +106,7 @@ public class PipelineRuntimeTests : HostTest
         /// <summary>Applies only to commands: the assembly scope skips it silently for other requests.</summary>
         [RequestBehavior]
         [BehaviorOrder(Phase.Validation)]
-        public static class OnlyForCommands
+        public static partial class OnlyForCommands
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>, ICommand
@@ -120,7 +120,7 @@ public class PipelineRuntimeTests : HostTest
         /// <summary>A global behavior the host excludes.</summary>
         [RequestBehavior]
         [GlobalBehavior]
-        public static class Excluded
+        public static partial class Excluded
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -134,7 +134,7 @@ public class PipelineRuntimeTests : HostTest
         /// <summary>Calls the rest of the pipeline twice.</summary>
         [RequestBehavior]
         [BehaviorOrder(Phase.Transaction)]
-        public static class Twice
+        public static partial class Twice
         {
             public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -149,7 +149,7 @@ public class PipelineRuntimeTests : HostTest
         /// <summary>A closed behavior that never calls the rest of the pipeline.</summary>
         [RequestBehavior]
         [BehaviorOrder(Phase.Caching)]
-        public static class FromCache
+        public static partial class FromCache
         {
             public static ValueTask<string> Handle<TNext>(Cached request, TNext next, CancellationToken cancellationToken)
                 where TNext : struct, INext<string>
@@ -281,7 +281,7 @@ public class PipelineRuntimeTests : HostTest
         await Assert.That(await scope.ServiceProvider.GetRequiredService<ISender>().Send((IRequest<int>)Create(host, "Sample.Tick", 1), cancellationToken)).IsEqualTo(2);
         await Assert.That(TakeLog(host).Length).IsEqualTo(6);
 
-        await Assert.That(await SendTyped<Unit>(mediator, Create(host, "Sample.Touch"), cancellationToken)).IsEqualTo(Unit.Value);
+        await SendTyped(mediator, Create(host, "Sample.Touch"), cancellationToken);
         await Assert.That(TakeLog(host)).IsEquivalentTo(["outer>", "assembly", "hello global?", "handler", "<outer"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
@@ -336,6 +336,12 @@ public class PipelineRuntimeTests : HostTest
         scope.ServiceProvider.GetRequiredService(host.GetType("Sample.KeryxMediator", throwOnError: true)!);
 
     private static string[] TakeLog(Assembly host) => Call<string[]>(host, "Sample.Log", "Take");
+
+    internal static async Task SendTyped(object mediator, object request, CancellationToken cancellationToken)
+    {
+        var overload = mediator.GetType().GetMethod("Send", BindingFlags.Public | BindingFlags.Instance, [request.GetType(), typeof(CancellationToken)])!;
+        await (ValueTask)overload.Invoke(mediator, [request, cancellationToken])!;
+    }
 
     internal static async Task<T> SendTyped<T>(object mediator, object request, CancellationToken cancellationToken)
     {

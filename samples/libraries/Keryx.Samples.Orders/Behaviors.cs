@@ -8,7 +8,7 @@ namespace Keryx.Samples.Orders;
 [RequestBehavior]
 [GlobalBehavior]
 [BehaviorOrder(Phase.Observability)]
-public static class Logging
+public static partial class Logging
 {
     public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
         TRequest request,
@@ -35,7 +35,7 @@ public static class Logging
 /// </summary>
 [RequestBehavior]
 [BehaviorOrder(Phase.Validation)]
-public static class ValidateQuantity
+public static partial class ValidateQuantity
 {
     public static ValueTask<int> Handle<TNext>(PlaceOrder.Command request, TNext next, CancellationToken cancellationToken)
         where TNext : struct, INext<int> =>

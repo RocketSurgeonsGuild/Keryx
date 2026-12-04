@@ -9,7 +9,7 @@ namespace Keryx.Internal;
 public enum HandlerKind
 {
     /// <summary>
-    ///     A request (<see cref="IRequest{TResponse}" />).
+    ///     A request (<see cref="IRequest{TResponse}" /> or <see cref="IRequest" />).
     /// </summary>
     Request,
 

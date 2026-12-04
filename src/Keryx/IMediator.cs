@@ -17,6 +17,16 @@ public interface ISender
     ValueTask<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    ///     Sends a request with no response through its pipeline to its handler.
+    /// </summary>
+    /// <param name="request">The request. Dispatch is by its exact runtime type.</param>
+    /// <param name="cancellationToken">The token passed to every behavior and to the handler.</param>
+    /// <returns>A task that completes when the handler and every behavior have run.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
+    /// <exception cref="KeryxHandlerNotFoundException">The host knows no handler for the request's runtime type.</exception>
+    ValueTask Send(IRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Sends a stream request through its pipeline to its handler and returns the stream of items.
     /// </summary>
     /// <param name="request">The stream request. Dispatch is by its exact runtime type.</param>

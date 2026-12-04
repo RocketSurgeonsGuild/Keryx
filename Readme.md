@@ -98,8 +98,8 @@ never constructs the `Invoker`), and behaviors are static methods.
 
 ## Requests and handlers
 
-A **request** implements exactly one of `IRequest<TResponse>`, `IRequest` (no response; it is `IRequest<Unit>`) or
-`IStreamRequest<TItem>`. A **notification** implements `INotification`. Requests may be classes, records or structs; they must not be
+A **request** implements exactly one of `IRequest<TResponse>`, `IRequest` (no response: `Send` returns a plain `ValueTask`; it is its
+own interface, and there is no `Unit` type) or `IStreamRequest<TItem>`. A **notification** implements `INotification`. Requests may be classes, records or structs; they must not be
 generic, nested in a generic type or `ref struct`s ([KRX012](#krx012)). A request class or record is `sealed` ([KRX024](#krx024), with a
 code fix); a struct always is. A family of requests is an abstract (or C# 15 `closed`) base with sealed cases, and each case has its own
 handler; the base has none ([KRX003](#krx003) for a handler that takes it):
@@ -118,7 +118,7 @@ sealed (see [Notifications](#notifications)).
 A **handler** is a method named `Handle` (or `HandleAsync`) with the request as a parameter:
 
 - it is `private` ([KRX002](#krx002), with a code fix), `static` or an instance method (an **instance handler**, below);
-- it returns `ValueTask<T>`, `Task<T>` or `T` for `IRequest<T>`; also `ValueTask`, `Task` or `void` for `IRequest`;
+- it returns `ValueTask<T>`, `Task<T>` or `T` for `IRequest<T>`; `ValueTask`, `Task` or `void` for `IRequest`;
   `IAsyncEnumerable<T>` for `IStreamRequest<T>`; `ValueTask` or `Task` for a notification;
 - it has exactly one request or notification parameter ([KRX003](#krx003)), at most one `CancellationToken` and no `ref`, `in`, `out`
   or `params` parameters ([KRX013](#krx013)). Every other parameter of a static handler is **injected** from the container; an
@@ -291,7 +291,51 @@ public static class CheckQuantity
 `next` is a generated struct, and the generated pipeline calls each behavior method directly, with explicit type arguments: no behavior
 instance, no delegate, no closure and no virtual or generic virtual call per step. Because `next` is a struct type argument rather than
 a delegate, each behavior method is compiled for its own link and the JIT can inline `next.InvokeAsync`. A behavior may call `next` more than once (retry) or
-not at all (short-circuit). A request with no response is `IRequest<Unit>`, so a request behavior sees `TResponse = Unit`.
+not at all (short-circuit).
+
+**Requests with no response.** An `IRequest` has no `TResponse`, so its pipeline runs the request behavior methods of its own shape:
+`next` constrained `struct, INext` (the non-generic one) and a `ValueTask` return type, open
+(`Handle<TRequest, TNext>` with `where TRequest : IRequest`) or closed. You rarely write it. When a behavior class is `partial` and
+declares only the open method with a response, Keryx generates the other one into the class from it, so one method covers both kinds of
+request:
+
+```csharp
+[RequestBehavior]
+public static partial class Timing
+{
+    public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, ILogger<TRequest> logger, CancellationToken ct)
+        where TRequest : IRequest<TResponse>
+        where TNext : struct, INext<TResponse>
+    {
+        var started = Stopwatch.GetTimestamp();
+        var response = await next.InvokeAsync(ct);
+        logger.LogInformation("{Elapsed}", Stopwatch.GetElapsedTime(started));
+        return response;
+    }
+
+    // Generated, in Timing.IRequest.Keryx.g.cs:
+    // public static async ValueTask Handle<TRequest, TNext>(TRequest request, TNext next, ILogger<TRequest> logger, CancellationToken ct)
+    //     where TRequest : IRequest
+    //     where TNext : struct, INext
+    // {
+    //     var started = Stopwatch.GetTimestamp();
+    //     await next.InvokeAsync(ct);
+    //     logger.LogInformation("{Elapsed}", Stopwatch.GetElapsedTime(started));
+    //     return;
+    // }
+}
+```
+
+The generated method is the original with the response type parameter removed: `ValueTask<TResponse>`, `Task<TResponse>`,
+`INext<TResponse>` and `IRequest<TResponse>` become their non-generic forms, `return await next.InvokeAsync(ct);` becomes the `await`
+and a `return;`, and a local that only carries the response from `next` to a `return` is dropped. It keeps the method's attributes, and
+is named `HandleAsync` (or `Handle`) when the class already has a method with its name and parameters, such as a notification behavior
+written alike. Keryx cannot write it when the class or a type that contains it is not `partial`, or when the body uses the response (its
+value, `typeof(TResponse)`, a call that infers it): that is warning [KRX028](#krx028), and the behavior then applies only to requests
+with a response. Two code fixes settle it: one makes the class `partial`; the other writes the method into the class, rewritten as far
+as Keryx can, for you to finish where the original used the response. A method you write yourself always wins over a generated one. A
+method whose constraints already limit it to requests with a response (`where TResponse : struct`, or a message constraint such as
+`ICommand<TResponse>`) gets no copy and no warning.
 
 **Behavior methods.** The message, `next` and an optional `CancellationToken` are found by type, in any order; every other parameter is
 **injected** like a handler's (keyed and default-valued forms included). The host resolves those services once per scope into the
@@ -315,7 +359,7 @@ does not rename them. A method is either:
   (`string?`), declared nullable-oblivious, or value types (`int`; with `where TResponse : struct`, `TResponse?` is `Nullable<TResponse>`
   and fits only `int?`), but not a non-annotated `string`; or
 - **closed:** generic only in `TNext`, over one concrete message type, with `next` carrying exactly that message's response or item
-  type (`INext<Unit>` for an `IRequest`).
+  type (the non-generic `INext`, and a `ValueTask` return type, for an `IRequest`).
 
 A class that is not `static` or is generic, a kind attribute without a matching method, two methods of one kind, a partially open
 method or one with other type parameters, an open method without the message constraint (or constrained to an unrelated interface), a
@@ -631,6 +675,7 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 | <a id="krx025"></a>KRX025      | Error    | A static handler's class implements `IDisposable` or `IAsyncDisposable` (directly, or through another interface). It is stateless and Keryx never disposes its object: inject the disposable service instead, or make `Handle` an instance method (an instance handler class may be disposable). |
 | <a id="krx026"></a>KRX026      | Error    | An instance handler method takes a parameter other than its request or notification and one `CancellationToken`. Its services go on its class's constructor. Code fix: move the parameter to the constructor. |
 | <a id="krx027"></a>KRX027      | Warning  | An instance handler class has mutable instance state: a non-readonly instance field or field-like event, an instance property with a `set` accessor (`init` is fine) or a primary-constructor parameter that a member writes, in the class or in a base class of the same project. One instance serves every call of its pipeline in a scope (every call in the process without constructor parameters), concurrent calls included. Static members are not reported. |
+| <a id="krx028"></a>KRX028      | Warning  | An open request behavior method (`Handle<TRequest, TResponse, TNext>`) does not apply to requests with no response (`IRequest`), because Keryx cannot generate its method for them: the class or a type that contains it is not `partial`, or the body uses the response. Code fixes: make the class `partial`; or write the method for requests with no response into the class, rewritten as far as Keryx can, to finish by hand. Not reported for a method whose constraints limit it to requests with a response, or when the class declares that method itself. |
 | <a id="krx030"></a>KRX030      | Error    | A referenced request (including one declared in another host) has no handler in the host: a safety net for an internal handler of a referenced host, or a library built with KRX001 suppressed. The host's own requests are KRX001's. Reported without a location: change its severity in a `.globalconfig` or with `<NoWarn>`. |
 | <a id="krx031"></a>KRX031      | Error    | A host (`KeryxHost` is `true`) targets a framework older than `net10.0`. The host generator emits nothing there. Keryx defaults `KeryxHost` to `true` only on `net10.0` or later, so this means the project (or a file it imports) sets `<KeryxHost>true</KeryxHost>` itself ([Hosts](#hosts)). |
 | <a id="krx032"></a>KRX032      | Error    | A referenced assembly's manifest is newer than this Keryx understands. Upgrade Keryx in the host.                                                             |
@@ -1047,10 +1092,11 @@ noisier (standard deviations of 1 % to 4 %) and differ by up to 5 % in either di
 
 ### Send of an `IRequest`, handler awaits `Task.Yield()` (Keryx only)
 
-The handler of a request with no response returns a non-generic `ValueTask` or `Task`, so Keryx adapts it to `ValueTask<Unit>` through
-its one generated async path (`UnitAdapter.ToUnit`, pooled builder on net10+). The direct call awaits the same handler body, so its
-allocation is the handler's own state machine; the Performance contract says the adapter adds 0 bytes to it in steady state. The other
-libraries are left out: this checks Keryx's contract, not a comparison.
+The handler of a request with no response returns a non-generic `ValueTask` or `Task`, and its pipeline returns that `ValueTask` as it is
+(a `Task` wrapped in one): Keryx adds no async path of its own. The direct call awaits the same handler body, so its allocation is the
+handler's own state machine; the Performance contract says Keryx adds 0 bytes to it in steady state. The other libraries are left out:
+this checks Keryx's contract, not a comparison. The numbers below were measured when such a request responded with a `Unit` and the
+handler's task went through an adapter (`UnitAdapter.ToUnit`); they have not been measured again since that adapter was removed.
 
 | Subject | `async ValueTask` handler | `async Task` handler |
 | --- | ---: | ---: |

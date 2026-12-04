@@ -7,7 +7,8 @@ namespace Keryx;
 /// <remarks>
 ///     <para>
 ///         A request is a non-abstract, non-generic class, record or struct that implements exactly one closing of
-///         <see cref="IRequest{TResponse}" /> and no closing of <see cref="IStreamRequest{TItem}" />. Dispatch is by exact runtime type.
+///         <see cref="IRequest{TResponse}" /> (or <see cref="IRequest" />, for a request with no response) and no closing of
+///         <see cref="IStreamRequest{TItem}" />. Dispatch is by exact runtime type.
 ///     </para>
 ///     <para>
 ///         The interface is invariant on purpose: generated dispatch reinterprets the handler's <c>ValueTask&lt;TExact&gt;</c> as
@@ -19,11 +20,16 @@ namespace Keryx;
 public interface IRequest<TResponse>;
 
 /// <summary>
-///     Marks a request with no response. It is <see cref="IRequest{TResponse}" /> of <see cref="Unit" />, so every send path returns
-///     <c>ValueTask&lt;Unit&gt;</c>, and behaviors see <c>TResponse = Unit</c>.
+///     Marks a request with no response: a message sent with <see cref="ISender.Send(IRequest, CancellationToken)" /> that has exactly one
+///     handler, which returns nothing.
 /// </summary>
+/// <remarks>
+///     It is its own interface, not a closing of <see cref="IRequest{TResponse}" />: every send path returns a plain
+///     <see cref="ValueTask" />, and a request behavior method sees it through the non-generic <see cref="INext" />. A type implements
+///     either <see cref="IRequest" /> or one closing of <see cref="IRequest{TResponse}" />, never both.
+/// </remarks>
 [SuppressMessage("Design", "CA1040:Avoid empty interfaces", Justification = "Marker interface: generated code dispatches on it.")]
-public interface IRequest : IRequest<Unit>;
+public interface IRequest;
 
 /// <summary>
 ///     Marks a stream request: a message sent with <see cref="ISender.Stream{TItem}" /> that has exactly one handler, which returns an
@@ -31,7 +37,7 @@ public interface IRequest : IRequest<Unit>;
 /// </summary>
 /// <remarks>
 ///     A stream request is a non-abstract, non-generic class, record or struct that implements exactly one closing of
-///     <see cref="IStreamRequest{TItem}" /> and no closing of <see cref="IRequest{TResponse}" />.
+///     <see cref="IStreamRequest{TItem}" />, and neither <see cref="IRequest" /> nor a closing of <see cref="IRequest{TResponse}" />.
 /// </remarks>
 /// <typeparam name="TItem">The type of each streamed item.</typeparam>
 [SuppressMessage("Design", "CA1040:Avoid empty interfaces", Justification = "Marker interface: generated code dispatches on it.")]

@@ -146,6 +146,12 @@ public class InterceptorTests : HostTest
                 return new(default(TResponse)!);
             }
 
+            public ValueTask Send(IRequest request, CancellationToken cancellationToken = default)
+            {
+                Calls.Add("Send " + request.GetType().Name);
+                return default;
+            }
+
             public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default)
             {
                 Calls.Add("Stream " + request.GetType().Name + " " + typeof(TItem).Name);
@@ -223,6 +229,12 @@ public class InterceptorTests : HostTest
                 return new(default(TResponse)!);
             }
 
+            public ValueTask Send(IRequest request, CancellationToken cancellationToken = default)
+            {
+                Stacks.Add(new System.Diagnostics.StackTrace().ToString());
+                return default;
+            }
+
             public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default)
             {
                 Stacks.Add(new System.Diagnostics.StackTrace().ToString());
@@ -249,6 +261,8 @@ public class InterceptorTests : HostTest
             public static readonly InvalidOperationException Error = new("thrown by the receiver");
 
             public ValueTask<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) => throw Error;
+
+            public ValueTask Send(IRequest request, CancellationToken cancellationToken = default) => throw Error;
 
             public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default) => throw Error;
 

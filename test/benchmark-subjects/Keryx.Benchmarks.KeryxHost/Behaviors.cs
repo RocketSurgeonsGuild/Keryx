@@ -8,7 +8,7 @@ namespace Keryx.Benchmarks.KeryxHost;
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass1
+public static partial class Pass1
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>
@@ -21,7 +21,7 @@ public static class Pass1
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass2
+public static partial class Pass2
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>
@@ -34,7 +34,7 @@ public static class Pass2
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass3
+public static partial class Pass3
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>
@@ -47,7 +47,7 @@ public static class Pass3
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass4
+public static partial class Pass4
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>
@@ -60,7 +60,7 @@ public static class Pass4
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass5
+public static partial class Pass5
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>
@@ -73,7 +73,7 @@ public static class Pass5
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass6
+public static partial class Pass6
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>
@@ -86,7 +86,7 @@ public static class Pass6
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass7
+public static partial class Pass7
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>
@@ -99,7 +99,7 @@ public static class Pass7
 
 /// <summary>A pass-through request behavior: records the call and hands the request on synchronously.</summary>
 [RequestBehavior]
-public static class Pass8
+public static partial class Pass8
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
         where TRequest : IRequest<TResponse>

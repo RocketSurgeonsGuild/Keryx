@@ -41,6 +41,12 @@ internal static class TrackingNames
     /// <summary>The handler models combined with the settings, one per generated handler source.</summary>
     public const string HandlerSources = "Keryx.HandlerSources";
 
+    /// <summary>The generated request behavior methods for requests with no response, one per behavior class that gets one.</summary>
+    public const string BehaviorCopies = "Keryx.BehaviorCopies";
+
+    /// <summary>The generated request behavior methods with the generator settings.</summary>
+    public const string BehaviorCopySources = "Keryx.BehaviorCopySources";
+
     /// <summary>The host generator: whether the parse options are C# 14 or later (KRX022).</summary>
     public const string HostLanguageVersion = "Keryx.Host.LanguageVersion";
 

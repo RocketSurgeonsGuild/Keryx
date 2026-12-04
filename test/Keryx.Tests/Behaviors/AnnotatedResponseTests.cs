@@ -46,7 +46,7 @@ public class AnnotatedResponseTests : HostTest
         [RequestBehavior]
         [StreamBehavior]
         [GlobalBehavior]
-        public static class Maybe
+        public static partial class Maybe
         {
             public static async ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse?>
@@ -68,7 +68,7 @@ public class AnnotatedResponseTests : HostTest
         /// <summary>Annotates only the message constraint: 'next' and the return type carry the bare type parameter.</summary>
         [RequestBehavior]
         [GlobalBehavior]
-        public static class AnnotatedConstraint
+        public static partial class AnnotatedConstraint
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse?>
@@ -79,7 +79,7 @@ public class AnnotatedResponseTests : HostTest
         /// <summary>Annotates only 'next' and the return type: the message constraint carries the bare type parameter.</summary>
         [RequestBehavior]
         [GlobalBehavior]
-        public static class AnnotatedNext
+        public static partial class AnnotatedNext
         {
             public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -101,7 +101,7 @@ public class AnnotatedResponseTests : HostTest
         /// <summary>'TResponse?' on a type parameter constrained to class: fits annotated and oblivious reference responses only.</summary>
         [RequestBehavior]
         [GlobalBehavior]
-        public static class MaybeClass
+        public static partial class MaybeClass
         {
             public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse?>
@@ -113,7 +113,7 @@ public class AnnotatedResponseTests : HostTest
         /// <summary>'TResponse?' on a type parameter constrained to struct: Nullable&lt;TResponse&gt;, which fits only a nullable value type.</summary>
         [RequestBehavior]
         [GlobalBehavior]
-        public static class MaybeValue
+        public static partial class MaybeValue
         {
             public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse?>
@@ -202,7 +202,7 @@ public class AnnotatedResponseTests : HostTest
     internal const string ClosedBehaviors = """
         [RequestBehavior]
         [GlobalBehavior]
-        public static class ClosedLegacy
+        public static partial class ClosedLegacy
         {
             public static ValueTask<string?> Handle<TNext>(Legacy request, TNext next, CancellationToken cancellationToken)
                 where TNext : struct, INext<string?> =>
@@ -220,7 +220,7 @@ public class AnnotatedResponseTests : HostTest
 
         [RequestBehavior]
         [GlobalBehavior]
-        public static class ClosedReturn
+        public static partial class ClosedReturn
         {
             public static async ValueTask<string?> Handle<TNext>(Ping request, TNext next, CancellationToken cancellationToken)
                 where TNext : struct, INext<string> =>

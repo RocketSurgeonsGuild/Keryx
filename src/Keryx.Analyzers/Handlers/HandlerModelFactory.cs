@@ -103,7 +103,7 @@ internal static class HandlerModelFactory
         );
     }
 
-    private static TypeDeclarationModel Declaration(INamedTypeSymbol type)
+    internal static TypeDeclarationModel Declaration(INamedTypeSymbol type)
     {
         var modifiers = new List<string>(3);
         var accessibility = CSharpText.Accessibility(type.DeclaredAccessibility);

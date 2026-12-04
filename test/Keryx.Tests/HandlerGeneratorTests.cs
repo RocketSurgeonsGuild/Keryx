@@ -185,7 +185,7 @@ public class HandlerGeneratorTests : GeneratorTest
         public interface IClock { }
 
         [RequestBehavior]
-        public static class Audit
+        public static partial class Audit
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -267,7 +267,7 @@ public class HandlerGeneratorTests : GeneratorTest
         public interface IClock { }
 
         [RequestBehavior]
-        public static class Audit
+        public static partial class Audit
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -361,7 +361,7 @@ public class HandlerGeneratorTests : GeneratorTest
 
             public sealed record Number : IRequest<int>;
             public sealed record Delete : IRequest;
-            public readonly record struct Touch(int Id) : IRequest<Unit>;
+            public readonly record struct Touch(int Id) : IRequest;
 
             public static partial class ReturnsValueTaskOfT { private static ValueTask<int> Handle(Number request) => new(1); }
             public static partial class ReturnsTaskOfT { private static Task<int> Handle(Number request) => Task.FromResult(1); }
@@ -369,8 +369,8 @@ public class HandlerGeneratorTests : GeneratorTest
             public static partial class ReturnsValueTask { private static ValueTask Handle(Delete request) => default; }
             public static partial class ReturnsTask { private static Task Handle(Delete request) => Task.CompletedTask; }
             public static partial class ReturnsVoid { private static void Handle(Delete request) { } }
-            public static partial class ReturnsValueTaskOfUnit { private static ValueTask<Unit> Handle(Touch request) => new(Unit.Value); }
-            public static partial class ReturnsUnit { private static async Task<Unit> Handle(Delete request, CancellationToken ct) { await Task.Yield(); return Unit.Value; } }
+            public static partial class ReturnsValueTaskForStruct { private static ValueTask Handle(Touch request) => default; }
+            public static partial class ReturnsAsyncTask { private static async Task Handle(Delete request, CancellationToken ct) { await Task.Yield(); } }
             """,
             cancellationToken
         );
@@ -566,7 +566,7 @@ public class HandlerGeneratorTests : GeneratorTest
 
             [RequestBehavior]
             [NotificationBehavior]
-            public static class Audit
+            public static partial class Audit
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -578,7 +578,7 @@ public class HandlerGeneratorTests : GeneratorTest
             }
 
             [RequestBehavior]
-            public static class PingBehavior
+            public static partial class PingBehavior
             {
                 public static ValueTask<string> Handle<TNext>(Ping request, TNext next, CancellationToken cancellationToken)
                     where TNext : struct, INext<string> => next.InvokeAsync(cancellationToken);

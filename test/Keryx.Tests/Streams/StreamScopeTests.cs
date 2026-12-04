@@ -37,7 +37,7 @@ public class StreamScopeTests : HostTest
         /// <summary>A global request behavior: never applied to a stream request.</summary>
         [RequestBehavior]
         [GlobalBehavior]
-        public static class RequestOnly
+        public static partial class RequestOnly
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -52,7 +52,7 @@ public class StreamScopeTests : HostTest
         [RequestBehavior]
         [StreamBehavior]
         [BehaviorOrder(Phase.Default, Order = 40)]
-        public static class StreamOnlyGlobal
+        public static partial class StreamOnlyGlobal
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>

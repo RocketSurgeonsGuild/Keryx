@@ -108,7 +108,7 @@ public class HostGeneratorTests : HostTest
                                            public interface IOrders { }
 
                                            [RequestBehavior]
-                                           public static class Timed
+                                           public static partial class Timed
                                            {
                                                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, IClock clock, CancellationToken cancellationToken)
                                                    where TRequest : IRequest<TResponse>

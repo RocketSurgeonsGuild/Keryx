@@ -53,6 +53,8 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments("public sealed record Ping : IRequest<string>;", "private static ValueTask Handle(Ping request) => default;")]
     [Arguments("public sealed record Ping : IRequest<string>;", "private static void Handle(Ping request) { }")]
     [Arguments("public sealed record Ping : IRequest;", "private static async void Handle(Ping request) { await Task.Yield(); }")]
+    [Arguments("public sealed record Ping : IRequest;", "private static ValueTask<int> Handle(Ping request) => default;")]
+    [Arguments("public sealed record Ping : IRequest;", "private static int Handle(Ping request) => 1;")]
     [Arguments("public sealed record Ping : IStreamRequest<int>;", "private static IEnumerable<int> Handle(Ping request) => [];")]
     [Arguments("public sealed record Ping : INotification;", "private static int Handle(Ping request) => 1;")]
     [Arguments("public sealed record Ping : INotification;", "private static void Handle(Ping request) { }")]
@@ -71,11 +73,6 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments("public sealed record Ping : IRequest;", "private static ValueTask Handle(Ping request) => default;")]
     [Arguments("public sealed record Ping : IRequest;", "private static Task Handle(Ping request) => Task.CompletedTask;")]
     [Arguments("public sealed record Ping : IRequest;", "private static void Handle(Ping request) { }")]
-    [Arguments("public sealed record Ping : IRequest;", "private static Task<Unit> Handle(Ping request) => Task.FromResult(Unit.Value);")]
-    [Arguments("public sealed record Ping : IRequest<Unit>;", "private static ValueTask Handle(Ping request) => default;")]
-    [Arguments("public sealed record Ping : IRequest<Unit>;", "private static Task Handle(Ping request) => Task.CompletedTask;")]
-    [Arguments("public sealed record Ping : IRequest<Unit>;", "private static void Handle(Ping request) { }")]
-    [Arguments("public sealed record Ping : IRequest<Unit>;", "private static Unit Handle(Ping request) => Unit.Value;")]
     [Arguments("public sealed record Ping : IStreamRequest<int>;", "private static IAsyncEnumerable<int> Handle(Ping request) => null!;")]
     [Arguments("public sealed record Ping : INotification;", "private static ValueTask Handle(Ping request) => default;")]
     [Arguments("public sealed record Ping : INotification;", "private static Task Handle(Ping request) => Task.CompletedTask;")]
@@ -861,7 +858,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
     {
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
             Ping
-          + "[RequestBehavior] internal static class Hidden { public static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default); }"
+          + "[RequestBehavior] internal static partial class Hidden { public static ValueTask<string> Handle<TNext>(Ping r, TNext n) where TNext : struct, INext<string> => n.InvokeAsync(default); }"
           + " public static partial class H { [Behavior(typeof(Hidden))] private static string Handle(Ping request) => \"\"; }",
             cancellationToken
         );

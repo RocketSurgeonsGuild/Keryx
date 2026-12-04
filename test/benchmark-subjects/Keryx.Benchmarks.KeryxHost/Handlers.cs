@@ -179,8 +179,8 @@ public static partial class Pinged5HandlerE
     }
 }
 
-// Handlers of IRequest that return non-generic ValueTask / Task and yield, so the generated invoker adapts them to ValueTask<Unit> through
-// UnitAdapter.ToUnit's async path.
+// Handlers of IRequest that return non-generic ValueTask / Task and yield: the generated invoker returns the ValueTask as it is, and wraps
+// the Task in one.
 
 public static partial class YieldUnitValueTaskHandler
 {

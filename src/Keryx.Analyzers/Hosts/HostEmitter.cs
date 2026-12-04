@@ -122,7 +122,11 @@ internal static partial class HostEmitter
             WriteTypedSend(writer, requests[i].Handler, i);
         }
 
-        WriteGenericSend(writer, requests.Select(static p => p.Handler).ToImmutableArray());
+        // Generic Send dispatches the requests with a response, and the Send of an IRequest those with none; each keeps its pipeline's
+        // index, which names its pipeline method.
+        var indexed = requests.Select(static (p, i) => (p.Handler, Index: i)).ToImmutableArray();
+        WriteGenericSend(writer, indexed.Where(static r => r.Handler.ResponseType is not null).ToImmutableArray());
+        WriteNoResponseSend(writer, indexed.Where(static r => r.Handler.ResponseType is null).ToImmutableArray());
 
         for (var i = 0; i < streams.Length; i++)
         {
@@ -281,9 +285,9 @@ internal static partial class HostEmitter
             "</summary>",
             "<param name=\"request\">The request.</param>",
             "<param name=\"cancellationToken\">The token passed to the handler.</param>",
-            "<returns>The handler's response.</returns>"
+            request.ResponseType is null ? "<returns>A task that completes when the handler has run.</returns>" : "<returns>The handler's response.</returns>"
         );
-        writer.Line($"public {ValueTask}<{request.ResponseType}> Send({request.MessageType} request, {OptionalTokenParameter})");
+        writer.Line($"public {ResponseTask(request)} Send({request.MessageType} request, {OptionalTokenParameter})");
         writer.Open();
         if (!request.MessageIsValueType)
         {
@@ -294,26 +298,83 @@ internal static partial class HostEmitter
         writer.Close();
     }
 
-    private static void WriteGenericSend(CodeWriter writer, ImmutableArray<HostHandlerModel> requests)
+    private static void WriteGenericSend(CodeWriter writer, ImmutableArray<(HostHandlerModel Handler, int Index)> requests)
     {
+        var handlers = requests.Select(static r => r.Handler).ToImmutableArray();
         writer.Member();
         writer.Documentation("<inheritdoc />");
         writer.Line($"public {ValueTask}<TResponse> Send<TResponse>(global::Keryx.IRequest<TResponse> request, {OptionalTokenParameter})");
         writer.Open();
         WriteRequestNullCheck(writer);
-        WriteRequestDispatch(writer, requests, "__RequestIndex", static (_, i, request) => $"{DispatchName(i)}<TResponse>({request}, cancellationToken)");
+        WriteRequestDispatch(writer, handlers, "__RequestIndex", (_, i, request) => $"{DispatchName(requests[i].Index)}<TResponse>({request}, cancellationToken)");
         writer.Close();
 
         if (requests.Length > DispatchThreshold)
         {
-            WriteTypeTable(writer, "request", "__requestTypes", "__RequestIndex", requests.Select(static h => h.MessageType).ToImmutableArray());
+            WriteTypeTable(writer, "request", "__requestTypes", "__RequestIndex", handlers.Select(static h => h.MessageType).ToImmutableArray());
         }
 
-        for (var i = 0; i < requests.Length; i++)
+        foreach (var (handler, index) in requests)
         {
-            WriteDispatchArm(writer, requests[i], i);
+            WriteDispatchArm(writer, handler, index);
         }
     }
+
+    /// <summary>
+    ///     <c>Send(IRequest)</c>: the dispatch of the requests with no response on the request's runtime type, as generic <c>Send</c>
+    ///     dispatches the others (<see cref="WriteRequestDispatch" />). A pipeline of such a request returns <c>ValueTask</c>, which is what
+    ///     this method returns, so nothing is reinterpreted: a class request's section calls its pipeline method directly, and only a struct
+    ///     request has an arm, which unboxes it outside the dispatching method (<see cref="WriteDispatchArm" />).
+    /// </summary>
+    private static void WriteNoResponseSend(CodeWriter writer, ImmutableArray<(HostHandlerModel Handler, int Index)> requests)
+    {
+        var handlers = requests.Select(static r => r.Handler).ToImmutableArray();
+        writer.Member();
+        writer.Documentation("<inheritdoc />");
+        writer.Line($"public {ValueTask} Send(global::Keryx.IRequest request, {OptionalTokenParameter})");
+        writer.Open();
+        WriteRequestNullCheck(writer);
+        WriteRequestDispatch(
+            writer,
+            handlers,
+            "__NoResponseRequestIndex",
+            (handler, i, request) => handler.MessageIsValueType
+                ? $"{DispatchName(requests[i].Index)}({request}, cancellationToken)"
+                : $"{CoreName(requests[i].Index)}({request}, cancellationToken)"
+        );
+        writer.Close();
+
+        if (requests.Length > DispatchThreshold)
+        {
+            WriteTypeTable(
+                writer,
+                "request with no response",
+                "__noResponseRequestTypes",
+                "__NoResponseRequestIndex",
+                handlers.Select(static h => h.MessageType).ToImmutableArray()
+            );
+        }
+
+        foreach (var (handler, index) in requests)
+        {
+            if (handler.MessageIsValueType)
+            {
+                writer.Member();
+                writer.Line(CodeWriter.NoInliningAttribute);
+                writer.Arrow(
+                    $"private {ValueTask} {DispatchName(index)}(global::Keryx.IRequest request, {TokenParameter})",
+                    $"{CoreName(index)}({Exact(handler.MessageType, true, "request")}, cancellationToken)"
+                );
+            }
+        }
+    }
+
+    /// <summary>What a request's pipeline returns: <c>ValueTask&lt;TResponse&gt;</c>, or <c>ValueTask</c> for a request with no response.</summary>
+    private static string ResponseTask(HostHandlerModel request) => request.ResponseType is null ? ValueTask : $"{ValueTask}<{request.ResponseType}>";
+
+    /// <summary>The <c>next</c> of a request's behaviors: <c>INext&lt;TResponse&gt;</c>, or <c>INext</c> for a request with no response.</summary>
+    private static string ResponseNext(HostHandlerModel request) =>
+        request.ResponseType is null ? "global::Keryx.INext" : $"global::Keryx.INext<{request.ResponseType}>";
 
     /// <summary>
     ///     The null check that starts generic <c>Send</c> and <c>Stream</c>: <c>if (request is null) { throw __RequestIsNull(); }</c>, which
@@ -523,7 +584,7 @@ internal static partial class HostEmitter
         WritePipelineCore(
             writer,
             pipeline,
-            $"private {ValueTask}<{pipeline.Handler.ResponseType}> {CoreName(index)}({pipeline.Handler.MessageType} request, {TokenParameter})",
+            $"private {ResponseTask(pipeline.Handler)} {CoreName(index)}({pipeline.Handler.MessageType} request, {TokenParameter})",
             ContextName(index),
             ContextField(index),
             GetContextName(index),
@@ -882,8 +943,8 @@ internal static partial class HostEmitter
             ContextName(index),
             "pipeline",
             LinkName,
-            $"global::Keryx.INext<{pipeline.Handler.ResponseType}>",
-            $"{ValueTask}<{pipeline.Handler.ResponseType}>"
+            ResponseNext(pipeline.Handler),
+            ResponseTask(pipeline.Handler)
         );
 
     /// <summary>
@@ -1049,7 +1110,7 @@ internal static partial class HostEmitter
             {
                 HandlerKind.Notification => ValueTask,
                 HandlerKind.Stream => $"{AsyncEnumerable}<{handler.ResponseType}>",
-                _ => $"{ValueTask}<{handler.ResponseType}>",
+                _ => ResponseTask(handler),
             };
             writer.Member();
             writer.Line($"[{UnsafeAccessor}({UnsafeAccessorKind}.{( handler.StaticInvoker ? "StaticMethod" : "Method" )}, Name = \"{HandlerAnalysis.InvokerName}\")]");

@@ -7,7 +7,7 @@ public class PublicApiTests
     [Test]
     public async Task Keryx_Public_Api_Has_Not_Changed()
     {
-        var api = typeof(Unit).Assembly.GeneratePublicApi(
+        var api = typeof(IRequest).Assembly.GeneratePublicApi(
             new()
             {
                 ExcludeAttributes =

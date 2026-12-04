@@ -95,7 +95,7 @@ public class NotificationBehaviorTests : HostTest
         [NotificationBehavior]
         [RequestBehavior]
         [BehaviorOrder(Phase.Validation)]
-        public static class MethodGlobal
+        public static partial class MethodGlobal
         {
             [GlobalBehavior]
             public static ValueTask Handle<T, TNext>(T notification, TNext next, CancellationToken cancellationToken)

@@ -1,0 +1,90 @@
+﻿{
+  Before: [
+    using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+
+namespace Sample;
+
+public static class Behaviors
+{
+    [RequestBehavior]
+    public static class Audit
+    {
+        public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+            where TRequest : IRequest<TResponse>
+            where TNext : struct, INext<TResponse>
+        {
+            var response = await next.InvokeAsync(cancellationToken);
+            return response;
+        }
+    }
+}
+  ],
+  Actions: [
+    {
+      Diagnostic: KRX028: Request behavior 'Behaviors.Audit.Handle' does not apply to requests with no response (IRequest): 'Behaviors.Audit' is not partial, so Keryx cannot generate the method into it,
+      Title: Make 'Audit' partial, so Keryx generates the method for requests with no response,
+      EquivalenceKey: Keryx.AddBehaviorPartial,
+      After: {
+        Input0.cs:
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+
+namespace Sample;
+
+public static partial class Behaviors
+{
+    [RequestBehavior]
+    public static partial class Audit
+    {
+        public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+            where TRequest : IRequest<TResponse>
+            where TNext : struct, INext<TResponse>
+        {
+            var response = await next.InvokeAsync(cancellationToken);
+            return response;
+        }
+    }
+}
+      }
+    },
+    {
+      Diagnostic: KRX028: Request behavior 'Behaviors.Audit.Handle' does not apply to requests with no response (IRequest): 'Behaviors.Audit' is not partial, so Keryx cannot generate the method into it,
+      Title: Write 'Handle' for requests with no response,
+      EquivalenceKey: Keryx.WriteNoResponseBehavior,
+      After: {
+        Input0.cs:
+using System.Threading;
+using System.Threading.Tasks;
+using Keryx;
+
+namespace Sample;
+
+public static class Behaviors
+{
+    [RequestBehavior]
+    public static class Audit
+    {
+        public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+            where TRequest : IRequest<TResponse>
+            where TNext : struct, INext<TResponse>
+        {
+            var response = await next.InvokeAsync(cancellationToken);
+            return response;
+        }
+
+        public static async ValueTask Handle<TRequest, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
+            where TRequest : IRequest
+            where TNext : struct, INext
+        {
+            await next.InvokeAsync(cancellationToken);
+            return;
+        }
+    }
+}
+      }
+    }
+  ]
+}
