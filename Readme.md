@@ -89,8 +89,8 @@ public static partial class CreateOrder
 ```
 
 `CreateOrder` is a **static container**: a `static partial` class that groups the request with its handler. The generator writes its
-other half: a nested `CreateOrder.Invoker` class with a constructor that takes `IOrderRepository` and a public `InvokeAsync` that runs
-the handler, and the metadata a host reads. In the host it writes `KeryxMediator` (with a typed `Send(CreateOrder.Command)` overload),
+other half: a nested, internal `CreateOrder.Invoker` class with a constructor that takes `IOrderRepository` and an `InvokeAsync` that
+runs the handler, and the metadata a host reads. In the host it writes `KeryxMediator` (with a typed `Send(CreateOrder.Command)` overload),
 `AddKeryx()`, which registers the mediator, and an interceptor that sends the `mediator.Send(...)` call above through that typed overload
 ([Hosts](#calls-through-imediator-isender-and-ipublisher)). Neither handlers nor behaviors are registered: the mediator's pipeline contexts
 resolve the services a handler injects and call it (in the host, through a generated static entry on `CreateOrder`, so the mediator
@@ -125,9 +125,10 @@ A **handler** is a method named `Handle` (or `HandleAsync`) with the request as 
   instance handler takes none ([KRX026](#krx026), with a _Move to the constructor_ code fix): its services are its class's constructor
   parameters.
 
-The **handler class** contains exactly one handler ([KRX006](#krx006)), is `partial` all the way out, and is `public` or `internal`
-([KRX004](#krx004), with a code fix; an [internal handler class](#internal-handler-classes) of a library stays out of IntelliSense in
-the projects that reference it). Write it as a **static container**, a `static partial` class: Keryx generates a nested
+The **handler class** contains exactly one handler ([KRX006](#krx006)), is `partial` all the way out, and is `internal` or `public`
+([KRX004](#krx004), with a code fix that makes it `internal`). Make it `internal` unless it has to be seen: a static container that
+nests its `public` request stays `public`, and what Keryx generates into it is [internal either way](#internal-handler-classes). Write
+it as a **static container**, a `static partial` class: Keryx generates a nested
 `Invoker` class in it with a constructor for the injected parameters, a field `__keryx_p_<parameterName>` for each (so an injected
 parameter may take any name) and `InvokeAsync`. A static container whose handler injects nothing gets a `static InvokeAsync` instead and
 no `Invoker`. Because Keryx generates the `Invoker`, a static container whose handler injects services declares no member named
@@ -215,9 +216,8 @@ request declared in another assembly is [KRX023](#krx023). Notifications may be 
 
 ## Testing handlers
 
-Every handler gets a public **invoker**, `InvokeAsync`, which runs the handler and nothing else: no behaviors, no container. For a
-static container whose handler injects services it is on the generated `Invoker`; unit tests construct the `Invoker` with fakes and call
-it:
+Every handler gets an **invoker**, `InvokeAsync`, which runs the handler and nothing else: no behaviors, no container. For a static
+container whose handler injects services it is on the generated `Invoker`; unit tests construct the `Invoker` with fakes and call it:
 
 ```csharp
 #pragma warning disable KRX050 // a test calls the generated members directly
@@ -225,10 +225,14 @@ var invoker = new CreateOrder.Invoker(new FakeOrderRepository());
 var id = await invoker.InvokeAsync(new CreateOrder.Command("apple", 3), CancellationToken.None);
 ```
 
-The members Keryx generates into a handler class (the constructor, `InvokeAsync`, the `Invoker`'s constructor and `InvokeAsync`) are for
-a host's generated code, so they carry `[Experimental("KRX050")]`: any other code that uses one gets the error [KRX050](#krx050), and
-application code sends through the mediator instead. A test project that calls them suppresses it, with the `#pragma` above or
-`<NoWarn>$(NoWarn);KRX050</NoWarn>`.
+The members Keryx generates into a handler class (the constructor, `InvokeAsync`, the `Invoker` with its constructor and `InvokeAsync`)
+are for a host's generated code, so two things keep other code off them:
+
+- They are `internal`, whatever the handler class is. A test project in another assembly calls them once the project under test names
+  it: `<InternalsVisibleTo Include="Orders.Tests" />` (or `[assembly: InternalsVisibleTo("Orders.Tests")]`).
+- They carry `[Experimental("KRX050")]`: any code that uses one, in the same assembly too, gets the error [KRX050](#krx050), and
+  application code sends through the mediator instead. A test project suppresses it, with the `#pragma` above or
+  `<NoWarn>$(NoWarn);KRX050</NoWarn>`.
 
 
 A non-static handler class carries the constructor and `InvokeAsync` itself (`new CreateOrder(new FakeOrderRepository())`), an instance
@@ -404,12 +408,12 @@ A notification has zero or more handlers, in any assembly the host references:
 ```csharp
 public sealed record OrderPlaced(Guid Id) : INotification;
 
-public partial class SendConfirmation
+internal partial class SendConfirmation
 {
     private static ValueTask Handle(OrderPlaced notification, IEmailSender email, CancellationToken ct) => email.Confirm(notification.Id, ct);
 }
 
-public partial class AuditEverything
+internal partial class AuditEverything
 {
     [HandlerOrder(-10)]
     private static ValueTask Handle(INotification notification, IAuditLog audit) => audit.Write(notification); // every notification
@@ -482,8 +486,8 @@ namespace:
   holds the scope's pipeline contexts, with generated factories and `TryAdd`. It registers no handler class (owner decision 42) and no
   behavior: a pipeline context resolves the services the host's own handler injects and calls the handler's generated
   `internal static __keryx_InvokeAsync` (owner decision 44), so the mediator never constructs the host's handler classes or their
-  `Invoker`s; it constructs a referenced (library) handler with `new` (a static container's generated `Invoker`, or a non-static handler
-  class), once per scope and pipeline. Each pipeline context resolves a service once for all its behaviors and handlers (owner decision
+  `Invoker`s; it constructs a referenced (library) handler (a static container's generated `Invoker`, or a non-static handler class)
+  through an [unsafe accessor](#internal-handler-classes), once per scope and pipeline. Each pipeline context resolves a service once for all its behaviors and handlers (owner decision
   43). A polymorphic notification handler gets one instance (or one set of services) per publish pipeline.
 
 The mediator is **transient and small** (owner decision 46): it holds the scope's provider and, from its first call that needs a
@@ -549,7 +553,9 @@ OQ-71).
 Requests, notifications and handlers can live in any project that references `Keryx`, including `netstandard2.0` libraries. Each such
 assembly carries a **manifest** in its metadata (`[assembly: KeryxManifest]` and one `[KeryxHandler]` attribute per public or internal
 handler class, or, for a static container whose handler injects services, on its generated `Invoker`), which every host that references
-it reads, whether the reference is a project or a package.
+it reads, whether the reference is a project or a package. An entry lists the parameters of the constructor the host calls
+(`Services`, with their keys and default values): the generated members are internal, and the reference assembly a project reference
+compiles against leaves internal members out.
 
 - A request or stream request is declared in the same assembly as its handler. KRX001 checks that every request has one there, in
   libraries and hosts alike, and a handler of a request from another assembly is [KRX023](#krx023).
@@ -568,8 +574,10 @@ it reads, whether the reference is a project or a package.
 
 ### Internal handler classes
 
-A library's handler classes can be `internal`, so the projects that reference it see its requests and notifications and not their
-handlers:
+What Keryx generates into a handler class is `internal`, whether the class is `public` or `internal`: the constructor, `InvokeAsync`,
+and a static container's `Invoker`. A project that references a handler library therefore sees its requests and notifications, and
+nothing it could call a handler with. The handler classes themselves can be `internal` too, which also keeps their names out of the
+projects that reference the library:
 
 ```csharp
 public static partial class CreateOrder
@@ -584,17 +592,22 @@ public static partial class CreateOrder
 ```
 
 The request, its response, the services the handler injects and an instance handler class's constructor stay `public`, since the host's
-generated code names them ([KRX016](#krx016)); only the class is hidden. The manifest lists the class as it lists a public one, and the
-host generates the same pipeline. Because the host cannot name the class, it holds the handler as `object` and constructs and calls it
-through `[UnsafeAccessor]` methods that name the class with `[UnsafeAccessorType("Orders.CreateOrder+Handler, Orders")]` (.NET 10): the
-runtime binds each to the class's constructor or `InvokeAsync` once, and a call through one is a direct call, with no reflection, under
-the JIT and NativeAOT alike ([measured](#referenced-handler-shapes-keryx-only)). Two things differ from a public handler class:
+generated code names them ([KRX016](#krx016)). The manifest lists a handler class of either accessibility, with the parameters of its
+constructor, and the host generates the same pipeline for both. A host reaches the generated members of every referenced handler class
+the same way: it holds the handler as `object` and constructs and calls it through `[UnsafeAccessor]` methods that name the class with
+`[UnsafeAccessorType("Orders.CreateOrder+Handler, Orders")]` (.NET 10). The runtime binds each to the class's constructor or
+`InvokeAsync` once, and a call through one is a direct call, with no reflection, under the JIT and NativeAOT alike
+([measured](#referenced-handler-shapes-keryx-only)). What follows from that:
 
 - The accessor is bound at run time, at the handler's first use. If the library loaded at run time is not the one the host was built
-  against and the member is gone, that use throws `MissingMethodException` where a public class would fail to load the same way.
-- A library that gives the host `[InternalsVisibleTo]` gets no accessors: the host names the class as it names a public one.
+  against and the member is gone, that use throws `MissingMethodException`.
+- A library that gives the host `[InternalsVisibleTo]` gets no accessors: the host constructs and calls its handlers directly.
+- `[assembly: ExcludeHandler(typeof(X))]` names a referenced static container by the container; its `Invoker` is internal, so only a
+  host the library names in `[InternalsVisibleTo]` can name it.
+- A library built with a Keryx that wrote manifest format 1 (public generated members, no constructor in the manifest) is still read:
+  the host calls its public handler classes directly and its internal ones through accessors.
 
-A host's own internal handler classes work as before, and stay out of its manifest.
+A host's own handlers are called directly, in its own assembly; its internal handler classes stay out of its manifest.
 
 See [samples/libraries](samples/libraries) (a handler library with the order requests, each nested in the class of its handler, the
 order notifications and their handlers, and a global behavior) and [samples/hosts](samples/hosts).
@@ -610,7 +623,7 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 | <a id="krx001"></a>KRX001      | Error    | A request or stream request has no handler in its assembly (in every assembly, hosts included). Code fixes: add a handler stub (next to a nested request, or in a new static container for a top-level one), or add an instance handler class `Handler` (next to a nested request, or nested in a new static container for a top-level one). |
 | <a id="krx002"></a>KRX002      | Error    | A handler is not `private`, or returns a type its request kind does not allow (including `async void`). Code fix: make it `private`, keeping it static or instance. |
 | <a id="krx003"></a>KRX003      | Error    | A handler has no request or notification parameter, more than one, or a request parameter typed as `IRequest<T>`, an abstract or closed request base or an interface. |
-| <a id="krx004"></a>KRX004      | Error    | A handler class or a containing type is not `partial`, is file-local, is narrower than `internal` (`private`, `protected`), or is not a class. Code fix: add `partial` (or `public`). |
+| <a id="krx004"></a>KRX004      | Error    | A handler class or a containing type is not `partial`, is file-local, is narrower than `internal` (`private`, `protected`), or is not a class. Code fix: add `partial` (or `internal`). |
 | <a id="krx005"></a>KRX005      | Error    | A request has two handlers in one assembly. A request's handler lives in its request's assembly ([KRX023](#krx023)), so there is no check across assemblies. |
 | <a id="krx006"></a>KRX006      | Error    | A class directly contains more than one handler.                                                                                                              |
 | <a id="krx007"></a>KRX007      | Error    | A static handler's class declares an instance or primary constructor, derives from a class other than `object` (interfaces are fine), or has injected parameters and is `abstract` or declares `required` members. An instance handler class has no or several non-private constructors, a `protected` one, a non-public one outside a host, `required` members (declared or inherited), or is `abstract` or a positional `record class`. |
@@ -645,7 +658,7 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 | <a id="krx041"></a>KRX041      | Warning  | `[PublishStrategy]` on a type that is not a notification.                                                                                                     |
 | <a id="krx042"></a>KRX042      | Warning  | `[Behavior]` where it has no effect (including on a notification handler method), or `[GlobalBehavior]` on a class without a behavior kind attribute or on a method that is not a behavior method. |
 | <a id="krx043"></a>KRX043      | Warning  | `[assembly: ExcludeHandler]` or `[assembly: ExcludeBehavior]` in a project that is not a host (`KeryxHost` is not `true`), where it has no effect.                                  |
-| <a id="krx050"></a>KRX050      | Error    | Code uses a member Keryx generated into a handler class (its constructor, `InvokeAsync`, an `Invoker`'s constructor or `InvokeAsync`). They are for a host's generated code: send through the mediator. Reported by the compiler, from `[Experimental("KRX050")]` on those members (.NET 8 and later); a test that calls them suppresses it. |
+| <a id="krx050"></a>KRX050      | Error    | Code uses a member Keryx generated into a handler class (its constructor, `InvokeAsync`, an `Invoker`'s constructor or `InvokeAsync`). They are `internal` and for a host's generated code: send through the mediator. Reported by the compiler, from `[Experimental("KRX050")]` on those members (.NET 8 and later); a test that calls them suppresses it. |
 
 ## Benchmarks
 
@@ -1023,12 +1036,28 @@ Under NativeAOT, typed overload:
 
 ### Referenced handler shapes (Keryx only)
 
-What it costs a host to reach an [internal handler class](#internal-handler-classes) of a library through `[UnsafeAccessor]` methods
-instead of naming it. The handlers are the real-world scenarios', in a library the host references: **PublicStatic** is a static `Handle`
-with injected parameters in a public handler class, constructed with `new` and called directly (the baseline); **InternalStatic** the
-same handler in an internal class, constructed and called through accessors and held as `object`; **PublicInstance** and
-**InternalInstance** the same pair for an instance handler class. Typed overloads; mean and allocated per call, measured 2026-12-03 on an
-Apple M4 Max with .NET 10. Run them with `--filter '*ReferencedShapes*'`.
+What it costs a host to reach the handlers of a library through `[UnsafeAccessor]` methods
+([Internal handler classes](#internal-handler-classes)) instead of naming them. The handlers are the real-world scenarios', in a library
+the host references: **PublicStatic** is a static `Handle` with injected parameters in a public handler class, **InternalStatic** the
+same handler in an internal class; **PublicInstance** and **InternalInstance** the same pair for an instance handler class. Typed
+overloads; mean and allocated per call on an Apple M4 Max with .NET 10. Run them with `--filter '*ReferencedShapes*'`.
+
+Measured 2026-12-04, with the generated members internal: all four shapes are constructed and called through accessors and held as
+`object`.
+
+| Scenario                              | Runtime   | PublicStatic       | InternalStatic     | PublicInstance     | InternalInstance   |
+| ------------------------------------- | --------- | ------------------ | ------------------ | ------------------ | ------------------ |
+| Behaviors, long-lived scope           | JIT       | 139.5 ns · 520 B   | 140.7 ns · 520 B   | 136.5 ns · 520 B   | 138.4 ns · 520 B   |
+| Behaviors, scope per request          | JIT       | 276.0 ns · 1,088 B | 273.7 ns · 1,088 B | 272.1 ns · 1,088 B | 274.5 ns · 1,088 B |
+| Publish to 1 handler, scope per call  | JIT       | 147.2 ns · 600 B   | 147.2 ns · 600 B   | 148.6 ns · 616 B   | 150.5 ns · 616 B   |
+| Publish to 5 handlers, scope per call | JIT       | 349.4 ns · 1,016 B | 339.8 ns · 1,016 B | 356.0 ns · 1,032 B | 356.2 ns · 1,032 B |
+| Behaviors, long-lived scope           | NativeAOT | 155.9 ns · 520 B   | 153.5 ns · 520 B   | 154.3 ns · 520 B   | 155.9 ns · 520 B   |
+| Behaviors, scope per request          | NativeAOT | 397.5 ns · 1,088 B | 391.2 ns · 1,088 B | 398.2 ns · 1,088 B | 399.0 ns · 1,088 B |
+| Publish to 1 handler, scope per call  | NativeAOT | 238.2 ns · 600 B   | 239.7 ns · 600 B   | 239.3 ns · 616 B   | 242.4 ns · 616 B   |
+| Publish to 5 handlers, scope per call | NativeAOT | 458.5 ns · 1,016 B | 473.1 ns · 1,016 B | 475.0 ns · 1,032 B | 478.7 ns · 1,032 B |
+
+Measured 2026-12-03, while a public handler class still had public generated members: the **Public** columns are `new` and a direct
+call (the baseline), the **Internal** columns the accessors.
 
 | Scenario                              | Runtime   | PublicStatic       | InternalStatic     | PublicInstance     | InternalInstance   |
 | ------------------------------------- | --------- | ------------------ | ------------------ | ------------------ | ------------------ |
@@ -1041,9 +1070,12 @@ Apple M4 Max with .NET 10. Run them with `--filter '*ReferencedShapes*'`.
 | Publish to 1 handler, scope per call  | NativeAOT | 242.9 ns · 600 B   | 241.9 ns · 600 B   | 247.6 ns · 616 B   | 259.2 ns · 616 B   |
 | Publish to 5 handlers, scope per call | NativeAOT | 476.6 ns · 1,016 B | 502.6 ns · 1,016 B | 484.8 ns · 1,032 B | 469.5 ns · 1,032 B |
 
-An internal class allocates exactly what its public twin does in every row, and its time is within the run's noise of it: under the JIT
-the largest difference between a public and an internal row is 1.5 %, with standard deviations of about 1 %; the NativeAOT rows are
-noisier (standard deviations of 1 % to 4 %) and differ by up to 5 % in either direction. The accessors add no measurable cost.
+In the 2026-12-03 run an internal class allocates exactly what its public twin does in every row, and its time is within the run's
+noise of it: under the JIT the largest difference between a public and an internal row is 1.5 %, with standard deviations of about
+1 %; the NativeAOT rows are noisier (standard deviations of 1 % to 4 %) and differ by up to 5 % in either direction. In the 2026-12-04
+run the public rows, now through accessors too, allocate what they did and stay within 6 % of their direct-call times in either
+direction (-4 % to +4 % under NativeAOT); the internal rows, whose code did not change, moved by up to 5 % between the two runs. The
+accessors add no measurable cost.
 
 ### Send of an `IRequest`, handler awaits `Task.Yield()` (Keryx only)
 

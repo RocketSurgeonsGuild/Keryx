@@ -699,8 +699,8 @@ public class HostRuntimeTests : HostTest
         await Assert.That(constructed["AnyEventHandler"]).IsEqualTo(4);
 
         // The host's own handlers keep their public constructor and InvokeAsync, for unit tests.
-        var handler = Activator.CreateInstance(handlerTypes[0], Activator.CreateInstance(stampType))!;
-        var invoked = await (ValueTask<int>)handlerTypes[0].GetMethod("InvokeAsync")!.Invoke(handler, [own, cancellationToken])!;
+        var handler = New(handlerTypes[0], Activator.CreateInstance(stampType)!);
+        var invoked = await (ValueTask<int>)handlerTypes[0].GetMethod("InvokeAsync", AnyMember)!.Invoke(handler, [own, cancellationToken])!;
         await Assert.That(invoked).IsGreaterThan(0);
         await Assert.That((int)handlerTypes[0].GetField("Constructed")!.GetValue(null)!).IsEqualTo(1);
     }
@@ -859,9 +859,9 @@ public class HostRuntimeTests : HostTest
         foreach (var assembly in (Assembly[])[lib, host])
         {
             var handlerType = assembly.GetTypes().Single(static t => t.Name == "OddSendHandler");
-            var handler = Activator.CreateInstance(handlerType, services)!;
+            var handler = New(handlerType, services);
             var request = Activator.CreateInstance(assembly.GetTypes().Single(static t => t.Name == "OddSend"), "unit:")!;
-            var invoked = await (ValueTask<string>)handlerType.GetMethod("InvokeAsync")!.Invoke(handler, [request, cancellationToken])!;
+            var invoked = await (ValueTask<string>)handlerType.GetMethod("InvokeAsync", AnyMember)!.Invoke(handler, [request, cancellationToken])!;
             await Assert.That(invoked).IsEqualTo("unit:1234567");
         }
     }
@@ -877,6 +877,9 @@ public class HostRuntimeTests : HostTest
         using System.Threading;
         using System.Threading.Tasks;
         using Keryx;
+
+        // The generated Invoker is internal: the host's UnitTests construct it directly, which takes InternalsVisibleTo.
+        [assembly: InternalsVisibleTo("ContainerHost")]
 
         namespace Lib;
 
@@ -969,7 +972,7 @@ public class HostRuntimeTests : HostTest
         // the pipeline context, once per scope, exactly as a referenced handler class is (decision 42). Either way the context resolves the
         // handler's services once per scope, so both calls of a scope see the same Stamp and every scope and pipeline its own.
         var library = await CompileLibraryAsync("Lib", StaticContainerLibrary, cancellationToken);
-        var hostResult = await HostBuilder.AddCompilationReferences(library).AddSources(Usings + StaticContainerHost).Build().GenerateAsync(cancellationToken);
+        var hostResult = await HostBuilder.WithProjectName("ContainerHost").AddCompilationReferences(library).AddSources(Usings + StaticContainerHost).Build().GenerateAsync(cancellationToken);
         hostResult.AssertCompilationWasSuccessful();
         var host = hostResult.Assembly!;
         var lib = library.Assembly!;
@@ -986,7 +989,7 @@ public class HostRuntimeTests : HostTest
         await Assert.That(mediatorSource).DoesNotContain("global::Sample.OnFetched.Invoker");
         // The host's own Invoker stays public, with [KeryxHandler], for the hosts that reference this one; the container carries none.
         var ownInvoker = host.GetType("Sample.Own+Invoker", throwOnError: true)!;
-        await Assert.That(ownInvoker.IsNestedPublic).IsTrue();
+        await Assert.That(ownInvoker.IsNestedAssembly).IsTrue();
         await Assert.That(ownInvoker.GetCustomAttribute<Keryx.Internal.KeryxHandlerAttribute>()).IsNotNull();
         await Assert.That(host.GetType("Sample.Own", throwOnError: true)!.GetCustomAttribute<Keryx.Internal.KeryxHandlerAttribute>()).IsNull();
 
@@ -1076,7 +1079,7 @@ public class HostRuntimeTests : HostTest
         var ownSend = hostResult.Results[typeof(Analyzers.HandlerGenerator)].SyntaxTrees.Single(static t => t.FilePath.Contains("Sample.OddSendHandler.", StringComparison.Ordinal)).ToString();
         foreach (var partial in (string[])[libSend, ownSend])
         {
-            await Assert.That(partial).Contains("public sealed class Invoker");
+            await Assert.That(partial).Contains("internal sealed class Invoker");
             await Assert.That(partial).Contains("private readonly global::Lib.S7 __keryx_p_Invoker;");
             await Assert.That(partial).Contains("                this.__keryx_p_Invoker = Invoker;\n");
             await Assert.That(partial).Contains("                this.__keryx_p___keryx_p_InvokeAsync = __keryx_p_InvokeAsync;\n");
@@ -1121,9 +1124,9 @@ public class HostRuntimeTests : HostTest
         foreach (var assembly in (Assembly[])[lib, host])
         {
             var invokerType = assembly.GetTypes().Single(static t => t is { Name: "Invoker", DeclaringType.Name: "OddSendHandler" });
-            var invoker = Activator.CreateInstance(invokerType, services)!;
+            var invoker = New(invokerType, services);
             var request = Activator.CreateInstance(assembly.GetTypes().Single(static t => t.Name == "OddSend"), "unit:")!;
-            var invoked = await (ValueTask<string>)invokerType.GetMethod("InvokeAsync")!.Invoke(invoker, [request, cancellationToken])!;
+            var invoked = await (ValueTask<string>)invokerType.GetMethod("InvokeAsync", AnyMember)!.Invoke(invoker, [request, cancellationToken])!;
             await Assert.That(invoked).IsEqualTo("unit:1234567");
         }
     }
@@ -1231,4 +1234,11 @@ public class HostRuntimeTests : HostTest
     {
         public IPublisher Publisher { get; } = publisher;
     }
+
+    /// <summary>The generated members of a handler class are internal.</summary>
+    private const BindingFlags AnyMember = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+    /// <summary>Constructs a handler class (or a static container's Invoker) through its internal generated constructor.</summary>
+    private static object New(Type type, params object[] arguments) =>
+        Activator.CreateInstance(type, AnyMember & ~BindingFlags.Static, null, arguments, null)!;
 }

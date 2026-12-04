@@ -27,8 +27,8 @@ public static partial class Container
   Actions: [
     {
       Diagnostic: KRX004: 'Container.Nested' must be public or internal, not private or protected, because generated code outside the class uses its handler,
-      Title: Make 'Nested' public,
-      EquivalenceKey: Keryx.MakePublic,
+      Title: Make 'Nested' internal,
+      EquivalenceKey: Keryx.MakeInternal,
       After: {
         Input0.cs:
 using Keryx;
@@ -41,7 +41,7 @@ public sealed record Other : IRequest<int>;
 
 public static partial class Container
 {
-    public static partial class Nested
+    internal static partial class Nested
     {
         private static int Handle(Command request) => 1;
     }
@@ -61,8 +61,8 @@ public static partial class Container
     },
     {
       Diagnostic: KRX004: 'Container.Middle' must be public or internal, not private or protected, because it contains a handler class that generated code outside it uses,
-      Title: Make 'Middle' public,
-      EquivalenceKey: Keryx.MakePublic,
+      Title: Make 'Middle' internal,
+      EquivalenceKey: Keryx.MakeInternal,
       After: {
         Input0.cs:
 using Keryx;
@@ -80,7 +80,7 @@ public static partial class Container
         private static int Handle(Command request) => 1;
     }
 
-    public partial class Middle
+    internal partial class Middle
     {
         public static partial class Inner
         {

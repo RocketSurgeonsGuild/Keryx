@@ -143,7 +143,7 @@ internal static class HostComposer
                     continue;
                 }
 
-                if (context.Resolve(handler, assembly.Name, out var target) is { } resolved)
+                if (context.Resolve(handler, assembly.Name, version, out var target) is { } resolved)
                 {
                     referencedHandlers.Add(resolved);
                 }
@@ -233,7 +233,7 @@ internal static class HostComposer
         {
             cancellationToken.ThrowIfCancellationRequested();
             var display = handler.Class.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
-            if (HostModelFactory.CreateReferencedHandler(handler.Class, handler.Target, handler.Kind, handler.Behaviors, handler.Order, handler.StaticInvoker, catalog, out var problem) is not { } model)
+            if (HostModelFactory.CreateReferencedHandler(handler.Class, handler.Target, handler.Kind, handler.Behaviors, handler.Order, handler.StaticInvoker, handler.Constructor, catalog, out var problem) is not { } model)
             {
                 // The entry resolved but no longer describes a handler of the types the host resolves (version skew). Its request still
                 // counts as handled, so KRX030 does not add a second error (OQ-47).
@@ -456,7 +456,8 @@ internal static class HostComposer
         HandlerKind Kind,
         ImmutableArray<ITypeSymbol> Behaviors,
         int Order,
-        bool StaticInvoker
+        bool StaticInvoker,
+        ReferencedConstructor? Constructor
     );
 
     /// <summary>Resolves manifest names in the compilation and collects the diagnostics of one composition.</summary>
@@ -538,7 +539,7 @@ internal static class HostComposer
         ///     parameters and an instance handler class's base classes), which must resolve too. <see langword="null" /> when anything is
         ///     missing.
         /// </summary>
-        public ResolvedHandler? Resolve(ReferencedHandlerModel handler, string manifestAssembly, out ITypeSymbol? target)
+        public ResolvedHandler? Resolve(ReferencedHandlerModel handler, string manifestAssembly, int formatVersion, out ITypeSymbol? target)
         {
             var handlerClass = Resolve(handler.HandlerClass, manifestAssembly, handlerClass: true);
             target = handler.TargetType is { } targetType ? Resolve(targetType, manifestAssembly) : null;
@@ -584,13 +585,37 @@ internal static class HostComposer
                 derived.Add(response);
             }
 
+            // Format 2: the constructor is the one the manifest lists (the generated members are internal, and a reference assembly drops
+            // them). Format 1: the class's public constructor.
+            ReferencedConstructor? constructor = null;
+            if (formatVersion >= ReferenceScan.InternalMembersFormatVersion)
+            {
+                var services = ImmutableArray.CreateBuilder<ReferencedConstructorParameter>(handler.Services.Count);
+                foreach (var service in handler.Services)
+                {
+                    if (ResolveService(service.Type, manifestAssembly) is { } serviceType)
+                    {
+                        services.Add(new(serviceType, service.Key, service.Default));
+                    }
+                    else
+                    {
+                        resolved = false;
+                    }
+                }
+
+                constructor = new(services.ToImmutable(), handler.Instance);
+            }
+
             if (!handler.StaticInvoker)
             {
-                derived.AddRange(handlerClass!.InstanceConstructors.Where(static c => c.DeclaredAccessibility == Accessibility.Public).SelectMany(static c => c.Parameters).Select(static p => p.Type));
+                if (constructor is null)
+                {
+                    derived.AddRange(handlerClass!.InstanceConstructors.Where(static c => c.DeclaredAccessibility == Accessibility.Public).SelectMany(static c => c.Parameters).Select(static p => p.Type));
+                }
 
                 // Owner decision 80: an instance handler class may derive from a base class, and the generated `new H(...)` needs every class
                 // of its base chain (CS0012 otherwise). A static handler's class derives from object.
-                for (var baseType = handlerClass.BaseType; baseType is { SpecialType: not SpecialType.System_Object }; baseType = baseType.BaseType)
+                for (var baseType = handlerClass!.BaseType; baseType is { SpecialType: not SpecialType.System_Object }; baseType = baseType.BaseType)
                 {
                     derived.Add(baseType);
                     if (baseType.TypeKind == TypeKind.Error)
@@ -616,8 +641,28 @@ internal static class HostComposer
             }
 
             return resolved
-                ? new(manifestAssembly, handlerClass!, target!, handler.Kind, behaviors.MoveToImmutable(), handler.Order, handler.StaticInvoker)
+                ? new(manifestAssembly, handlerClass!, target!, handler.Kind, behaviors.MoveToImmutable(), handler.Order, handler.StaticInvoker, constructor)
                 : null;
+        }
+
+        /// <summary>
+        ///     The type of a constructor parameter a manifest lists (KRX034 when it does not resolve): a named type, or an array of one,
+        ///     which the resolver takes only as a type argument.
+        /// </summary>
+        private ITypeSymbol? ResolveService(KeryxTypeReference reference, string manifestAssembly)
+        {
+            if (Resolve(reference with { ArrayRanks = EquatableArray<int>.Empty }, manifestAssembly) is not { } named)
+            {
+                return null;
+            }
+
+            ITypeSymbol type = named;
+            for (var i = reference.ArrayRanks.Count - 1; i >= 0; i--)
+            {
+                type = Compilation.CreateArrayTypeSymbol(type, reference.ArrayRanks[i]);
+            }
+
+            return type;
         }
 
         /// <summary>The assembly KRX034 names: the first one, in the reference or its type arguments, that the host does not reference.</summary>

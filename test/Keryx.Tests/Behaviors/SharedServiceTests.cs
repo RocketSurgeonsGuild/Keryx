@@ -598,8 +598,8 @@ public partial class SharedServiceTests : HostTest
         await Assert.That(mediator).Contains("global::Sample.OnNotedA.__keryx_InvokeAsync(notification, Service0 ?? 3, cancellationToken)");
         await Assert.That(mediator).Contains("global::Sample.OnNotedB.__keryx_InvokeAsync(notification, Service0 ?? 4, cancellationToken)");
         await Assert.That(Count(mediator, "var __service1 = serviceProvider\\.GetService\\(typeof\\(long\\?\\)\\) is long __value1 \\? \\(long\\?\\)__value1 : null;")).IsEqualTo(1);
-        await Assert.That(mediator).Contains("= new global::Values.NotedHandler(__service1, Service0 ?? 5);");
-        await Assert.That(mediator).Contains("= new global::Values.NotedLimitHandler(__service1 ?? 6L);");
+        await Assert.That(Count(mediator, "= __HandlerAccess\\d+\\.Create\\(__service1, Service0 \\?\\? 5\\);")).IsEqualTo(1);
+        await Assert.That(Count(mediator, "= __HandlerAccess\\d+\\.Create\\(__service1 \\?\\? 6L\\);")).IsEqualTo(1);
         await Assert.That(mediator).DoesNotContain("long? Service1;");
         await Assert.That(mediator).Contains("its referenced handlers and the services its handlers inject");
         await VerifyHost(result);

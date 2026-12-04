@@ -78,7 +78,8 @@ namespace Keryx.Analyzers.Hosts;
 /// </param>
 /// <param name="AsyncDisposable">Whether the handler is an instance handler class that implements <c>IAsyncDisposable</c> (owner decision 79).</param>
 /// <param name="AccessorType">
-///     For a referenced handler class the host cannot name (an internal class of another assembly without <c>InternalsVisibleTo</c>), its
+///     For a referenced handler class whose generated members the host cannot name (they are internal, in an assembly without
+///     <c>InternalsVisibleTo</c> for the host; with a format 1 manifest, whose members are public, an internal class), its
 ///     assembly-qualified runtime name (<c>Ns.Outer+Handler, Assembly</c>): generated code holds it as <c>object</c> and constructs and calls
 ///     it through <c>[UnsafeAccessor]</c> methods that name it with <c>[UnsafeAccessorType]</c>. <see langword="null" /> for a handler class
 ///     generated code names directly.

@@ -430,6 +430,20 @@ classes):
     4. `private` nested handler classes are still KRX004; an accessor could reach them too.
 - **Proposal:** keep it. If the accessors ever measure worse on another runtime, back out only the host's accessor path (KRX004's old
   rule returns) and keep KRX050.
+- **Owner, 2026-12-04:** internal is the default. Built on top of the above:
+    - The generated members are `internal` on every handler class, public ones included, so a referencing host reaches every referenced
+      handler through accessors (directly when the library names it in `[InternalsVisibleTo]`).
+    - A reference assembly drops internal members, so the host can no longer read the generated constructor from the class. The
+      manifest entry lists it (`Services`, `ServiceKeys`, `ServiceDefaults`, `Instance`), and `FormatVersion` is 2. A host still reads
+      format 1 (public members). A host on an older Keryx reports KRX032 for a format 2 library.
+    - KRX004's code fix adds `internal`, and the Readme and samples write handler-only classes `internal`. A static container that
+      nests a public request stays `public`.
+    - This settles open point 2 for referenced code: an `Invoker` is internal, so a host names a referenced static container in
+      `ExcludeHandler` by the container (or by the `Invoker` with `[InternalsVisibleTo]`). Open point 1 changes: a test in another
+      assembly needs `[InternalsVisibleTo]` as well as the KRX050 suppression.
+    - New open point: the keys and default values travel in the manifest as C# expression text the host pastes into its generated
+      code. They are what the handler generator already wrote into the generated constructor; an alternative is typed attribute
+      arguments (`object[]`) with a marker for "no key".
 
 ## Decided
 

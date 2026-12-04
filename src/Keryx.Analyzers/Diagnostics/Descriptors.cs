@@ -25,8 +25,8 @@ internal static class Descriptors
     /// <summary>Diagnostic property on KRX004: <c>"true"</c> when the type lacks <c>partial</c>.</summary>
     public const string AddPartialProperty = "AddPartial";
 
-    /// <summary>Diagnostic property on KRX004: <c>"true"</c> when the type must become <c>public</c>.</summary>
-    public const string MakePublicProperty = "MakePublic";
+    /// <summary>Diagnostic property on KRX004: <c>"true"</c> when the type must become <c>internal</c>.</summary>
+    public const string MakeInternalProperty = "MakeInternal";
 
     public static readonly DiagnosticDescriptor MissingHandler = new(
         "KRX001",

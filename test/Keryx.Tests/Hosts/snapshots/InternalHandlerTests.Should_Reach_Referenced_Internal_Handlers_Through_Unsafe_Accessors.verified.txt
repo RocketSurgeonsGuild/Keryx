@@ -609,7 +609,7 @@ namespace Sample
             }
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.ConstructedHandler</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.ConstructedHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess0
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
@@ -620,7 +620,7 @@ namespace Sample
             public static extern global::System.Threading.Tasks.ValueTask<int> InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.ConstructedHandler, Lib")] object handler, global::Lib.Constructed message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.ContainedHandler.Invoker</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.ContainedHandler.Invoker</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess1
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
@@ -631,7 +631,7 @@ namespace Sample
             public static extern global::System.Threading.Tasks.ValueTask<int> InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.ContainedHandler+Invoker, Lib")] object handler, global::Lib.Contained message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.CountHandler.Invoker</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.CountHandler.Invoker</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess2
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
@@ -642,7 +642,7 @@ namespace Sample
             public static extern global::System.Collections.Generic.IAsyncEnumerable<int> InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.CountHandler+Invoker, Lib")] object handler, global::Lib.Count message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.DisposedHandler</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.DisposedHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess3
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
@@ -653,7 +653,7 @@ namespace Sample
             public static extern global::System.Threading.Tasks.ValueTask<int> InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.DisposedHandler, Lib")] object handler, global::Lib.Disposed message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.EventHandler</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.EventHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess4
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
@@ -664,7 +664,7 @@ namespace Sample
             public static extern global::System.Threading.Tasks.ValueTask InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.EventHandler, Lib")] object handler, global::Lib.IEvent message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.InjectedHandler</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.InjectedHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess5
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
@@ -675,14 +675,14 @@ namespace Sample
             public static extern global::System.Threading.Tasks.ValueTask<int> InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.InjectedHandler, Lib")] object handler, global::Lib.Injected message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.PlainHandler</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.PlainHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess6
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.StaticMethod, Name = "InvokeAsync")]
             public static extern global::System.Threading.Tasks.ValueTask<int> InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.PlainHandler, Lib")] object? handler, global::Lib.Plain message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.SharedHandler</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.SharedHandler</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess7
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]
@@ -693,7 +693,7 @@ namespace Sample
             public static extern global::System.Threading.Tasks.ValueTask<int> InvokeAsync([global::System.Runtime.CompilerServices.UnsafeAccessorType("Lib.SharedHandler, Lib")] object handler, global::Lib.Shared message, global::System.Threading.CancellationToken cancellationToken);
         }
 
-        /// <summary>The unsafe accessors of <c>Lib.StaticEventHandler.Invoker</c>, a referenced handler class this assembly cannot name.</summary>
+        /// <summary>The unsafe accessors of <c>Lib.StaticEventHandler.Invoker</c>, a referenced handler class whose internal members this assembly cannot name.</summary>
         private static class __HandlerAccess8
         {
             [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]

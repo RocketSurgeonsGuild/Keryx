@@ -2,7 +2,7 @@
 
 Class libraries the sample hosts reference, to exercise cross-assembly discovery (ADR 0001, Cross-assembly discovery). Each references
 Keryx itself, so the handler generator runs there and the library carries its manifest (`[assembly: KeryxManifest]` and a
-`[KeryxHandler]` on each public handler class, or on the generated `Invoker` of a static container).
+`[KeryxHandler]` on each public or internal handler class, or on the generated `Invoker` of a static container).
 
 - `Keryx.Samples.Orders` (`net10.0`): the order operations, each a static container (a `static partial` class) with its request nested
   in it (`PlaceOrder.Command`, `GetOrder.Query`, `CancelOrder.Command` and the stream request `ListOrders.Query`; all `sealed`, as

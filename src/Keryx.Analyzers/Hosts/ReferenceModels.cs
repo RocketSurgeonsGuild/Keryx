@@ -57,6 +57,11 @@ internal sealed record ReferencedAssemblyModel(
 ///     For a static container's generated <c>Invoker</c> (owner decision 70), the static container, which the host names the handler by in
 ///     <c>ExcludeHandler</c>, KRX009 and the handler order (OQ-100); otherwise <see langword="null" />.
 /// </param>
+/// <param name="Services">
+///     <c>KeryxHandler.Services</c> with <c>ServiceKeys</c> and <c>ServiceDefaults</c>: the parameters of the constructor the host calls
+///     (manifest format 2; a format 1 manifest has none, and the host reads the class's public constructor).
+/// </param>
+/// <param name="Instance"><c>KeryxHandler.Instance</c>: an instance handler class (manifest format 2).</param>
 internal sealed record ReferencedHandlerModel(
     KeryxTypeReference HandlerClass,
     KeryxTypeReference? TargetType,
@@ -64,8 +69,16 @@ internal sealed record ReferencedHandlerModel(
     EquatableArray<KeryxTypeReference> Behaviors,
     int Order,
     bool StaticInvoker,
-    KeryxTypeReference? Container = null
+    KeryxTypeReference? Container = null,
+    EquatableArray<ReferencedServiceModel> Services = default,
+    bool Instance = false
 );
+
+/// <summary>One parameter of the constructor a host calls, as a manifest lists it.</summary>
+/// <param name="Type">The parameter type.</param>
+/// <param name="Key">The <c>[FromKeyedServices]</c> key as a C# expression, or <see langword="null" />.</param>
+/// <param name="Default">The default value as a C# expression, or <see langword="null" /> when the service is required.</param>
+internal sealed record ReferencedServiceModel(KeryxTypeReference Type, string? Key, string? Default);
 
 /// <summary>
 ///     A type named in a manifest, by metadata name and assembly, so a projection stays equatable and serializable and can be resolved in a
@@ -143,6 +156,8 @@ internal sealed class HandlerProjection
     public int Order { get; set; }
     public bool StaticInvoker { get; set; }
     public TypeReferenceProjection? Container { get; set; }
+    public List<ServiceProjection> Services { get; set; } = [];
+    public bool Instance { get; set; }
 
     public static HandlerProjection From(ReferencedHandlerModel model) =>
         new()
@@ -154,6 +169,8 @@ internal sealed class HandlerProjection
             Order = model.Order,
             StaticInvoker = model.StaticInvoker,
             Container = model.Container is { } container ? TypeReferenceProjection.From(container) : null,
+            Services = [.. model.Services.Select(static s => new ServiceProjection { Type = TypeReferenceProjection.From(s.Type), Key = s.Key, Default = s.Default })],
+            Instance = model.Instance,
         };
 
     public ReferencedHandlerModel ToModel() =>
@@ -164,8 +181,18 @@ internal sealed class HandlerProjection
             Behaviors.Select(static b => b.ToModel()).ToImmutableArray(),
             Order,
             StaticInvoker,
-            Container?.ToModel()
+            Container?.ToModel(),
+            Services.Select(static s => new ReferencedServiceModel(s.Type.ToModel(), s.Key, s.Default)).ToImmutableArray(),
+            Instance
         );
+}
+
+/// <summary>The JSON shape of <see cref="ReferencedServiceModel" />.</summary>
+internal sealed class ServiceProjection
+{
+    public TypeReferenceProjection Type { get; set; } = new();
+    public string? Key { get; set; }
+    public string? Default { get; set; }
 }
 
 /// <summary>The JSON shape of <see cref="KeryxTypeReference" />.</summary>

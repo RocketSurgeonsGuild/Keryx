@@ -4,7 +4,7 @@ namespace Keryx.Benchmarks.KeryxHost;
 
 // Behaviors are attached per handler ([Behavior] on the method), so each request gets exactly its depth.
 
-public static partial class Ping0Handler
+internal static partial class Ping0Handler
 {
     private static ValueTask<int> Handle(Ping0 request)
     {
@@ -13,7 +13,7 @@ public static partial class Ping0Handler
     }
 }
 
-public static partial class Ping1Handler
+internal static partial class Ping1Handler
 {
     [Behavior(typeof(Pass1))]
     private static ValueTask<int> Handle(Ping1 request)
@@ -23,7 +23,7 @@ public static partial class Ping1Handler
     }
 }
 
-public static partial class Ping3Handler
+internal static partial class Ping3Handler
 {
     [Behavior(typeof(Pass1))]
     [Behavior(typeof(Pass2))]
@@ -35,7 +35,7 @@ public static partial class Ping3Handler
     }
 }
 
-public static partial class Ping8Handler
+internal static partial class Ping8Handler
 {
     [Behavior(typeof(Pass1))]
     [Behavior(typeof(Pass2))]
@@ -52,7 +52,7 @@ public static partial class Ping8Handler
     }
 }
 
-public static partial class YieldPing0Handler
+internal static partial class YieldPing0Handler
 {
     private static async ValueTask<int> Handle(YieldPing0 request)
     {
@@ -62,7 +62,7 @@ public static partial class YieldPing0Handler
     }
 }
 
-public static partial class YieldPing1Handler
+internal static partial class YieldPing1Handler
 {
     [Behavior(typeof(Pass1))]
     private static async ValueTask<int> Handle(YieldPing1 request)
@@ -73,7 +73,7 @@ public static partial class YieldPing1Handler
     }
 }
 
-public static partial class YieldPing3Handler
+internal static partial class YieldPing3Handler
 {
     [Behavior(typeof(Pass1))]
     [Behavior(typeof(Pass2))]
@@ -86,7 +86,7 @@ public static partial class YieldPing3Handler
     }
 }
 
-public static partial class YieldPing8Handler
+internal static partial class YieldPing8Handler
 {
     [Behavior(typeof(Pass1))]
     [Behavior(typeof(Pass2))]
@@ -104,7 +104,7 @@ public static partial class YieldPing8Handler
     }
 }
 
-public static partial class Count0Handler
+internal static partial class Count0Handler
 {
     private static IAsyncEnumerable<int> Handle(Count0 request)
     {
@@ -113,7 +113,7 @@ public static partial class Count0Handler
     }
 }
 
-public static partial class Count3Handler
+internal static partial class Count3Handler
 {
     [Behavior(typeof(StreamPass1))]
     [Behavior(typeof(StreamPass2))]
@@ -125,7 +125,7 @@ public static partial class Count3Handler
     }
 }
 
-public static partial class Pinged1Handler
+internal static partial class Pinged1Handler
 {
     private static ValueTask Handle(Pinged1 notification)
     {
@@ -134,7 +134,7 @@ public static partial class Pinged1Handler
     }
 }
 
-public static partial class Pinged5HandlerA
+internal static partial class Pinged5HandlerA
 {
     private static ValueTask Handle(Pinged5 notification)
     {
@@ -143,7 +143,7 @@ public static partial class Pinged5HandlerA
     }
 }
 
-public static partial class Pinged5HandlerB
+internal static partial class Pinged5HandlerB
 {
     private static ValueTask Handle(Pinged5 notification)
     {
@@ -152,7 +152,7 @@ public static partial class Pinged5HandlerB
     }
 }
 
-public static partial class Pinged5HandlerC
+internal static partial class Pinged5HandlerC
 {
     private static ValueTask Handle(Pinged5 notification)
     {
@@ -161,7 +161,7 @@ public static partial class Pinged5HandlerC
     }
 }
 
-public static partial class Pinged5HandlerD
+internal static partial class Pinged5HandlerD
 {
     private static ValueTask Handle(Pinged5 notification)
     {
@@ -170,7 +170,7 @@ public static partial class Pinged5HandlerD
     }
 }
 
-public static partial class Pinged5HandlerE
+internal static partial class Pinged5HandlerE
 {
     private static ValueTask Handle(Pinged5 notification)
     {
@@ -182,7 +182,7 @@ public static partial class Pinged5HandlerE
 // Handlers of IRequest that return non-generic ValueTask / Task and yield, so the generated invoker adapts them to ValueTask<Unit> through
 // UnitAdapter.ToUnit's async path.
 
-public static partial class YieldUnitValueTaskHandler
+internal static partial class YieldUnitValueTaskHandler
 {
     private static async ValueTask Handle(YieldUnitValueTask request)
     {
@@ -191,7 +191,7 @@ public static partial class YieldUnitValueTaskHandler
     }
 }
 
-public static partial class YieldUnitTaskHandler
+internal static partial class YieldUnitTaskHandler
 {
     private static async Task Handle(YieldUnitTask request)
     {

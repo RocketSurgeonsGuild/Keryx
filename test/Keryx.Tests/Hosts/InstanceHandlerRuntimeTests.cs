@@ -929,10 +929,11 @@ public class InstanceHandlerRuntimeTests : HostTest
         hostResult.AssertCompilationWasSuccessful();
         var host = hostResult.Assembly!;
         var mediatorSource = TestSources.HostSource(hostResult, Analyzers.Hosts.HostEmitter.MediatorHintName);
-        await Assert.That(mediatorSource).Contains("new global::Lib.Fetch.Handler(");
-        await Assert.That(mediatorSource).Contains("new global::Lib.Count.Handler(");
-        await Assert.That(mediatorSource).Contains("new global::Lib.RecordFetched(");
-        await Assert.That(mediatorSource).Contains("public static readonly global::Lib.Version.Handler Instance = new global::Lib.Version.Handler();");
+        await Assert.That(mediatorSource).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.Fetch+Handler, Lib\")]");
+        await Assert.That(mediatorSource).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.Count+Handler, Lib\")]");
+        await Assert.That(mediatorSource).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.RecordFetched, Lib\")]");
+        await Assert.That(mediatorSource).Contains("[return: global::System.Runtime.CompilerServices.UnsafeAccessorType(\"Lib.Version+Handler, Lib\")]");
+        await Assert.That(mediatorSource).Matches(@"public static readonly object Instance = __HandlerAccess\d+\.Create\(\);");
 
         var stampType = lib.GetType("Lib.Stamp", throwOnError: true)!;
         await using var provider = BuildProvider(host, services => services.AddTransient(stampType));

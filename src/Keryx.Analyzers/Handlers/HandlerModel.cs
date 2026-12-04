@@ -19,7 +19,8 @@ internal sealed record TypeDeclarationModel(string Modifiers, string Keyword, st
 /// <param name="Role">Message, cancellation token or injected service.</param>
 /// <param name="ServiceKey">The <c>[FromKeyedServices]</c> key as a C# expression, or <see langword="null" />.</param>
 /// <param name="DefaultValue">The default value as a C# expression, or <see langword="null" /> when the parameter has none.</param>
-internal sealed record ParameterModel(string Name, string Type, ParameterRole Role, string? ServiceKey, string? DefaultValue);
+/// <param name="TypeOf">For a parameter the manifest lists (<c>KeryxHandler.Services</c>), its type as a <c>typeof</c> operand.</param>
+internal sealed record ParameterModel(string Name, string Type, ParameterRole Role, string? ServiceKey, string? DefaultValue, string? TypeOf = null);
 
 /// <summary>
 ///     Everything the generators need about one handler, value-equatable for incremental caching (no symbols, syntax or locations). The
@@ -50,6 +51,9 @@ internal sealed record ParameterModel(string Name, string Type, ParameterRole Ro
 ///     For an instance handler, how widely the constructor Keryx calls can be used: its declared accessibility and its parameter types, at
 ///     the narrowest (OQ-103: <c>[KeryxHandler]</c> only when it is public). <see cref="AccessLevel.Public" /> for a static handler.
 /// </param>
+/// <param name="ConstructorParameters">
+///     For an instance handler, the parameters of the constructor Keryx calls, which the manifest lists (<c>KeryxHandler.Services</c>).
+/// </param>
 internal sealed record HandlerModel(
     string HintName,
     string? Namespace,
@@ -68,7 +72,8 @@ internal sealed record HandlerModel(
     AccessLevel ClassAccess,
     AccessLevel SignatureAccess,
     bool Instance = false,
-    AccessLevel ConstructorAccess = AccessLevel.Public
+    AccessLevel ConstructorAccess = AccessLevel.Public,
+    EquatableArray<ParameterModel> ConstructorParameters = default
 )
 {
     /// <summary>
@@ -95,9 +100,9 @@ internal sealed record HandlerModel(
     /// <summary>
     ///     Whether the handler class's partial carries <c>[KeryxHandler]</c> (or its <c>Invoker</c> does): the signature is effectively
     ///     public, and an instance handler's constructor and its parameter types are too, so a host that references the assembly can
-    ///     construct it (OQ-103). The class is effectively public, or, outside a host, internal: a referencing host reaches an internal
-    ///     handler class through unsafe accessors (<c>[UnsafeAccessor]</c>), so its generated members stay public while the class does not.
-    ///     A host's own internal handlers stay out of its manifest.
+    ///     construct it (OQ-103). The class is effectively public, or, outside a host, internal: the generated members are internal either
+    ///     way, and a referencing host reaches them through unsafe accessors (<c>[UnsafeAccessor]</c>). A host's own internal handlers stay
+    ///     out of its manifest.
     /// </summary>
     public bool InManifest(bool isHost) =>
         ( ClassAccess == AccessLevel.Public || ( ClassAccess == AccessLevel.Internal && !isHost ) )

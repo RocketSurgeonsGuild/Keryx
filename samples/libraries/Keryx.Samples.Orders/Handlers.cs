@@ -79,7 +79,7 @@ public sealed record OrderSummary(int Number, string Sku, int Quantity)
 }
 
 /// <summary>Runs after the other handlers of <see cref="OrderPlaced" /> (<c>[HandlerOrder(1)]</c>).</summary>
-public static partial class RecordPlacedOrder
+internal static partial class RecordPlacedOrder
 {
     [HandlerOrder(1)]
     private static ValueTask Handle(OrderPlaced notification, IActivityLog log)
@@ -93,7 +93,7 @@ public static partial class RecordPlacedOrder
 ///     A polymorphic handler: receives every concrete <see cref="IOrderEvent" /> a host knows, including the host's own. A non-static class:
 ///     the generated constructor and <c>InvokeAsync</c> are on <c>AuditOrderEvents</c> itself (<c>new AuditOrderEvents(log)</c>).
 /// </summary>
-public partial class AuditOrderEvents
+internal partial class AuditOrderEvents
 {
     private static ValueTask Handle(IOrderEvent notification, IActivityLog log)
     {

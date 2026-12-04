@@ -142,8 +142,12 @@ namespace Keryx.Internal
     {
         public KeryxHandlerAttribute(System.Type targetType, Keryx.Internal.HandlerKind kind) { }
         public System.Type[] Behaviors { get; init; }
+        public bool Instance { get; init; }
         public Keryx.Internal.HandlerKind Kind { get; }
         public int Order { get; init; }
+        public string?[] ServiceDefaults { get; init; }
+        public string?[] ServiceKeys { get; init; }
+        public System.Type[] Services { get; init; }
         public bool StaticInvoker { get; init; }
         public System.Type TargetType { get; }
     }

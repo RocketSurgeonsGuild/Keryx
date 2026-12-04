@@ -10,7 +10,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Keryx.Analyzers.CodeFixes;
 
 /// <summary>
-///     KRX004: adds the missing <c>partial</c> and, outside a host, <c>public</c> modifiers to a handler class or a type that contains one.
+///     KRX004: adds the missing <c>partial</c> and, outside a host, <c>internal</c> modifiers to a handler class or a type that contains one.
 ///     (KRX014's <i>Remove 'static'</i> went with the rule: a static container may inject services, owner decision 69.)
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(HandlerClassCodeFixProvider))]
@@ -18,7 +18,7 @@ namespace Keryx.Analyzers.CodeFixes;
 public sealed class HandlerClassCodeFixProvider : CodeFixProvider
 {
     private const string AddPartialKey = "Keryx.AddPartial";
-    private const string MakePublicKey = "Keryx.MakePublic";
+    private const string MakeInternalKey = "Keryx.MakeInternal";
 
     /// <inheritdoc />
     public override ImmutableArray<string> FixableDiagnosticIds { get; } = [Descriptors.InvalidHandlerClass.Id];
@@ -61,25 +61,25 @@ public sealed class HandlerClassCodeFixProvider : CodeFixProvider
                     diagnostic
                 );
             }
-            else if (diagnostic.Properties.ContainsKey(Descriptors.MakePublicProperty))
+            else if (diagnostic.Properties.ContainsKey(Descriptors.MakeInternalProperty))
             {
-                // A partial type states its accessibility once: public on the first declaration, none on the others.
+                // A partial type states its accessibility once: internal on the first declaration, none on the others.
                 var first = type.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(context.CancellationToken);
                 context.RegisterCodeFix(
                     CodeAction.Create(
-                        $"Make '{type.Name}' public",
+                        $"Make '{type.Name}' internal",
                         cancellationToken => EditDeclarationsAsync(
                             solution,
                             type,
                             (d, _) => SyntaxEditing.WithNewModifiers(
                                 d,
                                 first is not null && d.SyntaxTree.FilePath == first.SyntaxTree.FilePath && d.SpanStart == first.SpanStart
-                                    ? SyntaxEditing.WithAccessibility(d.Modifiers, SyntaxKind.PublicKeyword)
+                                    ? SyntaxEditing.WithAccessibility(d.Modifiers, SyntaxKind.InternalKeyword)
                                     : SyntaxEditing.WithAccessibility(d.Modifiers)
                             ),
                             cancellationToken
                         ),
-                        MakePublicKey
+                        MakeInternalKey
                     ),
                     diagnostic
                 );
