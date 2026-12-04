@@ -9,7 +9,7 @@ internal static class GeneratorBuilderConstants
     public static GeneratorTestContextBuilder References { get; } = GeneratorTestContextBuilder
                                                                    .Create()
                                                                    .AddReferences(
-                                                                        typeof(Unit).Assembly,
+                                                                        typeof(IRequest).Assembly,
                                                                         typeof(Attribute).Assembly,
                                                                         typeof(Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute).Assembly
                                                                     )

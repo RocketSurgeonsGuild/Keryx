@@ -52,7 +52,7 @@ public class InstanceHandlerRuntimeTests : HostTest
         }
 
         [RequestBehavior]
-        public static class Stamped
+        public static partial class Stamped
         {
             public static ValueTask<string> Handle<TNext>(Fetch.Query request, TNext next, Stamp stamp, CancellationToken cancellationToken)
                 where TNext : struct, INext<string>
@@ -217,7 +217,7 @@ public class InstanceHandlerRuntimeTests : HostTest
         }
 
         [RequestBehavior]
-        public static class FlakyLogged
+        public static partial class FlakyLogged
         {
             public static ValueTask<int> Handle<TNext>(Flaky.Query request, TNext next, CancellationToken cancellationToken)
                 where TNext : struct, INext<int>

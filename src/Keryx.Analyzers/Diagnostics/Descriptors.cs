@@ -22,7 +22,7 @@ internal static class Descriptors
     /// <summary>Diagnostic property on KRX026: the name of the parameter the instance handler injects.</summary>
     public const string ParameterNameProperty = "Parameter";
 
-    /// <summary>Diagnostic property on KRX004: <c>"true"</c> when the type lacks <c>partial</c>.</summary>
+    /// <summary>Diagnostic property on KRX004 and KRX028: <c>"true"</c> when the type lacks <c>partial</c>.</summary>
     public const string AddPartialProperty = "AddPartial";
 
     /// <summary>Diagnostic property on KRX004: <c>"true"</c> when the type must become <c>public</c>.</summary>
@@ -314,6 +314,17 @@ internal static class Descriptors
         isEnabledByDefault: true,
         description: "A host's pipeline context builds an instance handler class once per scope and pipeline and uses that instance for every call of the pipeline in the scope, concurrent calls included; one without constructor parameters is one instance for the whole process. Under concurrent first use its constructor can run twice. A non-readonly instance field, a field-like instance event, an instance property with a set accessor (init is fine) or a primary-constructor parameter that a member body writes (outside a field or property initializer) is state those calls share. Keep per-call state in locals of Handle, and make the class hold only what its constructor assigns. Static members are not reported.",
         helpLinkUri: HelpLinkBase + "krx027"
+    );
+
+    public static readonly DiagnosticDescriptor RequestBehaviorNotCopied = new(
+        "KRX028",
+        "Request behavior does not apply to requests with no response",
+        "Request behavior '{0}' does not apply to requests with no response (IRequest): {1}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A request with no response (IRequest) runs the request behavior methods whose 'next' is the non-generic INext and that return ValueTask. From an open request behavior method with a response (Handle<TRequest, TResponse, TNext>) Keryx generates that method into the behavior class, so one method covers both kinds of request. It cannot when the class or a type that contains it is not partial, or when the method's body uses the response (its value, or its type other than in ValueTask<TResponse> and Task<TResponse>): the behavior then applies only to requests with a response. Make the class partial, or declare the method for requests with no response yourself (Handle<TRequest, TNext> with 'where TRequest : IRequest' and 'where TNext : struct, INext', returning ValueTask); the code fix writes it from the existing method for you to finish. A method whose constraints already limit it to requests with a response is not reported.",
+        helpLinkUri: HelpLinkBase + "krx028"
     );
 
     public static readonly DiagnosticDescriptor UnhandledRequestInHost = new(

@@ -1,12 +1,17 @@
+using System.Text;
+using Keryx.Analyzers.Behaviors;
 using Keryx.Analyzers.Handlers;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Keryx.Analyzers;
 
 /// <summary>
-///     Generates the other half of every handler class (constructor, invoker, <c>[KeryxHandler]</c> manifest entry) and the assembly's
-///     <c>[assembly: KeryxManifest]</c> (ADR 0001, Handlers and Manifest). Runs in every project that references Keryx. It never reports
+///     Generates the other half of every handler class (constructor, invoker, <c>[KeryxHandler]</c> manifest entry), the assembly's
+///     <c>[assembly: KeryxManifest]</c> (ADR 0001, Handlers and Manifest), and, into every partial behavior class whose open request
+///     behavior method it can rewrite, that method for requests with no response (<see cref="BehaviorCopyPlan" />). Runs in every project that references Keryx. It never reports
 ///     diagnostics: it skips handlers the analyzers reject, and it emits nothing below C# 14 (KRX022).
 /// </summary>
 [Generator(LanguageNames.CSharp)]
@@ -57,6 +62,29 @@ public sealed class HandlerGenerator : IIncrementalGenerator
                 if (generatorSettings.Enabled && HandlerEmitter.Emit(model, generatorSettings.IsHost) is { } source)
                 {
                     production.AddSource(model.HintName, source);
+                }
+            }
+        );
+
+        // The request behavior method for requests with no response, written from each partial behavior class's open method with a
+        // response (ADR 0001, Requests with no response).
+        var copies = context
+                    .SyntaxProvider.ForAttributeWithMetadataName(
+                         KnownTypeNames.RequestBehaviorAttribute,
+                         static (node, _) => node is ClassDeclarationSyntax,
+                         static (attributeContext, cancellationToken) => BehaviorCopyModel.Create(attributeContext, cancellationToken)
+                     )
+                    .Where(static model => model is not null)
+                    .Select(static (model, _) => model!)
+                    .WithTrackingName(TrackingNames.BehaviorCopies);
+
+        context.RegisterSourceOutput(
+            copies.Combine(settings).WithTrackingName(TrackingNames.BehaviorCopySources),
+            static (production, pair) =>
+            {
+                if (pair.Right.Enabled)
+                {
+                    production.AddSource(pair.Left.HintName, SourceText.From(pair.Left.Source, Encoding.UTF8));
                 }
             }
         );

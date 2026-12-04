@@ -231,8 +231,8 @@ package with the analyzer assembly in `analyzers/dotnet/cs`.
 ### Phase 1: abstractions
 
 Every public type in the ADR's Core types, Behaviors, Ordering, Notifications and Attribute reference sections, plus `Keryx.Internal`
-(`KeryxHandlerAttribute`, `KeryxManifestAttribute`, `HandlerKind`, `UnitAdapter`), for `netstandard2.0;net10.0;net11.0`. XML docs on
-every public member. `UnitAdapter.ToUnit` allocates nothing when the source has already completed.
+(`KeryxHandlerAttribute`, `KeryxManifestAttribute`, `HandlerKind`; `UnitAdapter` was removed with `Unit` on 2026-12-04), for `netstandard2.0;net10.0;net11.0`. XML docs on
+every public member.
 
 - **Behaviors.** The link interfaces `INext<T>`, `INext` and `IStreamNext<T>`, the `Phase` enum, and the three kind attributes
   `RequestBehaviorAttribute`, `StreamBehaviorAttribute` and `NotificationBehaviorAttribute`. There are no behavior interfaces and no
@@ -287,7 +287,7 @@ sets wins, so KRX031 means an explicit `true` below `net10.0`), `build/Keryx.pro
 `CompilerVisibleProperty`, `buildTransitive/` imports `build/` for transitive consumers, and every generator and analyzer reads
 `build_property.KeryxHost` (unset is not a host; tests set it with the `WithKeryxHost()` builder helper). Host diagnostics without a source
 location are reported with `Location.None`. KRX031 (via `build/Keryx.props` and the `System.Runtime` fallback), `KeryxMediator` (transient,
-over a scoped state whose lazy pipeline contexts are created with `Interlocked.CompareExchange`), typed overloads (`IRequest` overloads return `ValueTask<Unit>`), generic
+over a scoped state whose lazy pipeline contexts are created with `Interlocked.CompareExchange`), typed overloads (`IRequest` overloads return `ValueTask`), generic
 `Send` with exact-type dispatch (after a null check, `if (request is null) { throw __RequestIsNull(); }`, which throws what
 `ArgumentNullException.ThrowIfNull` throws and which a dispatching method with 1,000 types did not inline, owner decision 58 and OQ-88;
 a switch statement with a type pattern per sealed request type, `case global::X r: return

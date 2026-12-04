@@ -9,6 +9,13 @@ namespace Keryx;
 ///     <c>struct, INext&lt;TResponse&gt;</c>, an optional <see cref="CancellationToken" /> and injected services, and returns
 ///     <c>ValueTask&lt;TResponse&gt;</c>. It is fully open (<c>Handle&lt;TRequest, TResponse, TNext&gt;</c> with
 ///     <c>where TRequest : IRequest&lt;TResponse&gt;</c>) or fully closed (generic only in <c>TNext</c>). Any other shape is KRX019.
+///     <para>
+///         A request with no response (<see cref="IRequest" />) has its own method shape: <c>next</c> constrained <c>struct, INext</c> and a
+///         <see cref="ValueTask" /> return type, open (<c>Handle&lt;TRequest, TNext&gt;</c> with <c>where TRequest : IRequest</c>) or closed.
+///         A class may declare both shapes. When a <see langword="partial" /> class declares only the open
+///         <c>Handle&lt;TRequest, TResponse, TNext&gt;</c>, Keryx generates the <see cref="IRequest" /> method from it, so one method covers
+///         both kinds of request; a method whose body uses the response value cannot be rewritten and is KRX044.
+///     </para>
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class RequestBehaviorAttribute : Attribute;

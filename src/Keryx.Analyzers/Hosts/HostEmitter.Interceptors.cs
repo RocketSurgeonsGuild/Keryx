@@ -78,6 +78,8 @@ internal static partial class HostEmitter
     {
         var (verb, receiverType, receiver, parameterType, parameter, returnType) = interceptor.Method switch
         {
+            InterceptedMethod.Send when interceptor.TypeArgument.Length == 0 => (
+                "Sends", "global::Keryx.ISender", "sender", "global::Keryx.IRequest", "request", ValueTask),
             InterceptedMethod.Send => (
                 "Sends", "global::Keryx.ISender", "sender", $"global::Keryx.IRequest<{interceptor.TypeArgument}>", "request",
                 $"{ValueTask}<{interceptor.TypeArgument}>"),

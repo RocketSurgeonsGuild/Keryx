@@ -20,8 +20,10 @@ public interface INext<TResponse>
 }
 
 /// <summary>
-///     The rest of a publish pipeline, as seen by a notification behavior method (<see cref="NotificationBehaviorAttribute" />): the next
-///     behavior, or the notification's handlers under its publish strategy.
+///     The rest of a pipeline that produces nothing: of a publish pipeline, as seen by a notification behavior method
+///     (<see cref="NotificationBehaviorAttribute" />), where it is the next behavior or the notification's handlers under its publish
+///     strategy; and of the pipeline of a request with no response (<see cref="IRequest" />), as seen by a request behavior method
+///     (<see cref="RequestBehaviorAttribute" />), where it is the next behavior or the handler.
 /// </summary>
 /// <remarks>
 ///     Implemented by generated link structs. A behavior may call <see cref="InvokeAsync" /> more than once, or not at all.

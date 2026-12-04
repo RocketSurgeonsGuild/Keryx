@@ -11,19 +11,28 @@ internal readonly struct MessageType
     private const string ClosedModifier = "closed";
     private const string IsClosedTypeAttributeName = "IsClosedTypeAttribute";
 
-    private MessageType(ITypeSymbol type, int requestClosings, int streamClosings, bool isNotification, ITypeSymbol? responseType, ITypeSymbol? itemType)
+    private MessageType(
+        ITypeSymbol type,
+        int requestClosings,
+        int streamClosings,
+        bool isNotification,
+        bool hasNoResponse,
+        ITypeSymbol? responseType,
+        ITypeSymbol? itemType
+    )
     {
         Type = type;
         RequestClosings = requestClosings;
         StreamClosings = streamClosings;
         IsNotification = isNotification;
+        HasNoResponse = hasNoResponse;
         ResponseType = responseType;
         ItemType = itemType;
     }
 
     public ITypeSymbol Type { get; }
 
-    /// <summary>The number of distinct <c>IRequest&lt;&gt;</c> closings.</summary>
+    /// <summary>The number of distinct request interfaces: the <c>IRequest&lt;&gt;</c> closings, and the non-generic <c>IRequest</c>.</summary>
     public int RequestClosings { get; }
 
     /// <summary>The number of distinct <c>IStreamRequest&lt;&gt;</c> closings.</summary>
@@ -32,7 +41,13 @@ internal readonly struct MessageType
     /// <summary>Whether the type is or implements <c>INotification</c>.</summary>
     public bool IsNotification { get; }
 
-    /// <summary>The <c>TResponse</c> of the only <c>IRequest&lt;&gt;</c> closing.</summary>
+    /// <summary>
+    ///     Whether the type's only request interface is the non-generic <c>IRequest</c>: a request with no response, whose
+    ///     <see cref="ResponseType" /> is <see langword="null" />.
+    /// </summary>
+    public bool HasNoResponse { get; }
+
+    /// <summary>The <c>TResponse</c> of the only <c>IRequest&lt;&gt;</c> closing; <see langword="null" /> for a request with no response.</summary>
     public ITypeSymbol? ResponseType { get; }
 
     /// <summary>The <c>TItem</c> of the only <c>IStreamRequest&lt;&gt;</c> closing.</summary>
@@ -44,8 +59,8 @@ internal readonly struct MessageType
     public bool IsMessage => RequestClosings + StreamClosings > 0 || IsNotification;
 
     /// <summary>
-    ///     Whether the type implements more than one closing of <c>IRequest&lt;&gt;</c>/<c>IStreamRequest&lt;&gt;</c>, both kinds, or a request
-    ///     interface and <c>INotification</c> (KRX011).
+    ///     Whether the type implements more than one closing of <c>IRequest&lt;&gt;</c>/<c>IStreamRequest&lt;&gt;</c>, <c>IRequest</c> and a
+    ///     closing of <c>IRequest&lt;&gt;</c>, both kinds, or a request interface and <c>INotification</c> (KRX011).
     /// </summary>
     public bool IsConflicting => RequestClosings + StreamClosings > 1 || ( RequestClosings + StreamClosings > 0 && IsNotification );
 
@@ -125,6 +140,7 @@ internal readonly struct MessageType
         var requestClosings = new List<ITypeSymbol>();
         var streamClosings = new List<ITypeSymbol>();
         var isNotification = SymbolEqualityComparer.Default.Equals(type, symbols.Notification);
+        var plainRequest = false;
 
         foreach (var @interface in type is INamedTypeSymbol { TypeKind: TypeKind.Interface } self ? type.AllInterfaces.Insert(0, self) : type.AllInterfaces)
         {
@@ -136,6 +152,10 @@ internal readonly struct MessageType
             {
                 AddDistinct(streamClosings, @interface.TypeArguments[0]);
             }
+            else if (SymbolEqualityComparer.Default.Equals(@interface, symbols.Request))
+            {
+                plainRequest = true;
+            }
             else if (SymbolEqualityComparer.Default.Equals(@interface, symbols.Notification))
             {
                 isNotification = true;
@@ -144,10 +164,11 @@ internal readonly struct MessageType
 
         return new(
             type,
-            requestClosings.Count,
+            requestClosings.Count + ( plainRequest ? 1 : 0 ),
             streamClosings.Count,
             isNotification,
-            requestClosings.Count == 1 ? requestClosings[0] : null,
+            plainRequest && requestClosings.Count == 0,
+            requestClosings.Count == 1 && !plainRequest ? requestClosings[0] : null,
             streamClosings.Count == 1 ? streamClosings[0] : null
         );
 

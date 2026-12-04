@@ -287,7 +287,7 @@ public class HostGeneratorIncrementalTests : HostTest
 
             [Keryx.RequestBehavior]
             [Keryx.GlobalBehavior]
-            public static class Audit
+            public static partial class Audit
             {
                 public static System.Threading.Tasks.ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, System.Threading.CancellationToken cancellationToken)
                     where TRequest : Keryx.IRequest<TResponse>

@@ -38,6 +38,17 @@ namespace Sample
             throw __HandlerNotFound(request.GetType());
         }
 
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask Send(global::Keryx.IRequest request, global::System.Threading.CancellationToken cancellationToken = default)
+        {
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
+            throw __HandlerNotFound(request.GetType());
+        }
+
         /// <summary>
         ///     Streams a <c>Sample.Circles</c> through its pipeline from its handler, without type dispatch.
         /// </summary>

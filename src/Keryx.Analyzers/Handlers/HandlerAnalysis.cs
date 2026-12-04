@@ -27,13 +27,13 @@ internal enum ReturnShape
     /// <summary>Synchronous <c>T</c>, wrapped in a completed <c>ValueTask&lt;T&gt;</c>.</summary>
     Synchronous,
 
-    /// <summary>Non-generic <c>ValueTask</c>: <c>UnitAdapter.ToUnit</c> for an <c>IRequest</c>, returned as is for a notification.</summary>
+    /// <summary>Non-generic <c>ValueTask</c>, of an <c>IRequest</c> or notification handler: returned as is.</summary>
     ValueTask,
 
-    /// <summary>Non-generic <c>Task</c>: <c>UnitAdapter.ToUnit</c> for an <c>IRequest</c>, wrapped in a <c>ValueTask</c> for a notification.</summary>
+    /// <summary>Non-generic <c>Task</c>, of an <c>IRequest</c> or notification handler: wrapped in a <c>ValueTask</c>.</summary>
     Task,
 
-    /// <summary>Synchronous <c>void</c> for an <c>IRequest</c>: called, then a completed <c>ValueTask&lt;Unit&gt;</c>.</summary>
+    /// <summary>Synchronous <c>void</c> for an <c>IRequest</c>: called, then a completed <c>ValueTask</c>.</summary>
     Void,
 
     /// <summary><c>IAsyncEnumerable&lt;T&gt;</c>, returned as is.</summary>
@@ -64,7 +64,10 @@ internal sealed class HandlerSignature(IMethodSymbol method)
     public IParameterSymbol? MessageParameter { get; set; }
     public HandlerKind Kind { get; set; }
 
-    /// <summary>The request's <c>TResponse</c> or the stream request's <c>TItem</c>; <see langword="null" /> for a notification.</summary>
+    /// <summary>
+    ///     The request's <c>TResponse</c> or the stream request's <c>TItem</c>; <see langword="null" /> for a notification and for a request
+    ///     with no response (<c>IRequest</c>).
+    /// </summary>
     public ITypeSymbol? ResponseType { get; set; }
 
     public ReturnShape ReturnShape { get; set; }
@@ -1474,20 +1477,37 @@ internal static class HandlerAnalysis
     private static void AnalyzeRequestReturn(HandlerSignature signature, KeryxSymbols symbols, IssueCollector issues, string methodName, string requestName)
     {
         var method = signature.Method;
-        var response = signature.ResponseType!;
-        var isUnit = symbols.IsUnit(response);
         var returnType = method.ReturnType;
-        ITypeSymbol? result = null;
-
-        if (method.ReturnsVoid)
+        if (signature.ResponseType is not { } response)
         {
-            if (isUnit && !method.IsAsync)
+            // A request with no response (IRequest): the handler returns nothing, synchronously or as a task.
+            if (method.ReturnsVoid && !method.IsAsync)
             {
                 signature.ReturnShape = ReturnShape.Void;
-                return;
             }
+            else if (SymbolEqualityComparer.Default.Equals(returnType, symbols.ValueTask))
+            {
+                signature.ReturnShape = ReturnShape.ValueTask;
+            }
+            else if (SymbolEqualityComparer.Default.Equals(returnType, symbols.Task))
+            {
+                signature.ReturnShape = ReturnShape.Task;
+            }
+            else
+            {
+                AddReturnTypeIssue(
+                    signature,
+                    issues,
+                    methodName,
+                    $"returns '{ReturnTypeText(method)}', but a handler of request '{requestName}', which has no response, returns ValueTask, Task or void (not async void)"
+                );
+            }
+
+            return;
         }
-        else if (SymbolEqualityComparer.Default.Equals(returnType, response))
+
+        ITypeSymbol? result = null;
+        if (SymbolEqualityComparer.Default.Equals(returnType, response))
         {
             signature.ReturnShape = ReturnShape.Synchronous;
             result = returnType;
@@ -1502,23 +1522,11 @@ internal static class HandlerAnalysis
             signature.ReturnShape = ReturnShape.TaskOfT;
             result = TypeArgument(returnType);
         }
-        else if (isUnit && SymbolEqualityComparer.Default.Equals(returnType, symbols.ValueTask))
-        {
-            signature.ReturnShape = ReturnShape.ValueTask;
-            return;
-        }
-        else if (isUnit && SymbolEqualityComparer.Default.Equals(returnType, symbols.Task))
-        {
-            signature.ReturnShape = ReturnShape.Task;
-            return;
-        }
 
         if (result is null)
         {
             var responseName = response.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
-            var allowed = isUnit
-                ? $"ValueTask<{responseName}>, Task<{responseName}>, {responseName}, ValueTask, Task or void (not async void)"
-                : $"ValueTask<{responseName}>, Task<{responseName}> or {responseName}";
+            var allowed = $"ValueTask<{responseName}>, Task<{responseName}> or {responseName}";
             AddReturnTypeIssue(signature, issues, methodName, $"returns '{ReturnTypeText(method)}', but a handler of request '{requestName}' returns {allowed}");
             return;
         }

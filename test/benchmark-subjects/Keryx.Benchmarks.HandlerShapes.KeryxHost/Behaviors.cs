@@ -16,9 +16,12 @@ namespace Keryx.Benchmarks.HandlerShapes.KeryxHost;
 /// </summary>
 [RequestBehavior]
 [BehaviorOrder(Phase.Observability)]
-public static class LoggingBehavior
+public static partial class LoggingBehavior
 {
+    // It logs the response, so Keryx cannot write its method for requests with no response (KRX028), and no benchmark sends one through it.
+#pragma warning disable KRX028
     public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
+#pragma warning restore KRX028
         TRequest request,
         TNext next,
         ILogger<TRequest> logger,
@@ -41,7 +44,7 @@ public static class LoggingBehavior
 /// </summary>
 [RequestBehavior]
 [BehaviorOrder(Phase.Validation)]
-public static class ValidationBehavior
+public static partial class ValidationBehavior
 {
     public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
         TRequest request,

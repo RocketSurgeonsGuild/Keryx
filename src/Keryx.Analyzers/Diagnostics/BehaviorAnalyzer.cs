@@ -26,6 +26,7 @@ public sealed class BehaviorAnalyzer : DiagnosticAnalyzer
         Descriptors.InvalidServiceKey,
         Descriptors.InvalidBehaviorShape,
         Descriptors.MisplacedBehaviorAttribute,
+        Descriptors.RequestBehaviorNotCopied,
     ];
 
     /// <inheritdoc />
@@ -214,7 +215,7 @@ public sealed class BehaviorAnalyzer : DiagnosticAnalyzer
 
         BehaviorTarget? target = message switch
         {
-            { IsRequest: true, ResponseType: { } response } => new(BehaviorKind.Request, message.Type, response),
+            { IsRequest: true } => new(BehaviorKind.Request, message.Type, message.ResponseType),
             { IsStream: true, ItemType: { } item } => new(BehaviorKind.Stream, message.Type, item),
             _ => null,
         };

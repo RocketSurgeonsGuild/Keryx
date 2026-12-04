@@ -154,8 +154,8 @@ public class HostRuntimeTests : HostTest
         await Assert.That(await SendTyped<string>(mediator, Create(host, "Sample.Greet", "keryx"), cancellationToken)).IsEqualTo("hello keryx!");
         await Assert.That(await SendTyped<int>(mediator, Create(host, "Sample.Tick", 41), cancellationToken)).IsEqualTo(42);
         await Assert.That(await SendTyped<string>(mediator, Create(host, "Sample.Label", 7), cancellationToken)).IsEqualTo("hello 7");
-        await Assert.That(await SendTyped<Unit>(mediator, Create(host, "Sample.Touch"), cancellationToken)).IsEqualTo(Unit.Value);
-        await Assert.That(await SendTyped<Unit>(mediator, Create(host, "Sample.Wait"), cancellationToken)).IsEqualTo(Unit.Value);
+        await SendTyped(mediator, Create(host, "Sample.Touch"), cancellationToken);
+        await SendTyped(mediator, Create(host, "Sample.Wait"), cancellationToken);
         await Assert.That(await SendTyped<string>(mediator, Create(host, "Sample.Dog", "rex"), cancellationToken)).IsEqualTo("dog rex");
         await Assert.That(await SendTyped<string>(mediator, Create(host, "Sample.Cat", "tom"), cancellationToken)).IsEqualTo("cat tom");
     }
@@ -173,8 +173,8 @@ public class HostRuntimeTests : HostTest
         await Assert.That(await sender.Send((IRequest<string>)Create(host, "Sample.Greet", "keryx"), cancellationToken)).IsEqualTo("hello keryx!");
         await Assert.That(await sender.Send((IRequest<int>)Create(host, "Sample.Tick", 41), cancellationToken)).IsEqualTo(42);
         await Assert.That(await sender.Send((IRequest<string>)Create(host, "Sample.Label", 7), cancellationToken)).IsEqualTo("hello 7");
-        await Assert.That(await sender.Send((IRequest<Unit>)Create(host, "Sample.Touch"), cancellationToken)).IsEqualTo(Unit.Value);
-        await Assert.That(await sender.Send((IRequest<Unit>)Create(host, "Sample.Wait"), cancellationToken)).IsEqualTo(Unit.Value);
+        await sender.Send((IRequest)Create(host, "Sample.Touch"), cancellationToken);
+        await sender.Send((IRequest)Create(host, "Sample.Wait"), cancellationToken);
 
         // Each sealed case of an abstract request base goes to its own handler (ADR 0001, Requests and notifications).
         await Assert.That(await sender.Send((IRequest<string>)Create(host, "Sample.Dog", "rex"), cancellationToken)).IsEqualTo("dog rex");
@@ -1179,6 +1179,12 @@ public class HostRuntimeTests : HostTest
         var ids = new System.Collections.Concurrent.ConcurrentQueue<int>();
         await publisher.Publish((INotification)Create(host, "Sample.SeenBy", ids), cancellationToken);
         return ids.Single();
+    }
+
+    private static async Task SendTyped(object mediator, object request, CancellationToken cancellationToken)
+    {
+        var overload = mediator.GetType().GetMethod("Send", BindingFlags.Public | BindingFlags.Instance, [request.GetType(), typeof(CancellationToken)])!;
+        await (ValueTask)overload.Invoke(mediator, [request, cancellationToken])!;
     }
 
     private static async Task<T> SendTyped<T>(object mediator, object request, CancellationToken cancellationToken)

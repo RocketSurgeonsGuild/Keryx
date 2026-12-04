@@ -11,6 +11,8 @@ namespace Keryx.Tests.CodeFixes;
 ///     compiled again through the library with the handler generator and the analyzer: the fixed diagnostic must be gone and the result must
 ///     have no compiler errors. The Keryx diagnostics still reported (the analyzer's and the generators') are part of the snapshot. With
 ///     <c>host</c>, the project is a host (<c>build_property.KeryxHost</c> = <c>true</c>), for the fix and for the re-verification.
+///     With <c>leavesCodeToFinish</c>, for a fix that writes code the user finishes by hand, the fixed project may have compiler errors,
+///     which are then part of the snapshot.
 /// </summary>
 public abstract class CodeFixTest : GeneratorTest
 {
@@ -18,6 +20,7 @@ public abstract class CodeFixTest : GeneratorTest
         string source,
         CancellationToken cancellationToken,
         bool host = false,
+        bool leavesCodeToFinish = false,
         params string[] additionalSources
     )
         where TAnalyzer : DiagnosticAnalyzer, new()
@@ -47,14 +50,19 @@ public abstract class CodeFixTest : GeneratorTest
                 }
 
                 var diagnostics = await AnalyzeFixedProjectAsync<TAnalyzer>(action.Changes.NewProject, $"Fixed{fixedProjects++}", host, cancellationToken);
-                await Assert.That(diagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error && !d.Id.StartsWith("KRX", StringComparison.Ordinal)).Select(static d => d.ToString()))
-                            .IsEmpty()
-                            .Because($"'{title}' must leave code that compiles");
+                var errors = diagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error && !d.Id.StartsWith("KRX", StringComparison.Ordinal)).ToList();
+                if (!leavesCodeToFinish)
+                {
+                    await Assert.That(errors.Select(static d => d.ToString())).IsEmpty().Because($"'{title}' must leave code that compiles");
+                }
+
                 await Assert.That(diagnostics.Where(d => d.Id == fix.Diagnostic.Id && d.GetMessage(System.Globalization.CultureInfo.InvariantCulture) == fixedMessage).Select(static d => d.ToString()))
                             .IsEmpty()
                             .Because($"'{title}' must fix '{fixedMessage}'");
                 var remaining = diagnostics.Where(static d => d.Id.StartsWith("KRX", StringComparison.Ordinal))
+                                           .Concat(leavesCodeToFinish ? errors : [])
                                            .Select(static d => $"{d.Id}: {d.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}")
+                                           .Distinct()
                                            .Order(StringComparer.Ordinal)
                                            .ToList();
                 actions.Add(new($"{fix.Diagnostic.Id}: {fixedMessage}", title, action.CodeAction.EquivalenceKey, documents, remaining));

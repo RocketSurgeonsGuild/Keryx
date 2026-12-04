@@ -17,7 +17,6 @@ internal static class HandlerEmitter
     public const string ManifestHintName = "KeryxManifest.g.cs";
 
     private const string ValueTask = "global::System.Threading.Tasks.ValueTask";
-    private const string Unit = "global::Keryx.Unit";
     private const string CancellationToken = "global::System.Threading.CancellationToken";
 
     /// <summary>The version in <c>[GeneratedCode("Keryx", version)]</c>.</summary>
@@ -316,7 +315,7 @@ internal static class HandlerEmitter
                 writer.Line(declaration);
                 writer.Open();
                 writer.Line(invocation + ";");
-                writer.Line($"return new {ValueTask}<{Unit}>({Unit}.Value);");
+                writer.Line("return default;");
                 writer.Close();
                 break;
             case ReturnShape.ValueTaskOfT or ReturnShape.AsyncEnumerable:
@@ -324,9 +323,6 @@ internal static class HandlerEmitter
                 break;
             case ReturnShape.TaskOfT or ReturnShape.Synchronous:
                 writer.Arrow(declaration, $"new {ValueTask}<{model.ResponseType}>({result})");
-                break;
-            case ReturnShape.ValueTask or ReturnShape.Task when model.Kind == HandlerKind.Request:
-                writer.Arrow(declaration, $"global::Keryx.Internal.UnitAdapter.ToUnit({invocation})");
                 break;
             case ReturnShape.ValueTask:
                 writer.Arrow(declaration, invocation);
@@ -342,7 +338,7 @@ internal static class HandlerEmitter
         {
             HandlerKind.Notification => ValueTask,
             HandlerKind.Stream => $"global::System.Collections.Generic.IAsyncEnumerable<{model.ResponseType}>",
-            HandlerKind.Request => $"{ValueTask}<{model.ResponseType}>",
+            _ when model.ResponseType is null => ValueTask,
             _ => $"{ValueTask}<{model.ResponseType}>",
         };
 

@@ -52,7 +52,7 @@ public class CrossAssemblyTests : HostTest
         [RequestBehavior]
         [GlobalBehavior]
         [BehaviorOrder(Phase.Observability)]
-        public static class Journaled
+        public static partial class Journaled
         {
             public static async ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, IJournal journal, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -66,7 +66,7 @@ public class CrossAssemblyTests : HostTest
         }
 
         [RequestBehavior]
-        public static class Doubling
+        public static partial class Doubling
         {
             public static async ValueTask<int> Handle<TNext>(CreateOrder request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<int> =>
                 2 * await next.InvokeAsync(cancellationToken);
@@ -535,7 +535,7 @@ public class CrossAssemblyTests : HostTest
             [GlobalBehavior]
             [BehaviorOrder(Phase.Outermost)]
             [RunsAfter(typeof(Orders.Journaled))]
-            public static class Early
+            public static partial class Early
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -1131,7 +1131,7 @@ public class CrossAssemblyTests : HostTest
 
             [RequestBehavior]
             [GlobalBehavior]
-            public static class Logged
+            public static partial class Logged
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Infra.ILog log, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -1198,7 +1198,7 @@ public class CrossAssemblyTests : HostTest
             [RequestBehavior]
             [StreamBehavior]
             [GlobalBehavior]
-            public static class Split
+            public static partial class Split
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Infra.ILog log, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -1296,7 +1296,7 @@ public class CrossAssemblyTests : HostTest
 
         [RequestBehavior]
         [StreamBehavior]
-        public static class Split
+        public static partial class Split
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -1553,7 +1553,7 @@ public class CrossAssemblyTests : HostTest
             namespace Lib;
 
             [RequestBehavior]
-            public static class Tagged
+            public static partial class Tagged
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>, Contracts.ITagged
@@ -1604,7 +1604,7 @@ public class CrossAssemblyTests : HostTest
             namespace Lib;
 
             [RequestBehavior]
-            public static class Tagged
+            public static partial class Tagged
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>, Contracts.ITagged
@@ -1795,7 +1795,7 @@ public class CrossAssemblyTests : HostTest
 
             [RequestBehavior]
             [StreamBehavior]
-            public static class MethodOnly
+            public static partial class MethodOnly
             {
                 [GlobalBehavior]
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)

@@ -20,7 +20,7 @@ internal sealed class KeryxSymbols
         RequestOfT = requestOfT;
         StreamRequest = streamRequest;
         Notification = notification;
-        Unit = compilation.GetTypeByMetadataName(KnownTypeNames.Unit);
+        Request = compilation.GetTypeByMetadataName(KnownTypeNames.IRequest);
         Sender = compilation.GetTypeByMetadataName(KnownTypeNames.ISender);
         BehaviorAttribute = compilation.GetTypeByMetadataName(KnownTypeNames.BehaviorAttribute);
         GlobalBehaviorAttribute = compilation.GetTypeByMetadataName(KnownTypeNames.GlobalBehaviorAttribute);
@@ -51,7 +51,10 @@ internal sealed class KeryxSymbols
     public INamedTypeSymbol RequestOfT { get; }
     public INamedTypeSymbol StreamRequest { get; }
     public INamedTypeSymbol Notification { get; }
-    public INamedTypeSymbol? Unit { get; }
+
+    /// <summary>The non-generic <c>IRequest</c>: a request with no response.</summary>
+    public INamedTypeSymbol? Request { get; }
+
     public INamedTypeSymbol? Sender { get; }
     public INamedTypeSymbol? BehaviorAttribute { get; }
     public INamedTypeSymbol? GlobalBehaviorAttribute { get; }
@@ -94,8 +97,6 @@ internal sealed class KeryxSymbols
         compilation is not CSharpCompilation csharp || csharp.LanguageVersion >= MinimumLanguageVersion;
 
     public bool IsCancellationToken(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type, CancellationToken);
-
-    public bool IsUnit(ITypeSymbol? type) => type is not null && SymbolEqualityComparer.Default.Equals(type, Unit);
 
     public static bool Is(ITypeSymbol? type, INamedTypeSymbol? definition) =>
         type is INamedTypeSymbol named && definition is not null && SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, definition);

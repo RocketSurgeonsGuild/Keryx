@@ -10,10 +10,10 @@ namespace Sample
     {
         /// <summary>Runs the handler only. No behaviors run.</summary>
         [global::System.CodeDom.Compiler.GeneratedCode("Keryx", "{KeryxVersion}")]
-        public static global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> InvokeAsync(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken)
+        public static global::System.Threading.Tasks.ValueTask InvokeAsync(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken)
         {
             Handle(request);
-            return new global::System.Threading.Tasks.ValueTask<global::Keryx.Unit>(global::Keryx.Unit.Value);
+            return default;
         }
     }
 }

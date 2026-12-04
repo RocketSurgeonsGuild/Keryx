@@ -20,7 +20,7 @@ public class KnownTypeNamesTests
             references:
             [
                 MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-                MetadataReference.CreateFromFile(typeof(Unit).Assembly.Location),
+                MetadataReference.CreateFromFile(typeof(IRequest).Assembly.Location),
             ]
         );
 
@@ -36,7 +36,7 @@ public class KnownTypeNamesTests
     [Test]
     public async Task Every_Public_Keryx_Type_Has_A_Known_Type_Name()
     {
-        var exported = typeof(Unit).Assembly.GetExportedTypes().Select(static t => t.FullName!).Order(StringComparer.Ordinal).ToArray();
+        var exported = typeof(IRequest).Assembly.GetExportedTypes().Select(static t => t.FullName!).Order(StringComparer.Ordinal).ToArray();
 
         await Assert.That(KnownNames.Order(StringComparer.Ordinal).ToArray()).IsEquivalentTo(exported);
     }

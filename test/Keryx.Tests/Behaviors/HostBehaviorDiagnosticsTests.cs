@@ -22,7 +22,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
 
         [RequestBehavior]
         [GlobalBehavior]
-        public static class Audit
+        public static partial class Audit
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -32,7 +32,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
 
         [RequestBehavior]
         [GlobalBehavior]
-        public static class Trace
+        public static partial class Trace
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -42,7 +42,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
 
         // Global only through its method.
         [RequestBehavior]
-        public static class MethodGlobal
+        public static partial class MethodGlobal
         {
             [GlobalBehavior]
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
@@ -52,7 +52,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
         }
 
         [RequestBehavior]
-        public static class Unused
+        public static partial class Unused
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -140,7 +140,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [StreamBehavior]
             [NotificationBehavior]
             [GlobalBehavior]
-            public static class Everywhere
+            public static partial class Everywhere
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -179,7 +179,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             var span = diagnostic.Location.SourceSpan;
             await Assert.That(tree.Substring(span.Start, span.Length)).StartsWith("GlobalBehavior");
             await Assert.That(tree[span.End..].TrimStart().StartsWith(']')).IsTrue();
-            await Assert.That(tree[span.End..].TrimStart()[1..].TrimStart().StartsWith("public static class Everywhere", StringComparison.Ordinal)).IsTrue();
+            await Assert.That(tree[span.End..].TrimStart()[1..].TrimStart().StartsWith("public static partial class Everywhere", StringComparison.Ordinal)).IsTrue();
         }
     }
 
@@ -222,7 +222,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [StreamBehavior]
             [NotificationBehavior]
             [GlobalBehavior]
-            public static class Everywhere
+            public static partial class Everywhere
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                     where TRequest : IRequest<TResponse>
@@ -265,7 +265,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
 
             [RequestBehavior]
             [BehaviorOrder(Phase.Transaction)]
-            public static class Transaction
+            public static partial class Transaction
             {
                 public static global::System.Threading.Tasks.ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                     where TRequest : IRequest<TResponse>
@@ -273,7 +273,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             }
 
             [RequestBehavior]
-            public static class Cycle1
+            public static partial class Cycle1
             {
                 public static global::System.Threading.Tasks.ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                     where TRequest : IRequest<TResponse>
@@ -291,7 +291,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [RequestBehavior]
             [BehaviorOrder(Phase.Observability)]
             [RunsAfter(typeof(Lib.Transaction))]
-            public static class Early
+            public static partial class Early
             {
                 public static ValueTask<string> Handle<TNext>(Ping request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<string> =>
                     next.InvokeAsync(cancellationToken);
@@ -300,7 +300,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [RequestBehavior]
             [RunsBefore(typeof(Lib.Cycle1))]
             [RunsAfter(typeof(Lib.Cycle1))]
-            public static class Both
+            public static partial class Both
             {
                 public static ValueTask<string> Handle<TNext>(Pong request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<string> =>
                     next.InvokeAsync(cancellationToken);
@@ -347,7 +347,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [RequestBehavior]
             [StreamBehavior]
             [BehaviorOrder(Phase.Transaction)]
-            public static class Transaction
+            public static partial class Transaction
             {
                 public static global::System.Threading.Tasks.ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                     where TRequest : IRequest<TResponse>
@@ -370,7 +370,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [StreamBehavior]
             [BehaviorOrder(Phase.Observability)]
             [RunsAfter(typeof(Lib.Transaction))]
-            public static class Early
+            public static partial class Early
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                     where TRequest : IRequest<TResponse>
@@ -486,7 +486,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [BehaviorOrder(Phase.Observability)]
             [RunsAfter(typeof(string))]
             [RunsAfter(typeof(B))]
-            public static class A
+            public static partial class A
             {
                 public static global::System.Threading.Tasks.ValueTask<string> Handle<TNext>(Ping request, TNext next) where TNext : struct, INext<string> => next.InvokeAsync(default);
             }
@@ -494,7 +494,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [RequestBehavior]
             [BehaviorOrder(Phase.Transaction)]
             [RunsBefore(typeof(A))]
-            public static class B
+            public static partial class B
             {
                 public static global::System.Threading.Tasks.ValueTask<string> Handle<TNext>(Ping request, TNext next) where TNext : struct, INext<string> => next.InvokeAsync(default);
             }
@@ -535,7 +535,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [RequestBehavior]
             [RunsBefore(typeof(Lib.Cycle1))]
             [RunsAfter(typeof(Lib.Cycle1))]
-            public static class Both
+            public static partial class Both
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -580,7 +580,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             [RequestBehavior]
             [RunsAfter(typeof(B))]
             [RunsBefore(typeof(Lib.Cycle1))]
-            public static class A
+            public static partial class A
             {
                 public static ValueTask<string> Handle<TNext>(Ping request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<string> =>
                     next.InvokeAsync(cancellationToken);
@@ -588,7 +588,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
 
             [RequestBehavior]
             [RunsAfter(typeof(A))]
-            public static class B
+            public static partial class B
             {
                 public static ValueTask<string> Handle<TNext>(Ping request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<string> =>
                     next.InvokeAsync(cancellationToken);
@@ -623,7 +623,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
         namespace Lib;
 
         [RequestBehavior]
-        public static class Cycle1
+        public static partial class Cycle1
         {
             public static global::System.Threading.Tasks.ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next)
                 where TRequest : IRequest<TResponse>

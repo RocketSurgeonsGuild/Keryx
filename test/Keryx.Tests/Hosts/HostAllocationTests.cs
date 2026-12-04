@@ -114,6 +114,32 @@ public class HostAllocationTests : HostTest
                 return smallest;
             }
 
+            public static long Region(Func<ValueTask> send)
+            {
+                Complete(send());
+                var smallest = long.MaxValue;
+                for (var repeat = 0; repeat < Repeats; repeat++)
+                {
+                    var before = GC.GetAllocatedBytesForCurrentThread();
+                    for (var i = 0; i < Iterations; i++)
+                    {
+                        Complete(send());
+                    }
+
+                    smallest = Math.Min(smallest, GC.GetAllocatedBytesForCurrentThread() - before);
+                }
+
+                return smallest;
+            }
+
+            private static void Complete(ValueTask task)
+            {
+                if (!task.IsCompletedSuccessfully)
+                {
+                    throw new InvalidOperationException("The send did not complete synchronously.");
+                }
+            }
+
             private static T Complete<T>(ValueTask<T> task) =>
                 task.IsCompletedSuccessfully ? task.Result : throw new InvalidOperationException("The send did not complete synchronously.");
         }
@@ -436,7 +462,7 @@ public class HostAllocationTests : HostTest
         public static partial class BehavedHandler { [Behavior(typeof(Clocked))] private static int Handle(Behaved request) => 1; }
 
         [RequestBehavior]
-        public static class Clocked
+        public static partial class Clocked
         {
             public static ValueTask<int> Handle<TNext>(Behaved request, TNext next, Clock clock, CancellationToken cancellationToken)
                 where TNext : struct, INext<int> =>
@@ -447,7 +473,7 @@ public class HostAllocationTests : HostTest
         public partial class BothHandler { [Behavior(typeof(BothClocked))] private static int Handle(Both request, Clock clock) => 1; }
 
         [RequestBehavior]
-        public static class BothClocked
+        public static partial class BothClocked
         {
             public static ValueTask<int> Handle<TNext>(Both request, TNext next, Clock clock, CancellationToken cancellationToken)
                 where TNext : struct, INext<int> =>
@@ -696,7 +722,7 @@ public class HostAllocationTests : HostTest
         public sealed class Shelf { }
 
         [RequestBehavior]
-        public static class ShapeClocked
+        public static partial class ShapeClocked
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Clock clock, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>

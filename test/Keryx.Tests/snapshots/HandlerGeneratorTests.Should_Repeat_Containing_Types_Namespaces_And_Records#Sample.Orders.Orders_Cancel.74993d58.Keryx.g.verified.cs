@@ -22,10 +22,10 @@ namespace Sample.Orders
 
             /// <summary>Runs the handler only. No behaviors run.</summary>
             [global::System.CodeDom.Compiler.GeneratedCode("Keryx", "{KeryxVersion}")]
-            public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> InvokeAsync(global::Sample.Orders.Orders.Cancel.Command request, global::System.Threading.CancellationToken cancellationToken)
+            public global::System.Threading.Tasks.ValueTask InvokeAsync(global::Sample.Orders.Orders.Cancel.Command request, global::System.Threading.CancellationToken cancellationToken)
             {
                 Handle(request, __keryx_p_services);
-                return new global::System.Threading.Tasks.ValueTask<global::Keryx.Unit>(global::Keryx.Unit.Value);
+                return default;
             }
         }
     }

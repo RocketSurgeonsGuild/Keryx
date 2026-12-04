@@ -12,8 +12,8 @@ namespace Sample
         {
             /// <summary>Runs the handler only. No behaviors run.</summary>
             [global::System.CodeDom.Compiler.GeneratedCode("Keryx", "{KeryxVersion}")]
-            public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> InvokeAsync(global::Sample.ShipOrder.Command request, global::System.Threading.CancellationToken cancellationToken) =>
-                global::Keryx.Internal.UnitAdapter.ToUnit(Handle(request));
+            public global::System.Threading.Tasks.ValueTask InvokeAsync(global::Sample.ShipOrder.Command request, global::System.Threading.CancellationToken cancellationToken) =>
+                Handle(request);
         }
     }
 }

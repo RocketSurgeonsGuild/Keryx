@@ -104,11 +104,11 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
         {
             returnType = $"global::System.Collections.Generic.IAsyncEnumerable<{item.ToDisplayString(QualifiedFormat)}>";
         }
-        else if (messageType.IsRequest && messageType.ResponseType is { } response)
+        else if (messageType.IsRequest)
         {
-            returnType = symbols.IsUnit(response)
-                ? "global::System.Threading.Tasks.ValueTask"
-                : $"global::System.Threading.Tasks.ValueTask<{response.ToDisplayString(QualifiedFormat)}>";
+            returnType = messageType.ResponseType is { } response
+                ? $"global::System.Threading.Tasks.ValueTask<{response.ToDisplayString(QualifiedFormat)}>"
+                : "global::System.Threading.Tasks.ValueTask";
         }
         else
         {

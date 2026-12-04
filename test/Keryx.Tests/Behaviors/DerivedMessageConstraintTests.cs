@@ -51,7 +51,7 @@ public class DerivedMessageConstraintTests : HostTest
         [StreamBehavior]
         [NotificationBehavior]
         [GlobalBehavior]
-        public static class Derived
+        public static partial class Derived
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                 where TRequest : ICommand<TResponse>

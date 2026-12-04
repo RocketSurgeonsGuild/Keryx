@@ -51,10 +51,11 @@
         System.Threading.Tasks.ValueTask Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default)
             where TNotification : Keryx.INotification;
     }
-    public interface IRequest : Keryx.IRequest<Keryx.Unit> { }
+    public interface IRequest { }
     public interface IRequest<TResponse> { }
     public interface ISender
     {
+        System.Threading.Tasks.ValueTask Send(Keryx.IRequest request, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.ValueTask<TResponse> Send<TResponse>(Keryx.IRequest<TResponse> request, System.Threading.CancellationToken cancellationToken = default);
         System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(Keryx.IStreamRequest<TItem> request, System.Threading.CancellationToken cancellationToken = default);
     }
@@ -117,17 +118,6 @@
     {
         public StreamBehaviorAttribute() { }
     }
-    public readonly struct Unit : System.IComparable<Keryx.Unit>, System.IEquatable<Keryx.Unit>
-    {
-        public static readonly Keryx.Unit Value;
-        public int CompareTo(Keryx.Unit other) { }
-        public bool Equals(Keryx.Unit other) { }
-        public override bool Equals(object? obj) { }
-        public override int GetHashCode() { }
-        public override string ToString() { }
-        public static bool operator !=(Keryx.Unit left, Keryx.Unit right) { }
-        public static bool operator ==(Keryx.Unit left, Keryx.Unit right) { }
-    }
 }
 namespace Keryx.Internal
 {
@@ -152,10 +142,5 @@ namespace Keryx.Internal
     {
         public KeryxManifestAttribute() { }
         public int FormatVersion { get; init; }
-    }
-    public static class UnitAdapter
-    {
-        public static System.Threading.Tasks.ValueTask<Keryx.Unit> ToUnit(System.Threading.Tasks.Task source) { }
-        public static System.Threading.Tasks.ValueTask<Keryx.Unit> ToUnit(System.Threading.Tasks.ValueTask source) { }
     }
 }

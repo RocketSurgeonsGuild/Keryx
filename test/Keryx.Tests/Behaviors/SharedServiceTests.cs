@@ -281,7 +281,7 @@ public partial class SharedServiceTests : HostTest
             [RequestBehavior]
             [GlobalBehavior]
             [BehaviorOrder(Phase.Outermost)]
-            public static class Outer
+            public static partial class Outer
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, IClock clock, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -330,7 +330,7 @@ public partial class SharedServiceTests : HostTest
             [RequestBehavior]
             [GlobalBehavior]
             [BehaviorOrder(Phase.Outermost)]
-            public static class Outer
+            public static partial class Outer
             {
                 public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, IClock clock, IStore store, CancellationToken cancellationToken)
                     where TRequest : IRequest<TResponse>
@@ -700,7 +700,7 @@ public partial class SharedServiceTests : HostTest
         }
 
         [RequestBehavior]
-        public static class Limit
+        public static partial class Limit
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken, int? limit = null)
                 where TRequest : IRequest<TResponse>
@@ -774,7 +774,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Default, Order = 1)]
-        public static class First
+        public static partial class First
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Clock clock, [FromKeyedServices("utc")] Clock utc, IServiceProvider services, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -787,7 +787,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Default, Order = 2)]
-        public static class Second
+        public static partial class Second
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken, Clock? clock = null, IServiceProvider? services = null)
                 where TRequest : IRequest<TResponse>
@@ -800,7 +800,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Default, Order = 3)]
-        public static class Third
+        public static partial class Third
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, [FromKeyedServices("utc")] Clock utc, Clock clock, TNext next, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -910,7 +910,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Default, Order = 1)]
-        public static class Low
+        public static partial class Low
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
                 TRequest request,
@@ -930,7 +930,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Default, Order = 2)]
-        public static class High
+        public static partial class High
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(
                 TRequest request,
@@ -963,7 +963,7 @@ public partial class SharedServiceTests : HostTest
     /// </summary>
     private const string HandlersAndBehaviors = """
         [RequestBehavior]
-        public static class Maybe
+        public static partial class Maybe
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, IStore store, CancellationToken cancellationToken, IClock? clock = null)
                 where TRequest : IRequest<TResponse>
@@ -1072,7 +1072,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [GlobalBehavior]
-        public static class RequestStamp
+        public static partial class RequestStamp
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Clock clock, CancellationToken cancellationToken)
                 where TRequest : IRequest<TResponse>
@@ -1169,7 +1169,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Default, Order = 1)]
-        public static class Narrow
+        public static partial class Narrow
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken, [FromKeyedServices((byte)1)] string a, [FromKeyedServices((short)-1)] string c)
                 where TRequest : IRequest<TResponse>
@@ -1182,7 +1182,7 @@ public partial class SharedServiceTests : HostTest
 
         [RequestBehavior]
         [BehaviorOrder(Phase.Default, Order = 2)]
-        public static class Wide
+        public static partial class Wide
         {
             public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken, [FromKeyedServices(1)] string b, [FromKeyedServices(-1)] string d)
                 where TRequest : IRequest<TResponse>
@@ -1230,7 +1230,7 @@ public partial class SharedServiceTests : HostTest
             $$"""
               [RequestBehavior]
               [BehaviorOrder(Phase.Default, Order = {{order}})]
-              public static class {{name}}
+              public static partial class {{name}}
               {
                   public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken, {{services}})
                       where TRequest : IRequest<TResponse>

@@ -91,8 +91,8 @@ namespace Sample
         /// </summary>
         /// <param name="request">The request.</param>
         /// <param name="cancellationToken">The token passed to the handler.</param>
-        /// <returns>The handler's response.</returns>
-        public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> Send(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken = default)
+        /// <returns>A task that completes when the handler has run.</returns>
+        public global::System.Threading.Tasks.ValueTask Send(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken = default)
         {
             global::System.ArgumentNullException.ThrowIfNull(request);
             return __Send5(request, cancellationToken);
@@ -118,8 +118,6 @@ namespace Sample
                     return __Dispatch3<TResponse>(r, cancellationToken);
                 case global::Sample.Tick:
                     return __Dispatch4<TResponse>(request, cancellationToken);
-                case global::Sample.Touch r:
-                    return __Dispatch5<TResponse>(r, cancellationToken);
                 default:
                     throw __HandlerNotFound(request.GetType());
             }
@@ -160,11 +158,21 @@ namespace Sample
             return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Threading.Tasks.ValueTask<int>, global::System.Threading.Tasks.ValueTask<TResponse>>(ref response);
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private global::System.Threading.Tasks.ValueTask<TResponse> __Dispatch5<TResponse>(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken)
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask Send(global::Keryx.IRequest request, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            var response = __Send5(request, cancellationToken);
-            return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Threading.Tasks.ValueTask<global::Keryx.Unit>, global::System.Threading.Tasks.ValueTask<TResponse>>(ref response);
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
+            switch (request)
+            {
+                case global::Sample.Touch r:
+                    return __Send5(r, cancellationToken);
+                default:
+                    throw __HandlerNotFound(request.GetType());
+            }
         }
 
         /// <inheritdoc />
@@ -268,7 +276,7 @@ namespace Sample
         private global::System.Threading.Tasks.ValueTask<int> __Send4(global::Sample.Tick request, global::System.Threading.CancellationToken cancellationToken) =>
             global::Sample.TickHandler.InvokeAsync(request, cancellationToken);
 
-        private global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> __Send5(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken) =>
+        private global::System.Threading.Tasks.ValueTask __Send5(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken) =>
             global::Sample.TouchHandler.InvokeAsync(request, cancellationToken);
 
         private global::System.Threading.Tasks.ValueTask __Publish0(global::Sample.Placed notification, global::System.Threading.CancellationToken cancellationToken)

@@ -39,6 +39,17 @@ namespace Sample
         }
 
         /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask Send(global::Keryx.IRequest request, global::System.Threading.CancellationToken cancellationToken = default)
+        {
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
+            throw __HandlerNotFound(request.GetType());
+        }
+
+        /// <inheritdoc />
         public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(global::Keryx.IStreamRequest<TItem> request, global::System.Threading.CancellationToken cancellationToken = default)
         {
             if (request is null)

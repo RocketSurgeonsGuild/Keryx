@@ -31,7 +31,10 @@ internal sealed record ParameterModel(string Name, string Type, ParameterRole Ro
 /// <param name="HandlerClass">The handler class, fully qualified.</param>
 /// <param name="Kind">What the handler handles.</param>
 /// <param name="MessageType">The request, stream request or notification parameter type, fully qualified.</param>
-/// <param name="ResponseType">The request's <c>TResponse</c> or the stream request's <c>TItem</c>; <see langword="null" /> for a notification.</param>
+/// <param name="ResponseType">
+///     The request's <c>TResponse</c> or the stream request's <c>TItem</c>; <see langword="null" /> for a notification and for a request
+///     with no response (<c>IRequest</c>).
+/// </param>
 /// <param name="ReturnShape">How the handler's result is adapted.</param>
 /// <param name="NullabilityDiffers">Whether the handler's result differs from <paramref name="ResponseType" /> in nullability only (KRX017).</param>
 /// <param name="MethodName"><c>Handle</c> or <c>HandleAsync</c>.</param>

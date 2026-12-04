@@ -156,9 +156,9 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
     [Test]
     [Arguments("[NotificationBehavior] internal static class Hidden " + NotificationMethod + " [Behavior(typeof(Hidden))] public sealed class Placed : INotification { }")]
     [Arguments("[NotificationBehavior] public static class Hidden " + InternalNotificationMethod + " [Behavior(typeof(Hidden))] public readonly struct Tick : INotification { }")]
-    [Arguments("[assembly: Behavior(typeof(Hidden))] [RequestBehavior] internal static class Hidden " + RequestMethod)]
-    [Arguments("[RequestBehavior] [GlobalBehavior] internal static class Hidden " + RequestMethod)]
-    [Arguments("public static class Outer { [RequestBehavior] [GlobalBehavior] internal static class Hidden " + RequestMethod + " }")]
+    [Arguments("[assembly: Behavior(typeof(Hidden))] [RequestBehavior] internal static partial class Hidden " + RequestMethod)]
+    [Arguments("[RequestBehavior] [GlobalBehavior] internal static partial class Hidden " + RequestMethod)]
+    [Arguments("public static class Outer { [RequestBehavior] [GlobalBehavior] internal static partial class Hidden " + RequestMethod + " }")]
     [Arguments("[NotificationBehavior] public static class Hidden { [GlobalBehavior] internal static ValueTask Handle<T, TN>(T m, TN n) where T : INotification where TN : struct, INext => n.InvokeAsync(default); }")]
     public async Task KRX016_Behavior_Not_Public_Outside_A_Host(string source, CancellationToken cancellationToken)
     {
@@ -169,11 +169,11 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
 
     [Test]
     [Arguments(true, "[NotificationBehavior] internal static class Hidden " + NotificationMethod + " [Behavior(typeof(Hidden))] public sealed class Placed : INotification { }")]
-    [Arguments(true, "[assembly: Behavior(typeof(Hidden))] [RequestBehavior] internal static class Hidden " + RequestMethod)]
-    [Arguments(true, "[RequestBehavior] [GlobalBehavior] internal static class Hidden " + RequestMethod)]
+    [Arguments(true, "[assembly: Behavior(typeof(Hidden))] [RequestBehavior] internal static partial class Hidden " + RequestMethod)]
+    [Arguments(true, "[RequestBehavior] [GlobalBehavior] internal static partial class Hidden " + RequestMethod)]
     [Arguments(false, "[NotificationBehavior] public static class Visible " + NotificationMethod + " [Behavior(typeof(Visible))] public sealed class Placed : INotification { }")]
-    [Arguments(false, "[assembly: Behavior(typeof(Visible))] [RequestBehavior] public static class Visible " + RequestMethod)]
-    [Arguments(false, "[RequestBehavior] [GlobalBehavior] public static class Visible " + RequestMethod)]
+    [Arguments(false, "[assembly: Behavior(typeof(Visible))] [RequestBehavior] public static partial class Visible " + RequestMethod)]
+    [Arguments(false, "[RequestBehavior] [GlobalBehavior] public static partial class Visible " + RequestMethod)]
     [Arguments(false, "internal sealed class NotABehavior { } [Behavior(typeof(NotABehavior))] public sealed class Placed : INotification { }")]
     public async Task KRX016_Behavior_Public_Or_In_A_Host(bool host, string source, CancellationToken cancellationToken)
     {
@@ -193,7 +193,7 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
 
             [RequestBehavior]
             [NotificationBehavior]
-            internal static class Hidden
+            internal static partial class Hidden
             {
                 public static ValueTask<TR> Handle<TQ, TR, TN>(TQ q, TN n) where TQ : IRequest<TR> where TN : struct, INext<TR> => n.InvokeAsync(default);
                 public static ValueTask Handle<T, TN>(T m, TN n) where T : INotification where TN : struct, INext => n.InvokeAsync(default);
@@ -203,7 +203,7 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
 
             [RequestBehavior]
             [GlobalBehavior]
-            internal static class Everywhere
+            internal static partial class Everywhere
             {
                 public static ValueTask<TR> Handle<TQ, TR, TN>(TQ q, TN n) where TQ : IRequest<TR> where TN : struct, INext<TR> => n.InvokeAsync(default);
             }

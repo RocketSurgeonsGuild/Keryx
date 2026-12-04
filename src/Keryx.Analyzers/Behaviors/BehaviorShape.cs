@@ -8,7 +8,10 @@ namespace Keryx.Analyzers.Behaviors;
 /// <summary>The kind of a behavior method, named by the kind attribute its class carries (ADR 0001, Behavior kinds).</summary>
 internal enum BehaviorKind
 {
-    /// <summary><c>[RequestBehavior]</c>: wraps one <c>Send</c> of a request; <c>next</c> is <c>INext&lt;TResponse&gt;</c>.</summary>
+    /// <summary>
+    ///     <c>[RequestBehavior]</c>: wraps one <c>Send</c> of a request; <c>next</c> is <c>INext&lt;TResponse&gt;</c>, or the non-generic
+    ///     <c>INext</c> in the method for requests with no response (<c>IRequest</c>).
+    /// </summary>
     Request,
 
     /// <summary><c>[StreamBehavior]</c>: wraps the inner stream of a stream request; <c>next</c> is <c>IStreamNext&lt;TItem&gt;</c>.</summary>
@@ -45,7 +48,8 @@ internal enum BehaviorParameterRole
 /// <param name="Response">
 ///     The response (request) or item (stream) type as its <c>next</c> carries it: for an open method, its response type parameter, bare
 ///     (<c>TResponse</c>), annotated (<c>TResponse?</c>, OQ-58) or, when it is constrained to <c>struct</c>, <c>Nullable&lt;TResponse&gt;</c>;
-///     the concrete type of a closed one; <see langword="null" /> for a notification behavior method.
+///     the concrete type of a closed one; <see langword="null" /> for a notification behavior method and for a request behavior method
+///     for requests with no response (<c>IRequest</c>).
 /// </param>
 /// <param name="ResponseParameter">
 ///     The response (or item) type parameter of an open request or stream method, which <paramref name="Response" /> carries; otherwise
@@ -64,6 +68,23 @@ internal sealed record BehaviorMethod(
 {
     /// <summary>Whether the method is fully open (its message type is a type parameter).</summary>
     public bool IsOpen => Message is ITypeParameterSymbol;
+
+    /// <summary>Whether this is a request behavior method for requests with no response (<c>IRequest</c>): its <c>next</c> is <c>INext</c>.</summary>
+    public bool NoResponse => Kind == BehaviorKind.Request && Response is null;
+
+    /// <summary>
+    ///     When set, this entry stands for the method Keryx generates from <see cref="Method" /> for requests with no response, which this
+    ///     compilation does not hold as a symbol (a generator does not see another generator's output): <see cref="Method" /> is the open
+    ///     method with a response it is written from, and the copy has that method's parameters and attributes, without its response type
+    ///     parameter (<see cref="CopiedResponse" />).
+    /// </summary>
+    public BehaviorCopyPlan? Copy { get; init; }
+
+    /// <summary>The response type parameter of <see cref="Method" /> that the copy does not have; <see langword="null" /> unless <see cref="Copy" /> is set.</summary>
+    public ITypeParameterSymbol? CopiedResponse { get; init; }
+
+    /// <summary>The name generated code calls: the copy's when <see cref="Copy" /> is set, else the method's.</summary>
+    public string Name => Copy?.Name ?? Method.Name;
 }
 
 /// <summary>
@@ -74,12 +95,15 @@ internal sealed record BehaviorMethod(
 /// <param name="Methods">Its behavior methods, one per kind it carries.</param>
 internal sealed record BehaviorShape(INamedTypeSymbol Type, ImmutableArray<BehaviorMethod> Methods)
 {
-    /// <summary>The behavior method of a kind, or <see langword="null" /> when the class carries no such kind.</summary>
-    public BehaviorMethod? Method(BehaviorKind kind)
+    /// <summary>
+    ///     The behavior method of a kind, or <see langword="null" /> when the class has none: for the request kind, the method for requests
+    ///     with a response, or with <paramref name="noResponse" /> the one for requests with none (<c>IRequest</c>).
+    /// </summary>
+    public BehaviorMethod? Method(BehaviorKind kind, bool noResponse = false)
     {
         foreach (var method in Methods)
         {
-            if (method.Kind == kind)
+            if (method.Kind == kind && method.NoResponse == noResponse)
             {
                 return method;
             }
@@ -192,7 +216,8 @@ internal static class BehaviorShapes
         }
 
         var methods = ImmutableArray.CreateBuilder<BehaviorMethod>();
-        var counts = new int[3];
+        // Per kind; the request kind's method for requests with no response is counted apart, at index 3.
+        var counts = new int[4];
         foreach (var candidate in Candidates(type))
         {
             var methodName = $"{name}.{candidate.Name}";
@@ -201,7 +226,7 @@ internal static class BehaviorShapes
             var method = AnalyzeMethod(candidate, kinds, symbols, problems, issues, out var kind);
             if (kind is { } counted && kinds.Any(k => k.Kind == counted))
             {
-                counts[(int)counted]++;
+                counts[counted == BehaviorKind.Request && IsNoResponseCandidate(candidate, symbols) ? NoResponseCount : (int)counted]++;
             }
 
             foreach (var problem in problems)
@@ -221,7 +246,8 @@ internal static class BehaviorShapes
 
         foreach (var (kind, attribute) in kinds)
         {
-            if (counts[(int)kind] == 0)
+            var declared = counts[(int)kind] + ( kind == BehaviorKind.Request ? counts[NoResponseCount] : 0 );
+            if (declared == 0)
             {
                 Shape(
                     HandlerAnalysis.AttributeLocation(attribute),
@@ -229,14 +255,57 @@ internal static class BehaviorShapes
                     $"carries {AttributeName(kind)} but declares no {KindName(kind)} behavior method; add a static Handle or HandleAsync whose 'next' is a type parameter constrained 'struct, {NextName(kind)}'"
                 );
             }
-            else if (counts[(int)kind] > 1)
+            else if (counts[(int)kind] > 1 || ( kind == BehaviorKind.Request && counts[NoResponseCount] > 1 ))
             {
-                Shape(location, name, $"declares more than one {KindName(kind)} behavior method; a behavior class declares exactly one behavior method of each kind it carries");
+                Shape(
+                    location,
+                    name,
+                    kind == BehaviorKind.Request
+                        ? "declares more than one request behavior method of one shape; a behavior class declares at most one for requests with a response ('next' is INext<TResponse>) and one for requests with none ('next' is INext)"
+                        : $"declares more than one {KindName(kind)} behavior method; a behavior class declares exactly one behavior method of each kind it carries"
+                );
             }
         }
 
-        return valid ? new(type, methods.ToImmutable()) : null;
+        if (!valid)
+        {
+            return null;
+        }
+
+        // Requests with no response (IRequest): when the class declares only the open method with a response, Keryx generates the other
+        // from it (BehaviorCopies). A hand-written one, or the generated one where this compilation sees it, was counted above.
+        if (counts[NoResponseCount] == 0
+         && methods.FirstOrDefault(static m => m is { Kind: BehaviorKind.Request, IsOpen: true, NoResponse: false }) is { } source
+         && BehaviorCopies.Plan(source, symbols) is { } plan)
+        {
+            if (plan.CanGenerate)
+            {
+                methods.Add(source with { Response = null, ResponseParameter = null, Copy = plan, CopiedResponse = source.ResponseParameter });
+            }
+            else
+            {
+                issues.Add(
+                    new(
+                        Descriptors.RequestBehaviorNotCopied,
+                        source.Method.Locations.FirstOrDefault() ?? location,
+                        false,
+                        plan.NeedsPartial ? ImmutableDictionary<string, string?>.Empty.Add(Descriptors.AddPartialProperty, "true") : null,
+                        $"{name}.{source.Method.Name}",
+                        plan.Problems[0]
+                    )
+                );
+            }
+        }
+
+        return new(type, methods.ToImmutable());
     }
+
+    /// <summary>The index of the count of request behavior methods for requests with no response.</summary>
+    private const int NoResponseCount = 3;
+
+    /// <summary>Whether a request behavior method candidate is the one for requests with no response: its <c>next</c> is the non-generic <c>INext</c>.</summary>
+    private static bool IsNoResponseCandidate(IMethodSymbol method, KeryxSymbols symbols) =>
+        FindNext(method, symbols) is [{ Kind: BehaviorKind.Request, Argument: null }];
 
     /// <summary>The <c>next</c> interface of a kind, for messages.</summary>
     public static string NextName(BehaviorKind kind) =>
@@ -250,7 +319,7 @@ internal static class BehaviorShapes
     private static string MessageConstraint(BehaviorKind kind, string message, string? response) =>
         kind switch
         {
-            BehaviorKind.Request => $"where {message} : IRequest<{response}>",
+            BehaviorKind.Request => response is null ? $"where {message} : IRequest" : $"where {message} : IRequest<{response}>",
             BehaviorKind.Stream => $"where {message} : IStreamRequest<{response}>",
             _ => $"where {message} : INotification",
         };
@@ -258,7 +327,7 @@ internal static class BehaviorShapes
     private static string ReturnName(BehaviorKind kind, string? response) =>
         kind switch
         {
-            BehaviorKind.Request => $"ValueTask<{response}>",
+            BehaviorKind.Request => response is null ? "ValueTask" : $"ValueTask<{response}>",
             BehaviorKind.Stream => $"IAsyncEnumerable<{response}>",
             _ => "ValueTask",
         };
@@ -310,7 +379,51 @@ internal static class BehaviorShapes
             }
         }
 
+        // The non-generic INext is the 'next' of a notification behavior method and of a request behavior method for requests with no
+        // response (IRequest): the message tells them apart.
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (candidates[i].Kind == BehaviorKind.Notification && TakesRequestWithNoResponse(method, candidates[i].Parameter, symbols))
+            {
+                candidates[i] = candidates[i] with { Kind = BehaviorKind.Request };
+            }
+        }
+
         return candidates;
+    }
+
+    /// <summary>
+    ///     Whether a method takes, besides <paramref name="next" /> and the token, a request with no response: a type parameter constrained
+    ///     to <c>IRequest</c> (directly or through an interface that derives from it), or a concrete type that implements it.
+    /// </summary>
+    private static bool TakesRequestWithNoResponse(IMethodSymbol method, IParameterSymbol next, KeryxSymbols symbols)
+    {
+        if (symbols.Request is not { } request)
+        {
+            return false;
+        }
+
+        foreach (var parameter in method.Parameters)
+        {
+            if (SymbolEqualityComparer.Default.Equals(parameter, next) || symbols.IsCancellationToken(parameter.Type))
+            {
+                continue;
+            }
+
+            if (parameter.Type is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } typeParameter)
+            {
+                if (typeParameter.ConstraintTypes.Any(c => SymbolEqualityComparer.Default.Equals(c, request) || c.AllInterfaces.Contains(request, SymbolEqualityComparer.Default)))
+                {
+                    return true;
+                }
+            }
+            else if (MessageType.Classify(parameter.Type, symbols) is { IsRequest: true, HasNoResponse: true })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The <c>next</c> interfaces a type parameter is constrained to.</summary>
@@ -389,7 +502,9 @@ internal static class BehaviorShapes
         if (!carried.Any(k => k.Kind == methodKind))
         {
             problems.Add(
-                $"is a {KindName(methodKind)} behavior method (its 'next' is {NextName(methodKind)}), but the class does not carry {AttributeName(methodKind)}"
+                methodKind == BehaviorKind.Notification && carried.Any(static k => k.Kind == BehaviorKind.Request)
+                    ? "has the non-generic INext as its 'next', but no message constrained to IRequest: a request behavior method for requests with no response takes a message constrained 'IRequest', and a notification behavior method needs [NotificationBehavior] on the class"
+                    : $"is a {KindName(methodKind)} behavior method (its 'next' is {NextName(methodKind)}), but the class does not carry {AttributeName(methodKind)}"
             );
             return null;
         }
@@ -429,7 +544,7 @@ internal static class BehaviorShapes
             // Fully open: the message and the response (or item) are type parameters of the method, and nothing else is. 'next' may carry
             // the response type parameter annotated, 'TResponse?' (OQ-58), which is Nullable<TResponse> when it is constrained to struct.
             others.Remove(messageParameter);
-            if (methodKind != BehaviorKind.Notification)
+            if (response is not null)
             {
                 if (ResponseParameterOf(response) is not { } responseParameter
                  || SymbolEqualityComparer.Default.Equals(responseParameter, messageParameter))
@@ -480,6 +595,16 @@ internal static class BehaviorShapes
                     messageKind is { } otherKind
                         ? $"has a 'next' constraint and a message type of different kinds: '{Display(message.Type)}' is a {KindName(otherKind)} message, but its 'next' is {NextName(methodKind)}"
                         : $"takes '{Display(message.Type)}', which is not a {MessageName(methodKind)}"
+                );
+                return null;
+            }
+
+            if (methodKind == BehaviorKind.Request && classified.HasNoResponse != response is null)
+            {
+                problems.Add(
+                    classified.HasNoResponse
+                        ? $"is closed over '{Display(message.Type)}', a request with no response, but its 'next' carries '{Display(response)}'; its 'next' is constrained 'struct, INext'"
+                        : $"is closed over '{Display(message.Type)}', but its 'next' is the non-generic INext; its 'next' carries the request's response type, '{Display(classified.ResponseType)}'"
                 );
                 return null;
             }
@@ -612,7 +737,7 @@ internal static class BehaviorShapes
         {
             foreach (var candidate in constraint.AllInterfaces.Prepend(constraint as INamedTypeSymbol).OfType<INamedTypeSymbol>())
             {
-                var candidateKind = KeryxSymbols.Is(candidate, symbols.RequestOfT) ? BehaviorKind.Request
+                var candidateKind = KeryxSymbols.Is(candidate, symbols.RequestOfT) || SymbolEqualityComparer.Default.Equals(candidate, symbols.Request) ? BehaviorKind.Request
                     : KeryxSymbols.Is(candidate, symbols.StreamRequest) ? BehaviorKind.Stream
                     : SymbolEqualityComparer.Default.Equals(candidate, symbols.Notification) ? BehaviorKind.Notification
                     : (BehaviorKind?)null;
@@ -621,7 +746,10 @@ internal static class BehaviorShapes
                     continue;
                 }
 
-                if (found == kind && ( kind == BehaviorKind.Notification || SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], response) ))
+                if (found == kind
+                 && ( candidate.TypeArguments.IsEmpty
+                        ? response is null
+                        : response is not null && SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], response) ))
                 {
                     return null;
                 }
@@ -648,6 +776,7 @@ internal static class BehaviorShapes
     private static bool ReturnsKindType(ITypeSymbol returnType, BehaviorKind kind, ITypeSymbol? response, KeryxSymbols symbols) =>
         kind switch
         {
+            BehaviorKind.Request when response is null => SymbolEqualityComparer.Default.Equals(returnType, symbols.ValueTask),
             BehaviorKind.Request => KeryxSymbols.Is(returnType, symbols.ValueTaskOfT)
                                  && SymbolEqualityComparer.Default.Equals(( (INamedTypeSymbol)returnType ).TypeArguments[0], response),
             BehaviorKind.Stream => KeryxSymbols.Is(returnType, symbols.AsyncEnumerableOfT)

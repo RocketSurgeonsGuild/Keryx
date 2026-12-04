@@ -33,10 +33,12 @@ public class InterfaceShapeTests
     }
 
     [Test]
-    public async Task IRequest_Is_A_Request_Of_Unit()
+    public async Task IRequest_Is_Its_Own_Interface_Not_A_Closing_Of_IRequest_Of_T()
     {
-        await Assert.That(typeof(IRequest).GetInterfaces()).IsEquivalentTo([typeof(IRequest<Unit>)]);
-        await Assert.That(new UnitRequest() is IRequest<Unit>).IsTrue();
+        // A request with no response is not IRequest<Unit>: there is no Unit, and every send path returns a plain ValueTask.
+        await Assert.That(typeof(IRequest).GetInterfaces()).IsEmpty();
+        await Assert.That(new NoResponseRequest().GetType().GetInterfaces().Any(static i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>))).IsFalse();
+        await Assert.That(typeof(ISender).GetMethod(nameof(ISender.Send), [typeof(IRequest), typeof(CancellationToken)])!.ReturnType).IsEqualTo(typeof(ValueTask));
     }
 
     [Test]
@@ -76,7 +78,7 @@ public class InterfaceShapeTests
     public async Task Behaviors_Are_Static_Classes_With_Kind_Attributes()
     {
         // No behavior interface exists: a behavior is a static class marked with one or more kind attributes (ADR 0001, Behavior kinds).
-        var exported = typeof(Unit).Assembly.GetExportedTypes().Select(static t => t.Name).ToArray();
+        var exported = typeof(IRequest).Assembly.GetExportedTypes().Select(static t => t.Name).ToArray();
 
         await Assert.That(exported.Where(static n => n.StartsWith('I') && ( n.EndsWith("Behavior`1", StringComparison.Ordinal) || n.EndsWith("Behavior`2", StringComparison.Ordinal) ))).IsEmpty();
         await Assert.That(exported).Contains(nameof(RequestBehaviorAttribute));
@@ -124,7 +126,7 @@ public class InterfaceShapeTests
 
     private sealed class StringRequest : IRequest<string>;
 
-    private sealed class UnitRequest : IRequest;
+    private sealed class NoResponseRequest : IRequest;
 
     private sealed class StringStream : IStreamRequest<string>;
 }

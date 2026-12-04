@@ -55,8 +55,8 @@ namespace Sample
         /// </summary>
         /// <param name="request">The request.</param>
         /// <param name="cancellationToken">The token passed to the handler.</param>
-        /// <returns>The handler's response.</returns>
-        public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> Send(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken = default)
+        /// <returns>A task that completes when the handler has run.</returns>
+        public global::System.Threading.Tasks.ValueTask Send(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken = default)
         {
             global::System.ArgumentNullException.ThrowIfNull(request);
             return __Send2(request, cancellationToken);
@@ -76,8 +76,6 @@ namespace Sample
                     return __Dispatch0<TResponse>(r, cancellationToken);
                 case global::Sample.Tick:
                     return __Dispatch1<TResponse>(request, cancellationToken);
-                case global::Sample.Touch r:
-                    return __Dispatch2<TResponse>(r, cancellationToken);
                 default:
                     throw __HandlerNotFound(request.GetType());
             }
@@ -97,11 +95,21 @@ namespace Sample
             return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Threading.Tasks.ValueTask<int>, global::System.Threading.Tasks.ValueTask<TResponse>>(ref response);
         }
 
-        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private global::System.Threading.Tasks.ValueTask<TResponse> __Dispatch2<TResponse>(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken)
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask Send(global::Keryx.IRequest request, global::System.Threading.CancellationToken cancellationToken = default)
         {
-            var response = __Send2(request, cancellationToken);
-            return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Threading.Tasks.ValueTask<global::Keryx.Unit>, global::System.Threading.Tasks.ValueTask<TResponse>>(ref response);
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
+            switch (request)
+            {
+                case global::Sample.Touch r:
+                    return __Send2(r, cancellationToken);
+                default:
+                    throw __HandlerNotFound(request.GetType());
+            }
         }
 
         /// <inheritdoc />
@@ -161,10 +169,10 @@ namespace Sample
         private __Pipeline1 __CreatePipeline1(__KeryxScopeState state) =>
             global::System.Runtime.CompilerServices.Unsafe.As<__Pipeline1>(global::System.Threading.Interlocked.CompareExchange(ref state.__pipeline1, new __Pipeline1(__serviceProvider), null) ?? state.__pipeline1);
 
-        private global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> __Send2(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken)
+        private global::System.Threading.Tasks.ValueTask __Send2(global::Sample.Touch request, global::System.Threading.CancellationToken cancellationToken)
         {
             var pipeline = __GetPipeline2();
-            return global::Sample.Audit.Handle<global::Sample.Touch, global::Keryx.Unit, __Pipeline2.Link1>(request, pipeline.Service0, new(request), cancellationToken, pipeline.Service1 ?? 3);
+            return global::Sample.Audit.Handle<global::Sample.Touch, __Pipeline2.Link1>(request, pipeline.Service0, new(request), cancellationToken, pipeline.Service1 ?? 3);
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -265,9 +273,9 @@ namespace Sample
             }
 
             /// <summary>The <c>next</c> of <c>Sample.Audit</c>: the handler.</summary>
-            public readonly struct Link1(global::Sample.Touch request) : global::Keryx.INext<global::Keryx.Unit>
+            public readonly struct Link1(global::Sample.Touch request) : global::Keryx.INext
             {
-                public global::System.Threading.Tasks.ValueTask<global::Keryx.Unit> InvokeAsync(global::System.Threading.CancellationToken cancellationToken) =>
+                public global::System.Threading.Tasks.ValueTask InvokeAsync(global::System.Threading.CancellationToken cancellationToken) =>
                     global::Sample.TouchHandler.InvokeAsync(request, cancellationToken);
             }
         }

@@ -6,7 +6,6 @@ namespace Keryx.Analyzers;
 /// </summary>
 internal static class KnownTypeNames
 {
-    public const string Unit = "Keryx.Unit";
     public const string IRequestOfT = "Keryx.IRequest`1";
     public const string IRequest = "Keryx.IRequest";
     public const string IStreamRequest = "Keryx.IStreamRequest`1";
@@ -39,5 +38,4 @@ internal static class KnownTypeNames
     public const string KeryxHandlerAttribute = "Keryx.Internal.KeryxHandlerAttribute";
     public const string KeryxManifestAttribute = "Keryx.Internal.KeryxManifestAttribute";
     public const string HandlerKind = "Keryx.Internal.HandlerKind";
-    public const string UnitAdapter = "Keryx.Internal.UnitAdapter";
 }

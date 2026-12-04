@@ -9,8 +9,8 @@ public sealed record YieldPing1(int Value) : IRequest<int>;
 public sealed record YieldPing3(int Value) : IRequest<int>;
 public sealed record YieldPing8(int Value) : IRequest<int>;
 
-// IRequest (no response) whose handlers return non-generic ValueTask / Task and yield: the generated UnitAdapter.ToUnit path (ADR 0001,
-// Performance contract, "Send, yielding handler").
+// IRequest (no response) whose handlers return non-generic ValueTask / Task and yield (ADR 0001, Performance contract, "Send, yielding
+// handler").
 public sealed record YieldUnitValueTask(int Value) : IRequest;
 public sealed record YieldUnitTask(int Value) : IRequest;
 

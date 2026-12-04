@@ -134,7 +134,7 @@ public class PipelineOrderingTests : HostTest
         $$"""
           [RequestBehavior]
           {{attributes}}
-          public static class {{name}}
+          public static partial class {{name}}
           {
               {{methodAttributes}}
               public static ValueTask<string> Handle<TNext>({{request}} request, TNext next, CancellationToken cancellationToken) where TNext : struct, INext<string>
@@ -151,7 +151,7 @@ public class PipelineOrderingTests : HostTest
         $$"""
           [RequestBehavior]
           {{attributes}}
-          public static class {{name}}
+          public static partial class {{name}}
           {
               public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
                   where TRequest : IRequest<TResponse>
