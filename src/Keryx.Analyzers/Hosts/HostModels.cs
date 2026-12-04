@@ -77,6 +77,16 @@ namespace Keryx.Analyzers.Hosts;
 ///     (owner decision 79): each instance its contexts build is disposed with the scope. Never true for any other handler (KRX025, KRX034).
 /// </param>
 /// <param name="AsyncDisposable">Whether the handler is an instance handler class that implements <c>IAsyncDisposable</c> (owner decision 79).</param>
+/// <param name="AccessorType">
+///     For a referenced handler class the host cannot name (an internal class of another assembly without <c>InternalsVisibleTo</c>), its
+///     assembly-qualified runtime name (<c>Ns.Outer+Handler, Assembly</c>): generated code holds it as <c>object</c> and constructs and calls
+///     it through <c>[UnsafeAccessor]</c> methods that name it with <c>[UnsafeAccessorType]</c>. <see langword="null" /> for a handler class
+///     generated code names directly.
+/// </param>
+/// <param name="AccessorIndex">
+///     The number of an <paramref name="AccessorType" /> handler's accessor class (<c>__HandlerAccess{n}</c>), assigned by the composition
+///     over those handler classes in ordinal order (<see cref="HostComposition.AccessedHandlers" />); -1 until then and for any other handler.
+/// </param>
 internal sealed record HostHandlerModel(
     string HandlerClass,
     HandlerKind Kind,
@@ -98,7 +108,9 @@ internal sealed record HostHandlerModel(
     int SharedIndex = -1,
     bool Instance = false,
     bool Disposable = false,
-    bool AsyncDisposable = false
+    bool AsyncDisposable = false,
+    string? AccessorType = null,
+    int AccessorIndex = -1
 )
 {
     /// <summary>

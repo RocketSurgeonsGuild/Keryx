@@ -27,6 +27,13 @@ internal sealed class CodeWriter
     /// </summary>
     public const string ObsoletePragma = "#pragma warning disable CS0612, CS0618";
 
+    /// <summary>
+    ///     The header pragma of a host's generated files: <see cref="ObsoletePragma" />, and KRX050, the <c>[Experimental]</c> diagnostic of
+    ///     the members Keryx generates into handler classes (constructor, <c>InvokeAsync</c>, <c>Invoker</c>, static entry), which only the
+    ///     host's generated code may use.
+    /// </summary>
+    public const string HostPragma = ObsoletePragma + ", " + Handlers.HandlerAnalysis.GeneratedMemberDiagnosticId;
+
     /// <summary><c>[MethodImpl(MethodImplOptions.NoInlining)]</c>.</summary>
     public const string NoInliningAttribute =
         "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";

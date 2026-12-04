@@ -1,26 +1,14 @@
 ﻿[
   {
     Id: KRX004,
-    Title: Handler class or a containing type is not partial, not public, or not a class,
+    Title: Handler class or a containing type is not partial, narrower than internal, or not a class,
     Severity: Error,
     WarningLevel: 0,
     Location: Input0.cs: (14,20)-(14,30),
-    Description: Keryx generates the other half of every handler class, so the class and every type containing it are partial and not file-local. Outside a host they are also public, so a host can use the handler; in a host they are at least internal, because generated code outside the class uses it. The handler class is a class or record class.,
+    Description: Keryx generates the other half of every handler class, so the class and every type containing it are partial and not file-local. They are public or internal, not private or protected, because generated code outside the class uses the handler: a host reaches a referenced internal handler class through unsafe accessors. The handler class is a class or record class.,
     HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx004,
     MessageFormat: '{0}' {1},
     Message: 'NotPartial' must be partial, because it contains a handler class Keryx generates into,
-    Category: Keryx
-  },
-  {
-    Id: KRX004,
-    Title: Handler class or a containing type is not partial, not public, or not a class,
-    Severity: Error,
-    WarningLevel: 0,
-    Location: Input0.cs: (16,27)-(16,34),
-    Description: Keryx generates the other half of every handler class, so the class and every type containing it are partial and not file-local. Outside a host they are also public, so a host can use the handler; in a host they are at least internal, because generated code outside the class uses it. The handler class is a class or record class.,
-    HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx004,
-    MessageFormat: '{0}' {1},
-    Message: 'NotPartial.Handler' must be public, because this assembly is not a host and a host uses its handler classes,
     Category: Keryx
   },
   {

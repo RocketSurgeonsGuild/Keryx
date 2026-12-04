@@ -107,6 +107,8 @@
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.MediatorScoped/Keryx.Benchmarks.MediatorScoped.csproj" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.MediatorSingleton/Keryx.Benchmarks.MediatorSingleton.csproj" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.MediatRHandlers/Keryx.Benchmarks.MediatRHandlers.csproj" />
+    <Project Path="test/benchmark-subjects/Keryx.Benchmarks.ReferencedShapes.Handlers/Keryx.Benchmarks.ReferencedShapes.Handlers.csproj" />
+    <Project Path="test/benchmark-subjects/Keryx.Benchmarks.ReferencedShapes.KeryxHost/Keryx.Benchmarks.ReferencedShapes.KeryxHost.csproj" />
     <Project Path="test/benchmark-subjects/Keryx.Benchmarks.ZeroAllocMediator/Keryx.Benchmarks.ZeroAllocMediator.csproj" />
   </Folder>
 </Solution>

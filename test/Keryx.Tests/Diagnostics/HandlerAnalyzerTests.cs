@@ -198,8 +198,9 @@ public class HandlerAnalyzerTests : AnalyzerTest
     }
 
     [Test]
-    public async Task KRX004_Handler_Class_Not_Public_Outside_A_Host(CancellationToken cancellationToken)
+    public async Task KRX004_Internal_Handler_Class_Is_Fine_Outside_A_Host(CancellationToken cancellationToken)
     {
+        // A host reaches a referenced internal handler class through unsafe accessors, so the class and its containing types may be internal.
         var diagnostics = await AnalyzeAsync<HandlerAnalyzer>(
             Ping + """
             public static partial class Outer
@@ -209,12 +210,18 @@ public class HandlerAnalyzerTests : AnalyzerTest
                     private static string Handle(Ping request) => "";
                 }
             }
+
+            internal static partial class TopLevel
+            {
+                private static string Handle(Other request) => "";
+            }
+
+            public sealed record Other : IRequest<string>;
             """,
             cancellationToken
         );
 
-        await Assert.That(Ids(diagnostics)).IsEquivalentTo(["KRX004"]);
-        await Assert.That(diagnostics[0].Properties.ContainsKey("MakePublic")).IsTrue();
+        await Assert.That(Ids(diagnostics)).IsEmpty();
     }
 
     [Test]

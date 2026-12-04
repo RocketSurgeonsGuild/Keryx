@@ -403,6 +403,34 @@ constructor injection' both ways)".
   instance to static moves the constructor parameters back to the method, only when the class holds nothing else. Alternative: leave it
   out; the shapes are simple to write by hand and KRX026's fix covers the common mistake.
 
+### OQ-112: Internal handler classes through unsafe accessors, and KRX050 (2026-12-03)
+
+Asked for by the owner as an alternative to OQ-93 for hiding handlers: a library's handler classes may be `internal`, and the members
+Keryx generates into every handler class are an error to use outside generated code. Built in one change (ADR 0001, Internal handler
+classes):
+
+- KRX004 no longer asks for `public` outside a host; narrower than `internal` is still an error. A library's internal handler classes
+  with a public signature are in its manifest (`FormatVersion` stays 1: the entry is unchanged). A host's own internal handlers stay out
+  of its manifest.
+- A host that cannot name a referenced handler class holds it as `object` and constructs and calls it through `[UnsafeAccessor]`
+  methods with `[UnsafeAccessorType]` (.NET 10). Decisions 42, 43, 73, 78 and 79 are unchanged for those handlers. Measured against the
+  same handlers in public classes (Readme, Referenced handler shapes): the same allocation in every row, and times within noise under
+  the JIT (at most 1.5 % apart) and NativeAOT (at most 5 % apart, either way). OQ-93's DI resolution cost +12.4 ns (JIT) and +26.3 ns
+  (NativeAOT) per scope; this costs nothing measurable.
+- The generated constructor, `InvokeAsync`, an `Invoker`'s constructor and `InvokeAsync`, and a host's static entry carry
+  `[Experimental("KRX050")]`; a host's generated files disable KRX050 in their header pragma.
+
+- **Interim:** as built. Open points for the owner:
+    1. Tests that call the invoker directly (Readme, Testing handlers) now suppress KRX050. Alternative: leave `InvokeAsync` unmarked and
+       mark only the constructor and the static entry.
+    2. An `Invoker` class is not marked, only its members, because `ExcludeHandler(typeof(C.Invoker))` names it (OQ-100), so it still shows
+       in IntelliSense for a public static container.
+    3. An accessor binds at run time: a library replaced after the host was built fails with `MissingMethodException` at the handler's
+       first use. No build-time check is possible for a member the compiler cannot see.
+    4. `private` nested handler classes are still KRX004; an accessor could reach them too.
+- **Proposal:** keep it. If the accessors ever measure worse on another runtime, back out only the host's accessor path (KRX004's old
+  rule returns) and keep KRX050.
+
 ## Decided
 
 ### Dispatch-scaling sizes (2026-12-01)

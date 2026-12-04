@@ -200,6 +200,8 @@ public class StreamAllocationTests : HostTest
                     var plain = new Plain(count);
                     var single = new Solo(count);
                     var wraps = new Wraps(count);
+                    // KRX050: a test may call the generated members directly; any other code goes through the mediator.
+                    #pragma warning disable KRX050
                     var handler = Measure(() => PlainHandler.InvokeAsync(plain, default), default);
 
                     // No behaviors: the handler's own enumerable, nothing more.
