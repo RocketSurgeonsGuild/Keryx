@@ -29,7 +29,7 @@ internal static partial class HostEmitter
     /// </summary>
     public static SourceText Interceptors(HostInterceptorsModel model)
     {
-        var writer = new CodeWriter(capacity: 2048 + 1024 * model.Interceptors.Count);
+        var writer = new CodeWriter(CodeWriter.HostPragma, capacity: 2048 + 1024 * model.Interceptors.Count);
         writer.Directive("#nullable disable warnings");
         writer.Line();
         writer.Namespace("System.Runtime.CompilerServices");

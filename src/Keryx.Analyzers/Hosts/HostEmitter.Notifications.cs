@@ -325,7 +325,7 @@ internal static partial class HostEmitter
                 {
                     // Owner decision 76: built on first use, inside the handler's slot of the publish strategy.
                     writer.Member(plainField: true);
-                    writer.Line($"public {entry.Handler.HandlerClass}? {HandlerField(i)};");
+                    writer.Line($"public {HandlerType(entry.Handler)}? {HandlerField(i)};");
                 }
                 else
                 {
@@ -526,7 +526,7 @@ internal static partial class HostEmitter
         var entry = pipeline.Handlers[index];
         var handler = entry.Handler;
         var field = HandlerField(index);
-        var creation = new StringBuilder(256).Append("new ").Append(handler.HandlerClass).Append('(');
+        var creation = new StringBuilder(256).Append(HandlerCreation(handler)).Append('(');
         for (var j = 0; j < handler.Services.Count; j++)
         {
             creation.Append(j == 0 ? "" : ", ").Append(SlotArgument(pipeline.Services, entry.ServiceSlots[j], handler.Services[j], ""));
@@ -536,11 +536,11 @@ internal static partial class HostEmitter
 
         writer.Member();
         writer.Line(CodeWriter.AggressiveInliningAttribute);
-        writer.Arrow($"private {handler.HandlerClass} {GetHandlerName(index)}()", $"{Volatile}.Read(ref {field}) ?? {CreateHandlerName(index)}()");
+        writer.Arrow($"private {HandlerType(handler)} {GetHandlerName(index)}()", $"{Volatile}.Read(ref {field}) ?? {CreateHandlerName(index)}()");
 
         writer.Member();
         writer.Line(CodeWriter.NoInliningAttribute);
-        writer.Line($"private {handler.HandlerClass} {CreateHandlerName(index)}()");
+        writer.Line($"private {HandlerType(handler)} {CreateHandlerName(index)}()");
         writer.Open();
         if (handler.DisposedWithScope)
         {

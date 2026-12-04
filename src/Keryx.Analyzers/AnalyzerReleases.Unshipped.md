@@ -8,7 +8,7 @@ Rule ID | Category | Severity | Notes
 KRX001  | Keryx    | Error    | MissingHandlerAnalyzer, request without a handler in its assembly (every assembly, hosts included)
 KRX002  | Keryx    | Error    | HandlerAnalyzer, handler not private or with a wrong return type
 KRX003  | Keryx    | Error    | HandlerAnalyzer, no single concrete request or notification parameter, including a request parameter typed as an interface or an abstract or closed request type
-KRX004  | Keryx    | Error    | HandlerAnalyzer, handler class or containing type not partial, not public (narrower than internal in a host), file-local, or not a class
+KRX004  | Keryx    | Error    | HandlerAnalyzer, handler class or containing type not partial, narrower than internal, file-local, or not a class
 KRX005  | Keryx    | Error    | MissingHandlerAnalyzer, request with more than one handler in its assembly
 KRX006  | Keryx    | Error    | HandlerAnalyzer, class with more than one handler
 KRX007  | Keryx    | Error    | HandlerAnalyzer, static handler's class constructor or base class other than object, a constructed handler class that is abstract or has required members, or an instance handler class without exactly one callable constructor

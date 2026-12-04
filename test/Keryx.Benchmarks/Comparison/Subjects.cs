@@ -29,7 +29,8 @@ namespace Keryx.Benchmarks.Comparison;
 ///     containers of the libraries that are n/a there (<see cref="NativeAot" />) are not built. The fan-out scenarios (<see cref="FanOutBenchmark" />)
 ///     also get the fan-out projects' containers (<see cref="FanOut" />), which no other scenario builds, each dispatch-scaling scenario
 ///     (<see cref="DispatchScaleBenchmark" />) builds its own size's containers through <see cref="Dispatch" />, and each handler-shape
-///     scenario (<see cref="HandlerShapeBenchmark" />) the handler-shape host's through <see cref="HandlerShapes" />.
+///     scenario (<see cref="HandlerShapeBenchmark" />) the handler-shape host's through <see cref="HandlerShapes" />, and each
+///     referenced-handler-shape scenario (<see cref="ReferencedShapeBenchmark" />) that host's through <see cref="ReferencedShapes" />.
 /// </summary>
 internal sealed class Subjects : IDisposable
 {
@@ -140,6 +141,12 @@ internal sealed class Subjects : IDisposable
     public IServiceProvider HandlerShapes(IServiceCollection services) => Container(Library.KeryxHandlerShapes, services);
 
     /// <summary>
+    ///     Builds the referenced-handler-shape scenarios' container (<see cref="ReferencedShapeBenchmark" />) like the others, validated, with
+    ///     its SQLite connection open and its long-lived scope; returns that scope's provider.
+    /// </summary>
+    public IServiceProvider ReferencedShapes(IServiceCollection services) => Container(Library.KeryxReferencedShapes, services);
+
+    /// <summary>
     ///     Builds a dispatch-scaling scenario's container (owner decision 54) like the others, validated and with its long-lived scope, but
     ///     without the SQLite database, which those subjects do not register; returns the long-lived scope's provider.
     /// </summary>
@@ -239,4 +246,5 @@ internal enum Library
     MediatorSingletonDispatch,
     MediatRDispatch,
     KeryxHandlerShapes,
+    KeryxReferencedShapes,
 }

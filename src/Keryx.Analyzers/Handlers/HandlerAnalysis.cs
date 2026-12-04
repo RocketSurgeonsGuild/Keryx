@@ -94,6 +94,12 @@ internal static class HandlerAnalysis
     public const string InvokerName = "InvokeAsync";
 
     /// <summary>
+    ///     The diagnostic of <c>[Experimental]</c> on the members Keryx generates into a handler class: they are for a host's generated code
+    ///     only, so any other use is this error.
+    /// </summary>
+    public const string GeneratedMemberDiagnosticId = "KRX050";
+
+    /// <summary>
     ///     The nested class the handler generator adds to a static container whose handler injects services (owner decision 70): it holds
     ///     the fields, the constructor and the instance <see cref="InvokerName" />. KRX015 reserves the name in such a container (OQ-96).
     /// </summary>
@@ -1223,8 +1229,8 @@ internal static class HandlerAnalysis
     private static bool IsReservedName(string name) => name == InvokerName || name.StartsWith(ReservedMemberPrefix, StringComparison.Ordinal);
 
     /// <summary>
-    ///     The KRX004 rules for one type that is or contains a handler class: <c>partial</c> always, <c>public</c> outside a host, at least
-    ///     <c>internal</c> in a host (OQ-29), never file-local.
+    ///     The KRX004 rules for one type that is or contains a handler class: <c>partial</c> always, at least
+    ///     <c>internal</c> (OQ-29; a host reaches a referenced internal handler class through unsafe accessors), never file-local.
     /// </summary>
     public static void AnalyzeContainingChainType(INamedTypeSymbol type, bool isHandlerClass, IssueCollector issues)
     {
@@ -1262,23 +1268,8 @@ internal static class HandlerAnalysis
                     ImmutableDictionary<string, string?>.Empty.Add(Descriptors.MakePublicProperty, "true"),
                     typeName,
                     isHandlerClass
-                        ? "must be public (a host may keep it internal, but not private or protected), because generated code outside the class uses its handler"
-                        : "must be public (a host may keep it internal, but not private or protected), because it contains a handler class that generated code outside it uses"
-                )
-            );
-        }
-        else if (type.DeclaredAccessibility != Accessibility.Public)
-        {
-            issues.Add(
-                new(
-                    Descriptors.InvalidHandlerClass,
-                    location,
-                    true,
-                    ImmutableDictionary<string, string?>.Empty.Add(Descriptors.MakePublicProperty, "true"),
-                    typeName,
-                    isHandlerClass
-                        ? "must be public, because this assembly is not a host and a host uses its handler classes"
-                        : "must be public, because it contains a handler class, this assembly is not a host and a host uses its handler classes"
+                        ? "must be public or internal, not private or protected, because generated code outside the class uses its handler"
+                        : "must be public or internal, not private or protected, because it contains a handler class that generated code outside it uses"
                 )
             );
         }

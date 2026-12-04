@@ -24,9 +24,14 @@ public sealed class HandlerGenerator : IIncrementalGenerator
                              .ParseOptionsProvider.Select(static (options, _) => options is CSharpParseOptions { LanguageVersion: >= KeryxSymbols.MinimumLanguageVersion })
                              .WithTrackingName(TrackingNames.LanguageVersion);
 
-        // Whether the compilation references a Keryx that has the manifest attributes.
+        // Whether the compilation references a Keryx that has the manifest attributes, and whether it has [Experimental] for the generated
+        // members.
         var compilationSettings = context
-                                 .CompilationProvider.Select(static (compilation, _) => KeryxSymbols.Create(compilation) is { KeryxManifestAttribute: not null })
+                                 .CompilationProvider.Select(
+                                      static (compilation, _) => (
+                                          Enabled: KeryxSymbols.Create(compilation) is { KeryxManifestAttribute: not null },
+                                          Experimental: HandlerEmitter.ExperimentalMarker(compilation))
+                                  )
                                  .WithTrackingName(TrackingNames.CompilationSettings);
 
         var isHost = context
@@ -38,7 +43,7 @@ public sealed class HandlerGenerator : IIncrementalGenerator
                       .WithTrackingName(TrackingNames.HandlerCompilationAndHost)
                       .Combine(languageVersion)
                       .WithTrackingName(TrackingNames.HandlerSettingsInputs)
-                      .Select(static (inputs, _) => new HandlerGeneratorSettings(inputs.Left.Left && inputs.Right, inputs.Left.Right))
+                      .Select(static (inputs, _) => new HandlerGeneratorSettings(inputs.Left.Left.Enabled && inputs.Right, inputs.Left.Right, inputs.Left.Left.Experimental))
                       .WithTrackingName(TrackingNames.HandlerSettings);
 
         var handlers = context
@@ -59,7 +64,7 @@ public sealed class HandlerGenerator : IIncrementalGenerator
             static (production, pair) =>
             {
                 var (model, generatorSettings) = pair;
-                if (generatorSettings.Enabled && HandlerEmitter.Emit(model, generatorSettings.IsHost) is { } source)
+                if (generatorSettings.Enabled && HandlerEmitter.Emit(model, generatorSettings.IsHost, generatorSettings.Experimental) is { } source)
                 {
                     production.AddSource(model.HintName, source);
                 }

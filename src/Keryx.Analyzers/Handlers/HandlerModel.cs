@@ -41,7 +41,7 @@ internal sealed record ParameterModel(string Name, string Type, ParameterRole Ro
 /// <param name="Parameters">The handler method's parameters, in order.</param>
 /// <param name="Behaviors">The behaviors attached to the handler method, as <c>typeof</c> operands, in declared order.</param>
 /// <param name="Order">The <c>[HandlerOrder]</c> of a notification handler.</param>
-/// <param name="ValidOutsideHost">Whether the rules that apply only outside a host (public chain, KRX016) hold.</param>
+/// <param name="ValidOutsideHost">Whether the rules that apply only outside a host (a public or internal chain, KRX016) hold.</param>
 /// <param name="ClassAccess">How widely the handler class can be used.</param>
 /// <param name="SignatureAccess">How widely the message, response and injected types can be used, at the narrowest.</param>
 /// <param name="Instance">
@@ -96,11 +96,16 @@ internal sealed record HandlerModel(
         ClassAccess != AccessLevel.Restricted && SignatureAccess != AccessLevel.Restricted && ConstructorAccess != AccessLevel.Restricted;
 
     /// <summary>
-    ///     Whether the handler class's partial carries <c>[KeryxHandler]</c> (or its <c>Invoker</c> does): the class and the signature are
-    ///     effectively public, and an instance handler's constructor and its parameter types are too, so a host that references the assembly
-    ///     can construct it (OQ-103). Otherwise it is a host-internal handler, left out of the manifest.
+    ///     Whether the handler class's partial carries <c>[KeryxHandler]</c> (or its <c>Invoker</c> does): the signature is effectively
+    ///     public, and an instance handler's constructor and its parameter types are too, so a host that references the assembly can
+    ///     construct it (OQ-103). The class is effectively public, or, outside a host, internal: a referencing host reaches an internal
+    ///     handler class through unsafe accessors (<c>[UnsafeAccessor]</c>), so its generated members stay public while the class does not.
+    ///     A host's own internal handlers stay out of its manifest.
     /// </summary>
-    public bool InManifest => ClassAccess == AccessLevel.Public && SignatureAccess == AccessLevel.Public && ( !Instance || ConstructorAccess == AccessLevel.Public );
+    public bool InManifest(bool isHost) =>
+        ( ClassAccess == AccessLevel.Public || ( ClassAccess == AccessLevel.Internal && !isHost ) )
+     && SignatureAccess == AccessLevel.Public
+     && ( !Instance || ConstructorAccess == AccessLevel.Public );
 }
 
 /// <summary>
@@ -108,4 +113,8 @@ internal sealed record HandlerModel(
 /// </summary>
 /// <param name="Enabled">Keryx is referenced and the language version is C# 14 or later (KRX022).</param>
 /// <param name="IsHost">The project is a host (<c>build_property.KeryxHost</c> is <c>true</c>).</param>
-internal sealed record HandlerGeneratorSettings(bool Enabled, bool IsHost);
+/// <param name="Experimental">
+///     The <c>[Experimental]</c> attribute the generated members carry (<see cref="HandlerEmitter.ExperimentalMarker" />), or
+///     <see langword="null" /> when the compilation has no <c>ExperimentalAttribute</c> (before .NET 8).
+/// </param>
+internal sealed record HandlerGeneratorSettings(bool Enabled, bool IsHost, string? Experimental = null);

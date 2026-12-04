@@ -62,7 +62,7 @@ internal static partial class HostEmitter
         var notifications = composition.Notifications.Where(static n => n.IsActive).ToImmutableArray();
 
         // About 2.5 KB of text per pipeline with a few behaviors, so the builder rarely grows.
-        var writer = new CodeWriter(capacity: 8192 + 2560 * ( requests.Length + streams.Length + composition.Notifications.Length ));
+        var writer = new CodeWriter(CodeWriter.HostPragma, capacity: 8192 + 2560 * ( requests.Length + streams.Length + composition.Notifications.Length ));
         // The scope state's fields: one per pipeline with a context, requests, then streams, then notifications.
         var contextFields = new List<string>();
         contextFields.AddRange(Enumerable.Range(0, requests.Length).Where(i => HasContext(requests[i])).Select(ContextField));
@@ -197,7 +197,8 @@ internal static partial class HostEmitter
             WriteNotificationContext(writer, notifications[i], i);
         }
 
-        WriteSharedHandlers(writer, composition.SharedHandlers);
+        WriteSharedHandlers(writer, composition.SharedHandlers, composition.AccessedHandlers);
+        WriteHandlerAccessors(writer, composition.AccessedHandlers);
 
         writer.Close();
         writer.Close();
@@ -1043,15 +1044,81 @@ internal static partial class HostEmitter
             return;
         }
 
-        var creation = new StringBuilder(256).Append("new ").Append(handler.HandlerClass).Append('(');
+        var creation = new StringBuilder(256).Append(HandlerCreation(handler)).Append('(');
         for (var j = 0; j < handler.Services.Count; j++)
         {
             creation.Append(j == 0 ? "" : ", ").Append(ConstructorArgument(services, slots[j], handler.Services[j]));
         }
 
         writer.Member(plainField: true);
-        writer.Line($"public readonly {handler.HandlerClass} {field};");
+        writer.Line($"public readonly {HandlerType(handler)} {field};");
         resolution.Add($"{field} = {creation.Append(')')};");
+    }
+
+    /// <summary>The type generated code holds a handler as: its class, or <c>object</c> for one it cannot name (<see cref="HostHandlerModel.AccessorType" />).</summary>
+    private static string HandlerType(HostHandlerModel handler) => handler.AccessorType is null ? handler.HandlerClass : "object";
+
+    /// <summary>The start of a handler's construction, before the argument list: <c>new H</c>, or the constructor accessor of a class generated code cannot name.</summary>
+    private static string HandlerCreation(HostHandlerModel handler) =>
+        handler.AccessorType is null ? "new " + handler.HandlerClass : HandlerAccessName(handler.AccessorIndex) + "." + AccessorCreateName;
+
+    /// <summary>The accessor class of the handler at <paramref name="index" /> of <see cref="HostComposition.AccessedHandlers" />.</summary>
+    private static string HandlerAccessName(int index) => "__HandlerAccess" + Digits(index);
+
+    /// <summary>The constructor accessor of an accessor class (<see cref="WriteHandlerAccessors" />).</summary>
+    private const string AccessorCreateName = "Create";
+
+    private const string UnsafeAccessor = "global::System.Runtime.CompilerServices.UnsafeAccessor";
+    private const string UnsafeAccessorKind = "global::System.Runtime.CompilerServices.UnsafeAccessorKind";
+    private const string UnsafeAccessorType = "global::System.Runtime.CompilerServices.UnsafeAccessorType";
+
+    /// <summary>
+    ///     The accessor classes of the referenced handler classes generated code cannot name (internal classes of assemblies that do not give
+    ///     the host <c>InternalsVisibleTo</c>): one <c>private static class</c> per handler class with <c>[UnsafeAccessor]</c> methods the
+    ///     runtime binds to the class's public members, the constructor (unless its invoker is static) and <c>InvokeAsync</c>. The class is
+    ///     named by <c>[UnsafeAccessorType]</c> and held as <c>object</c>; a call through an accessor is a direct call, without reflection, and
+    ///     Native AOT and trimming keep its target. A member the runtime does not find (the assembly loaded at run time is not the one the
+    ///     host was built against) is a <c>MissingMethodException</c> at the handler's first use.
+    /// </summary>
+    private static void WriteHandlerAccessors(CodeWriter writer, ImmutableArray<HostHandlerModel> handlers)
+    {
+        for (var i = 0; i < handlers.Length; i++)
+        {
+            var handler = handlers[i];
+            var type = Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(handler.AccessorType!, quote: true);
+            writer.Member();
+            writer.Documentation(
+                $"<summary>The unsafe accessors of <c>{Display(handler.HandlerClass)}</c>, a referenced handler class this assembly cannot name.</summary>"
+            );
+            writer.Line($"private static class {HandlerAccessName(i)}");
+            writer.Open();
+            if (!handler.StaticInvoker)
+            {
+                writer.Member();
+                writer.Line($"[{UnsafeAccessor}({UnsafeAccessorKind}.Constructor)]");
+                writer.Line($"[return: {UnsafeAccessorType}({type})]");
+                var parameters = new StringBuilder(64 * handler.Services.Count);
+                for (var j = 0; j < handler.Services.Count; j++)
+                {
+                    parameters.Append(j == 0 ? "" : ", ").Append(handler.Services[j].Type).Append(" service").Append(Digits(j));
+                }
+
+                writer.Line($"public static extern object {AccessorCreateName}({parameters});");
+            }
+
+            var returnType = handler.Kind switch
+            {
+                HandlerKind.Notification => ValueTask,
+                HandlerKind.Stream => $"{AsyncEnumerable}<{handler.ResponseType}>",
+                _ => ResponseTask(handler),
+            };
+            writer.Member();
+            writer.Line($"[{UnsafeAccessor}({UnsafeAccessorKind}.{( handler.StaticInvoker ? "StaticMethod" : "Method" )}, Name = \"{HandlerAnalysis.InvokerName}\")]");
+            writer.Line(
+                $"public static extern {returnType} {HandlerAnalysis.InvokerName}([{UnsafeAccessorType}({type})] object{( handler.StaticInvoker ? "?" : "" )} handler, {handler.MessageType} message, {CancellationToken} cancellationToken);"
+            );
+            writer.Close();
+        }
     }
 
     /// <summary>
@@ -1075,6 +1142,14 @@ internal static partial class HostEmitter
         string message
     )
     {
+        if (handler.AccessorType is not null)
+        {
+            // A handler class generated code cannot name: its InvokeAsync is called through its accessor, with the instance (or null for a
+            // static invoker) first.
+            var instance = handler.StaticInvoker ? "null" : handler.Shared ? $"{SharedHandlerName(handler.SharedIndex)}.{SharedInstanceField}" : context + field;
+            return $"{HandlerAccessName(handler.AccessorIndex)}.{HandlerAnalysis.InvokerName}({instance}, {message}, cancellationToken)";
+        }
+
         if (handler.StaticInvoker)
         {
             return $"{handler.HandlerClass}.{HandlerAnalysis.InvokerName}({message}, cancellationToken)";
@@ -1115,11 +1190,13 @@ internal static partial class HostEmitter
     ///     the publish strategy, is exactly where the handler's constructor runs: a throwing constructor fails that handler only, with a
     ///     <c>TypeInitializationException</c> on every use, and a publish collects it like any handler's exception (owner decision 76).
     /// </summary>
-    private static void WriteSharedHandlers(CodeWriter writer, ImmutableArray<string> handlers)
+    private static void WriteSharedHandlers(CodeWriter writer, ImmutableArray<string> handlers, ImmutableArray<HostHandlerModel> accessed)
     {
         for (var i = 0; i < handlers.Length; i++)
         {
             var holder = SharedHandlerName(i);
+            var handlerClass = handlers[i];
+            var accessor = accessed.FirstOrDefault(h => string.Equals(h.HandlerClass, handlerClass, StringComparison.Ordinal));
             writer.Member();
             writer.Documentation(
                 $"<summary>The one instance of <c>{Display(handlers[i])}</c>, an instance handler class without constructor parameters, shared by every pipeline that runs it.</summary>"
@@ -1127,7 +1204,11 @@ internal static partial class HostEmitter
             writer.Line($"private static class {holder}");
             writer.Open();
             writer.Member(plainField: true);
-            writer.Line($"public static readonly {handlers[i]} {SharedInstanceField} = new {handlers[i]}();");
+            writer.Line(
+                accessor is null
+                    ? $"public static readonly {handlers[i]} {SharedInstanceField} = new {handlers[i]}();"
+                    : $"public static readonly object {SharedInstanceField} = {HandlerCreation(accessor)}();"
+            );
             writer.Member();
             writer.Documentation("<summary>Not <c>beforefieldinit</c>: the handler is constructed at the first read of its instance, inside its call.</summary>");
             writer.Line($"static {holder}()");
@@ -1512,12 +1593,18 @@ internal sealed record HostPipeline(HostHandlerModel Handler, ImmutableArray<Pip
 ///     The shared instance handler classes (owner decision 78), fully qualified, in ordinal order: the one at index <c>n</c> is held by
 ///     <c>KeryxMediator.__SharedHandler{n}</c> (<see cref="HostHandlerModel.SharedIndex" />), whichever pipelines run it.
 /// </param>
+/// <param name="AccessedHandlers">
+///     One handler per referenced handler class generated code cannot name (<see cref="HostHandlerModel.AccessorType" />), in the ordinal
+///     order of the classes: the one at index <c>n</c> is constructed and called through <c>KeryxMediator.__HandlerAccess{n}</c>
+///     (<see cref="HostHandlerModel.AccessorIndex" />), whichever pipelines run it.
+/// </param>
 internal sealed record HostComposition(
     ImmutableArray<HostPipeline> Requests,
     ImmutableArray<HostPipeline> Streams,
     ImmutableArray<NotificationPipeline> Notifications,
     ImmutableArray<ImmutableArray<PipelineBehaviorModel>> Cycles,
-    ImmutableArray<string> SharedHandlers
+    ImmutableArray<string> SharedHandlers,
+    ImmutableArray<HostHandlerModel> AccessedHandlers
 )
 {
     /// <summary>Whether a pipeline runs an instance handler class, own or referenced (owner decisions 72 and 73).</summary>
@@ -1554,11 +1641,27 @@ internal sealed record HostComposition(
             }
         }
 
+        // One accessor class per handler class generated code cannot name, numbered like the shared holders.
+        var accessed = all
+                      .Where(static h => h.AccessorType is not null)
+                      .GroupBy(static h => h.HandlerClass, StringComparer.Ordinal)
+                      .OrderBy(static g => g.Key, StringComparer.Ordinal)
+                      .Select(static (g, index) => g.First() with { AccessorIndex = index })
+                      .ToImmutableArray();
+        for (var i = 0; i < all.Length; i++)
+        {
+            if (all[i].AccessorType is not null)
+            {
+                var handlerClass = all[i].HandlerClass;
+                all[i] = all[i] with { AccessorIndex = accessed.First(h => string.Equals(h.HandlerClass, handlerClass, StringComparison.Ordinal)).AccessorIndex };
+            }
+        }
+
         var cycles = new List<ImmutableArray<PipelineBehaviorModel>>();
         var requests = Pipelines(all, HandlerKind.Request, cycles);
         var streams = Pipelines(all, HandlerKind.Stream, cycles);
         var notificationPipelines = NotificationPipelines(all, notifications, cycles);
-        return new(requests, streams, notificationPipelines, [.. cycles], shared);
+        return new(requests, streams, notificationPipelines, [.. cycles], shared, accessed);
     }
 
     /// <summary>

@@ -953,6 +953,8 @@ public class HostRuntimeTests : HostTest
 
         public static class UnitTests
         {
+            // KRX050: a test may call the generated members directly; any other code goes through the mediator.
+            #pragma warning disable KRX050
             public static int FetchWith(Lib.Stamp fake) => new Lib.Fetch.Invoker(fake).InvokeAsync(new Lib.Fetch.Query(), CancellationToken.None).Result;
 
             public static int OwnWith(Lib.Stamp fake) => new Own.Invoker(fake).InvokeAsync(new Own.Query(), CancellationToken.None).Result;

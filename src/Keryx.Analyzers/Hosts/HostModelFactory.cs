@@ -346,9 +346,20 @@ internal static class HostModelFactory
             shared,
             Instance: instance,
             Disposable: instance && disposable,
-            AsyncDisposable: instance && asyncDisposable
+            AsyncDisposable: instance && asyncDisposable,
+            AccessorType: AccessorType(handlerClass, catalog.Compilation)
         );
     }
+
+    /// <summary>
+    ///     The assembly-qualified runtime name of a referenced handler class the host's generated code cannot name (an internal class of an
+    ///     assembly that does not give the host <c>InternalsVisibleTo</c>), for <c>[UnsafeAccessorType]</c>; <see langword="null" /> when the
+    ///     host can name the class.
+    /// </summary>
+    public static string? AccessorType(INamedTypeSymbol handlerClass, Compilation compilation) =>
+        compilation.IsSymbolAccessibleWithin(handlerClass, compilation.Assembly)
+            ? null
+            : ScanSymbolNames.GetFullMetadataName(handlerClass) + ", " + ( handlerClass.ContainingAssembly?.Identity.Name ?? "" );
 
     /// <summary>
     ///     How a host recognizes a referenced instance handler class (open-questions OQ-99), whose manifest entry has the shape of any

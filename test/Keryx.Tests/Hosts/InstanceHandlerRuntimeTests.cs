@@ -404,6 +404,8 @@ public class InstanceHandlerRuntimeTests : HostTest
 
         public static class UnitTests
         {
+            // KRX050: a test may call the generated members directly; any other code goes through the mediator.
+            #pragma warning disable KRX050
             public static string FetchWith(Stamp fake) => new Fetch.Handler(fake).InvokeAsync(new Fetch.Query(), CancellationToken.None).Result;
         }
 

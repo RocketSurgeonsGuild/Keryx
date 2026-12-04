@@ -63,12 +63,12 @@ internal static class Descriptors
 
     public static readonly DiagnosticDescriptor InvalidHandlerClass = new(
         "KRX004",
-        "Handler class or a containing type is not partial, not public, or not a class",
+        "Handler class or a containing type is not partial, narrower than internal, or not a class",
         "'{0}' {1}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Keryx generates the other half of every handler class, so the class and every type containing it are partial and not file-local. Outside a host they are also public, so a host can use the handler; in a host they are at least internal, because generated code outside the class uses it. The handler class is a class or record class.",
+        description: "Keryx generates the other half of every handler class, so the class and every type containing it are partial and not file-local. They are public or internal, not private or protected, because generated code outside the class uses the handler: a host reaches a referenced internal handler class through unsafe accessors. The handler class is a class or record class.",
         helpLinkUri: HelpLinkBase + "krx004"
     );
 
