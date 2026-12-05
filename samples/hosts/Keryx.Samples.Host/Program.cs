@@ -38,7 +38,7 @@ await foreach (var order in mediator.Stream(new ListOrders.Query()))
 
 Check(open.Count == 1 && open[0].Number == apples, $"open orders: {string.Join(", ", open.Select(static order => order.ToString()))}");
 var streamed = 0;
-await foreach (var order in mediator.Stream((IStreamRequest<OrderSummary>)new ListOrders.Query()))
+await foreach (var order in mediator.Stream((IRequest<IAsyncEnumerable<OrderSummary>>)new ListOrders.Query()))
 {
     streamed += order.Number == apples ? 1 : 100;
 }

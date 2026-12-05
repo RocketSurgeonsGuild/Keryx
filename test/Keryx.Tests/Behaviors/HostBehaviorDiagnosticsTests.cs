@@ -123,7 +123,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             public sealed record Ping : IRequest<string>;
             public static partial class PingHandler { private static string Handle(Ping request) => ""; }
 
-            public sealed record Numbers : IStreamRequest<int>;
+            public sealed record Numbers : IRequest<IAsyncEnumerable<int>>;
             public static partial class NumbersHandler
             {
                 private static async IAsyncEnumerable<int> Handle(Numbers request)
@@ -148,7 +148,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
                     next.InvokeAsync(cancellationToken);
 
                 public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> =>
                     next.InvokeAsync(cancellationToken);
 
@@ -212,7 +212,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             namespace Sample;
 
             public sealed record Ping : IRequest<string>;
-            public sealed record Names : IStreamRequest<string>;
+            public sealed record Names : IRequest<IAsyncEnumerable<string>>;
             public sealed record Placed : INotification;
             public static partial class PingHandler { private static string Handle(Ping request) => ""; }
             public static partial class NamesHandler { private static IAsyncEnumerable<string> Handle(Names request) => null!; }
@@ -229,7 +229,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
                     where TNext : struct, INext<TResponse> => next.InvokeAsync(default);
 
                 public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(default);
 
                 public static ValueTask Handle<TNotification, TNext>(TNotification notification, TNext next)
@@ -340,6 +340,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
         // pipeline: one KRX008 per kind.
         var library = await LibraryAsync(
             """
+            using System.Collections.Generic;
             using Keryx;
 
             namespace Lib;
@@ -354,7 +355,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
                     where TNext : struct, INext<TResponse> => next.InvokeAsync(default);
 
                 public static global::System.Collections.Generic.IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(default);
             }
             """,
@@ -364,7 +365,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
             namespace Sample;
 
             public sealed record Ping : IRequest<string>;
-            public sealed record Names : IStreamRequest<string>;
+            public sealed record Names : IRequest<IAsyncEnumerable<string>>;
 
             [RequestBehavior]
             [StreamBehavior]
@@ -378,7 +379,7 @@ public class HostBehaviorDiagnosticsTests : HostTest
 
                 [RunsAfter(typeof(Lib.Transaction))]
                 public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(default);
             }
 

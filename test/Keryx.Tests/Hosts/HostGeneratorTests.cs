@@ -148,7 +148,7 @@ public class HostGeneratorTests : HostTest
 
                                            public static partial class List
                                            {
-                                               public sealed record Query : IStreamRequest<int>;
+                                               public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
                                                public sealed partial class Handler(IOrders orders)
                                                {
@@ -233,7 +233,7 @@ public class HostGeneratorTests : HostTest
 
                                            public static partial class List
                                            {
-                                               public sealed record Query : IStreamRequest<int>;
+                                               public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
                                                public sealed partial class Handler(IOrders orders) : IDisposable, IAsyncDisposable
                                                {
@@ -339,7 +339,7 @@ public class HostGeneratorTests : HostTest
                                            public static partial class Q1Handler { private static int Handle(Q1 request) => 1; }
                                            public sealed record Q2 : IRequest<int>;
                                            public partial class Q2Handler { private static int Handle(Q2 request, Clock clock) => 2; }
-                                           public sealed record Items : IStreamRequest<int>;
+                                           public sealed record Items : IRequest<IAsyncEnumerable<int>>;
                                            public partial class ItemsHandler { private static IAsyncEnumerable<int> Handle(Items request, Clock clock) => null!; }
                                            public sealed record Rang : INotification;
                                            public partial class RangHandler { private static ValueTask Handle(Rang notification, Clock clock) => default; }
@@ -527,7 +527,7 @@ public class HostGeneratorTests : HostTest
 
                                            public sealed record Orphan : IRequest<int>;
                                            public readonly record struct OrphanStruct : IRequest;
-                                           public sealed record OrphanStream : IStreamRequest<int>;
+                                           public sealed record OrphanStream : IRequest<IAsyncEnumerable<int>>;
                                            public static class Outer { public sealed record Nested : IRequest<string>; }
                                            public sealed partial record Split : IRequest<int>;
                                            public partial record Split { public int Value { get; init; } }
@@ -553,7 +553,7 @@ public class HostGeneratorTests : HostTest
 
     [Test]
     [Arguments("public sealed record Handled : IRequest<int>; public static partial class H { private static int Handle(Handled request) => 1; }")]
-    [Arguments("public sealed record Streamed : IStreamRequest<int>; public static partial class H { private static async IAsyncEnumerable<int> Handle(Streamed request) { await Task.Yield(); yield return 1; } }")]
+    [Arguments("public sealed record Streamed : IRequest<IAsyncEnumerable<int>>; public static partial class H { private static async IAsyncEnumerable<int> Handle(Streamed request) { await Task.Yield(); yield return 1; } }")]
     [Arguments("public sealed record Malformed : IRequest<int>; public static partial class H { public static int Handle(Malformed request) => 1; }")]
     [Arguments("public abstract record Base : IRequest<int>; public interface IQuery : IRequest<int> { }")]
     [Arguments("public sealed record Generic<T> : IRequest<T>;")]

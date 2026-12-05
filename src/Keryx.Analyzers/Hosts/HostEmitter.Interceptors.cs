@@ -84,7 +84,7 @@ internal static partial class HostEmitter
                 "Sends", "global::Keryx.ISender", "sender", $"global::Keryx.IRequest<{interceptor.TypeArgument}>", "request",
                 $"{ValueTask}<{interceptor.TypeArgument}>"),
             InterceptedMethod.Stream => (
-                "Streams", "global::Keryx.ISender", "sender", $"global::Keryx.IStreamRequest<{interceptor.TypeArgument}>", "request",
+                "Streams", "global::Keryx.ISender", "sender", $"global::Keryx.IRequest<global::System.Collections.Generic.IAsyncEnumerable<{interceptor.TypeArgument}>>", "request",
                 $"{AsyncEnumerable}<{interceptor.TypeArgument}>"),
             _ => ("Publishes", "global::Keryx.IPublisher", "publisher", interceptor.TypeArgument, "notification", ValueTask),
         };

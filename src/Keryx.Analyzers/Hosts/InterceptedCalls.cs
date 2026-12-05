@@ -370,7 +370,8 @@ internal static class InterceptedCalls
             return InterceptedMethod.Send;
         }
 
-        if (definition.Name == "Stream" && Is(containing, compilation, KnownTypeNames.ISender))
+        // Only the one-type-parameter Stream: the other is called by the generated extension methods, with explicit type arguments.
+        if (definition.Name == "Stream" && definition.Arity == 1 && Is(containing, compilation, KnownTypeNames.ISender))
         {
             return InterceptedMethod.Stream;
         }

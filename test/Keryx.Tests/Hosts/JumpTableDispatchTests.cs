@@ -46,7 +46,7 @@ public class JumpTableDispatchTests : HostTest
         for (var i = 0; i < count; i++)
         {
             object value = 100 + i;
-            var request = (IStreamRequest<int>)Create(host, TypeName(Kind.Stream, i), value);
+            var request = (IRequest<IAsyncEnumerable<int>>)Create(host, TypeName(Kind.Stream, i), value);
             await Assert.That(await ToListAsync(mediator.Stream(request, cancellationToken), cancellationToken))
                         .IsEquivalentTo([i, 100 + i], TUnit.Assertions.Enums.CollectionOrdering.Matching)
                         .Because($"{TypeName(Kind.Stream, i)} through IMediator.Stream");
@@ -98,7 +98,7 @@ public class JumpTableDispatchTests : HostTest
         var count = HostEmitter.DispatchThreshold + 1;
         var open = kind == Kind.Request
             ? "public record Open(int Value) : IRequest<int>;\npublic static partial class OpenHandler { private static int Handle(Open request) => -1; }\n"
-            : "public record Open(int Value) : IStreamRequest<int>;\npublic static partial class OpenHandler { private static IAsyncEnumerable<int> Handle(Open request) => null!; }\n";
+            : "public record Open(int Value) : IRequest<IAsyncEnumerable<int>>;\npublic static partial class OpenHandler { private static IAsyncEnumerable<int> Handle(Open request) => null!; }\n";
         var hostResult = await HostBuilder.AddSources(Usings + Messages(kind, count) + open).Build().GenerateAsync(cancellationToken);
         hostResult.AssertCompilationWasSuccessful();
         var host = hostResult.Assembly!;
@@ -118,9 +118,9 @@ public class JumpTableDispatchTests : HostTest
                 await Assert.That(request.RequestType).IsEqualTo(unsealed.GetType());
                 break;
             case Kind.Stream:
-                await Assert.That(await ToListAsync(mediator.Stream((IStreamRequest<int>)sibling, cancellationToken), cancellationToken))
+                await Assert.That(await ToListAsync(mediator.Stream((IRequest<IAsyncEnumerable<int>>)sibling, cancellationToken), cancellationToken))
                             .IsEquivalentTo([0, 7], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-                var stream = ThrowsSynchronously<KeryxHandlerNotFoundException>(() => _ = mediator.Stream((IStreamRequest<int>)unsealed, cancellationToken));
+                var stream = ThrowsSynchronously<KeryxHandlerNotFoundException>(() => _ = mediator.Stream((IRequest<IAsyncEnumerable<int>>)unsealed, cancellationToken));
                 await Assert.That(stream.RequestType).IsEqualTo(unsealed.GetType());
                 break;
             default:
@@ -176,7 +176,7 @@ public class JumpTableDispatchTests : HostTest
                                      .GetRoot(cancellationToken)
                                      .DescendantNodes()
                                      .OfType<MethodDeclarationSyntax>()
-                                     .Single(m => m.Identifier.Text == GenericMethodName(kind) && m.TypeParameterList is { Parameters.Count: 1 });
+                                     .Single(m => m.Identifier.Text == GenericMethodName(kind) && m.TypeParameterList?.Parameters.Count == GenericDispatch.Arity(GenericMethodName(kind)));
         await Assert.That(method.Body!.Statements[0].ToString()).StartsWith("if (request is null)");
         await Assert.That(method.ToString()).DoesNotContain("ThrowIfNull");
 
@@ -339,7 +339,7 @@ public class JumpTableDispatchTests : HostTest
 
                                       """,
                     Kind.Stream => $$"""
-                                     {{modifiers}} record {{name}}(int Value) : IStreamRequest<int>;
+                                     {{modifiers}} record {{name}}(int Value) : IRequest<IAsyncEnumerable<int>>;
                                      public static partial class {{name}}Handler
                                      {
                                          private static async IAsyncEnumerable<int> Handle({{name}} request)
@@ -380,7 +380,7 @@ public class JumpTableDispatchTests : HostTest
     };
 
     /// <summary>
-    ///     The number of <c>switch</c> opcodes in the IL of the generic method <paramref name="methodName" /> (one type parameter) of
+    ///     The number of <c>switch</c> opcodes in the IL of the generic method <paramref name="methodName" /> of
     ///     <paramref name="typeName" />, read from the compiled image with System.Reflection.Metadata.
     /// </summary>
     private static int SwitchOpCodes(System.Collections.Immutable.ImmutableArray<byte> image, string typeName, string methodName)
@@ -391,7 +391,7 @@ public class JumpTableDispatchTests : HostTest
                            .Single(t => $"{metadata.GetString(t.Namespace)}.{metadata.GetString(t.Name)}" == typeName);
         var method = type.GetMethods()
                          .Select(metadata.GetMethodDefinition)
-                         .Single(m => metadata.GetString(m.Name) == methodName && m.GetGenericParameters().Count == 1);
+                         .Single(m => metadata.GetString(m.Name) == methodName && m.GetGenericParameters().Count == GenericDispatch.Arity(methodName));
         var il = pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes()!;
 
         var switches = 0;
@@ -454,7 +454,7 @@ public class JumpTableDispatchTests : HostTest
 
     private sealed record ForeignRequest : IRequest<int>;
 
-    private sealed record ForeignStream : IStreamRequest<int>;
+    private sealed record ForeignStream : IRequest<IAsyncEnumerable<int>>;
 
     private sealed record ForeignNotification : INotification;
 }

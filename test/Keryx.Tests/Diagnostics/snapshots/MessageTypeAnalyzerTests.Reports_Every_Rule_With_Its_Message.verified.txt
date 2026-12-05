@@ -5,10 +5,10 @@
     Severity: Error,
     WarningLevel: 0,
     Location: Input0.cs: (9,20)-(9,24),
-    Description: A request implements exactly one closing of IRequest<> or IStreamRequest<>, never both, and never together with INotification. Dispatch reinterprets the response type, which is only safe with one closing.,
+    Description: A request implements exactly one closing of IRequest<>, or IRequest, never together with INotification. Dispatch reinterprets the response type, which is only safe with one closing.,
     HelpLink: https://github.com/RocketSurgeonsGuild/Keryx/blob/main/Readme.md#krx011,
     MessageFormat: '{0}' implements {1}; a type is exactly one request, stream request or notification,
-    Message: 'Both' implements INotification and IRequest<int> and IStreamRequest<int>; a type is exactly one request, stream request or notification,
+    Message: 'Both' implements INotification and IRequest<IAsyncEnumerable<int>> and IRequest<int>; a type is exactly one request, stream request or notification,
     Category: Keryx
   },
   {

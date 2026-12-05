@@ -64,7 +64,7 @@ public class StreamScopeTests : HostTest
 
             [GlobalBehavior]
             public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem>
             {
                 Log.Write("method global");
@@ -72,7 +72,7 @@ public class StreamScopeTests : HostTest
             }
         }
 
-        public sealed record AuditedInts(int Count) : IStreamRequest<int>, IAudited;
+        public sealed record AuditedInts(int Count) : IRequest<IAsyncEnumerable<int>>, IAudited;
         public static partial class AuditedIntsHandler
         {
             [Behavior(typeof(Everywhere))]
@@ -80,13 +80,13 @@ public class StreamScopeTests : HostTest
             private static IAsyncEnumerable<int> Handle(AuditedInts request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);
         }
 
-        public sealed record PlainInts(int Count) : IStreamRequest<int>;
+        public sealed record PlainInts(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class PlainIntsHandler
         {
             private static IAsyncEnumerable<int> Handle(PlainInts request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);
         }
 
-        public sealed record Words : IStreamRequest<string>, IAudited;
+        public sealed record Words : IRequest<IAsyncEnumerable<string>>, IAudited;
         public static partial class WordsHandler
         {
             private static async IAsyncEnumerable<string> Handle(Words request)
@@ -108,7 +108,7 @@ public class StreamScopeTests : HostTest
 
         // AuditWrap (audited), AsmWrap (int items), Everywhere (once, although also attached to the method), AsmAudit (audited), Target and
         // the method-only global; not GlobalWrap (int is not a class), not Excluded, not the request behaviors.
-        _ = await ConsumeAsync(sender.Stream((IStreamRequest<int>)Create(host, "Sample.AuditedInts", 1), cancellationToken), cancellationToken);
+        _ = await ConsumeAsync(sender.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.AuditedInts", 1), cancellationToken), cancellationToken);
         await Assert.That(TakeLog(host))
                     .IsEquivalentTo(
                          [
@@ -119,12 +119,12 @@ public class StreamScopeTests : HostTest
                      );
 
         // Not audited: no AuditWrap, no AsmAudit.
-        _ = await ConsumeAsync(sender.Stream((IStreamRequest<int>)Create(host, "Sample.PlainInts", 1), cancellationToken), cancellationToken);
+        _ = await ConsumeAsync(sender.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.PlainInts", 1), cancellationToken), cancellationToken);
         await Assert.That(TakeLog(host))
                     .IsEquivalentTo(["AsmWrap>", "Everywhere>", "method global", "handler>", "<handler", "<Everywhere", "<AsmWrap"], CollectionOrdering.Matching);
 
         // Audited, with string items: AuditWrap, GlobalWrap instead of AsmWrap.
-        _ = await ConsumeAsync(sender.Stream((IStreamRequest<string>)Create(host, "Sample.Words"), cancellationToken), cancellationToken);
+        _ = await ConsumeAsync(sender.Stream((IRequest<IAsyncEnumerable<string>>)Create(host, "Sample.Words"), cancellationToken), cancellationToken);
         await Assert.That(TakeLog(host))
                     .IsEquivalentTo(
                          ["AuditWrap>", "GlobalWrap>", "Everywhere>", "AsmAudit>", "method global", "<AsmAudit", "<Everywhere", "<GlobalWrap", "<AuditWrap"],

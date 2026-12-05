@@ -204,7 +204,13 @@ internal static class Verification
             return default;
         }
 
-        public IAsyncEnumerable<TItem> Stream<TItem>(Keryx.IStreamRequest<TItem> request, CancellationToken cancellationToken = default) =>
+        public IAsyncEnumerable<TItem> Stream<TItem>(Keryx.IRequest<IAsyncEnumerable<TItem>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public IAsyncEnumerable<TItem> Stream<TResponse, TItem>(Keryx.IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResponse> TryStreamResult<TResponse>(Keryx.IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)

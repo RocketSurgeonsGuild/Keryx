@@ -6,7 +6,6 @@ public class InterfaceShapeTests
 {
     [Test]
     [Arguments(typeof(IRequest<>))]
-    [Arguments(typeof(IStreamRequest<>))]
     [Arguments(typeof(INext<>))]
     [Arguments(typeof(IStreamNext<>))]
     public async Task Generic_Interface_Is_Invariant(Type type)
@@ -28,8 +27,8 @@ public class InterfaceShapeTests
         await Assert.That(request is IRequest<object>).IsFalse();
         object stream = new StringStream();
 
-        await Assert.That(stream is IStreamRequest<string>).IsTrue();
-        await Assert.That(stream is IStreamRequest<object>).IsFalse();
+        await Assert.That(stream is IRequest<IAsyncEnumerable<string>>).IsTrue();
+        await Assert.That(stream is IRequest<IAsyncEnumerable<object>>).IsFalse();
     }
 
     [Test]
@@ -54,7 +53,6 @@ public class InterfaceShapeTests
     {
         await Assert.That(typeof(IRequest<>).GetMembers()).IsEmpty();
         await Assert.That(typeof(IRequest).GetMembers()).IsEmpty();
-        await Assert.That(typeof(IStreamRequest<>).GetMembers()).IsEmpty();
         await Assert.That(typeof(INotification).GetMembers()).IsEmpty();
     }
 
@@ -128,5 +126,5 @@ public class InterfaceShapeTests
 
     private sealed class NoResponseRequest : IRequest;
 
-    private sealed class StringStream : IStreamRequest<string>;
+    private sealed class StringStream : IRequest<IAsyncEnumerable<string>>;
 }

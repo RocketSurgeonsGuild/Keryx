@@ -169,7 +169,16 @@ internal static class BehaviorMatching
             map.Clear();
             map[messageParameter] = target.Message;
             map[responseParameter] = candidate;
-            if (ConstraintsHold([messageParameter, responseParameter], [target.Message, candidate], compilation, out reason)
+            var parameters = ImmutableArray.Create(messageParameter, responseParameter);
+            var arguments = ImmutableArray.Create(target.Message, candidate);
+            if (method.StreamResponseParameter is { } streamResponseParameter && ResponseOf(target.Message, compilation) is { } streamResponse)
+            {
+                map[streamResponseParameter] = streamResponse;
+                parameters = parameters.Add(streamResponseParameter);
+                arguments = arguments.Add(streamResponse);
+            }
+
+            if (ConstraintsHold(parameters, arguments, compilation, out reason)
              && PositionsFit(method, targetResponse, map, compilation, what, out oblivious, out reason))
             {
                 return true;
@@ -181,6 +190,13 @@ internal static class BehaviorMatching
         map.Clear();
         reason = firstReason!;
         return false;
+    }
+
+    /// <summary>The <c>TResponse</c> of a request type's <c>IRequest&lt;&gt;</c> closing.</summary>
+    private static ITypeSymbol? ResponseOf(ITypeSymbol message, Compilation compilation)
+    {
+        var requestOfT = compilation.GetTypeByMetadataName(KnownTypeNames.IRequestOfT);
+        return message.AllInterfaces.FirstOrDefault(i => KeryxSymbols.Is(i, requestOfT))?.TypeArguments[0];
     }
 
     /// <summary>
@@ -401,7 +417,7 @@ internal static class BehaviorMatching
         var through = argument is INamedTypeSymbol self && SymbolEqualityComparer.Default.Equals(self.OriginalDefinition, named.OriginalDefinition)
             ? self
             : BaseTypesAndInterfaces(argument).FirstOrDefault(t => SymbolEqualityComparer.Default.Equals(t.OriginalDefinition, named.OriginalDefinition));
-        return through is null || ArgumentsHold(through, named);
+        return through is null || ArgumentsHold(through, named, false);
 
         static IEnumerable<INamedTypeSymbol> BaseTypesAndInterfaces(ITypeSymbol type)
         {
@@ -424,13 +440,14 @@ internal static class BehaviorMatching
             }
         }
 
-        static bool ArgumentsHold(INamedTypeSymbol have, INamedTypeSymbol want)
+        // Nested in an invariant position (the response inside IRequest<>), nothing varies: the whole type argument must match.
+        static bool ArgumentsHold(INamedTypeSymbol have, INamedTypeSymbol want, bool invariant)
         {
             var parameters = want.OriginalDefinition.TypeParameters;
             for (var i = 0; i < want.TypeArguments.Length && i < have.TypeArguments.Length; i++)
             {
                 // The compiler treats IEquatable<T> as contravariant for nullability ('string' implements IEquatable<string?>).
-                var variance = IsEquatable(want) ? VarianceKind.In : i < parameters.Length ? parameters[i].Variance : VarianceKind.None;
+                var variance = invariant ? VarianceKind.None : IsEquatable(want) ? VarianceKind.In : i < parameters.Length ? parameters[i].Variance : VarianceKind.None;
                 if (!Holds(have.TypeArguments[i], want.TypeArguments[i], variance))
                 {
                     return false;
@@ -461,7 +478,7 @@ internal static class BehaviorMatching
             return have is not INamedTypeSymbol { IsGenericType: true } haveNamed
                 || want is not INamedTypeSymbol { IsGenericType: true } wantNamed
                 || !SymbolEqualityComparer.Default.Equals(haveNamed.OriginalDefinition, wantNamed.OriginalDefinition)
-                || ArgumentsHold(haveNamed, wantNamed);
+                || ArgumentsHold(haveNamed, wantNamed, variance == VarianceKind.None);
         }
     }
 

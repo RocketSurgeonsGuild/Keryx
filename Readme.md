@@ -98,8 +98,9 @@ never constructs the `Invoker`), and behaviors are static methods.
 
 ## Requests and handlers
 
-A **request** implements exactly one of `IRequest<TResponse>`, `IRequest` (no response: `Send` returns a plain `ValueTask`; it is its
-own interface, and there is no `Unit` type) or `IStreamRequest<TItem>`. A **notification** implements `INotification`. Requests may be classes, records or structs; they must not be
+A **request** implements exactly one of `IRequest<TResponse>` or `IRequest` (no response: `Send` returns a plain `ValueTask`; it is its
+own interface, and there is no `Unit` type). When `TResponse` is `IAsyncEnumerable<TItem>`, or a [`Kesult`](#kesult-streams-that-can-fail) of one, it is a **stream
+request**, sent with `Stream` (see [Streaming](#streaming)). A **notification** implements `INotification`. Requests may be classes, records or structs; they must not be
 generic, nested in a generic type or `ref struct`s ([KRX012](#krx012)). A request class or record is `sealed` ([KRX024](#krx024), with a
 code fix); a struct always is. A family of requests is an abstract (or C# 15 `closed`) base with sealed cases, and each case has its own
 handler; the base has none ([KRX003](#krx003) for a handler that takes it):
@@ -119,7 +120,8 @@ A **handler** is a method named `Handle` (or `HandleAsync`) with the request as 
 
 - it is `private` ([KRX002](#krx002), with a code fix), `static` or an instance method (an **instance handler**, below);
 - it returns `ValueTask<T>`, `Task<T>` or `T` for `IRequest<T>`; `ValueTask`, `Task` or `void` for `IRequest`;
-  `IAsyncEnumerable<T>` for `IStreamRequest<T>`; `ValueTask` or `Task` for a notification;
+  `IAsyncEnumerable<T>` for `IRequest<IAsyncEnumerable<T>>` (for a `Kesult` stream, see [Streaming](#streaming)); `ValueTask`
+  or `Task` for a notification;
 - it has exactly one request or notification parameter ([KRX003](#krx003)), at most one `CancellationToken` and no `ref`, `in`, `out`
   or `params` parameters ([KRX013](#krx013)). Every other parameter of a static handler is **injected** from the container; an
   instance handler takes none ([KRX026](#krx026), with a _Move to the constructor_ code fix): its services are its class's constructor
@@ -263,7 +265,7 @@ A **behavior** wraps a pipeline. It is a `static` class marked with one or more 
 | Kind attribute           | Wraps                                                          | Open method's message type         | `next`                       | Returns                   |
 | ------------------------ | -------------------------------------------------------------- | ---------------------------------- | ---------------------------- | ------------------------- |
 | `[RequestBehavior]`      | one `Send`                                                     | `TRequest : IRequest<TResponse>`   | `struct, INext<TResponse>`   | `ValueTask<TResponse>`    |
-| `[StreamBehavior]`       | the inner stream of one `Stream` (see [Streaming](#streaming)) | `TRequest : IStreamRequest<TItem>` | `struct, IStreamNext<TItem>` | `IAsyncEnumerable<TItem>` |
+| `[StreamBehavior]`       | the inner stream of one `Stream` (see [Streaming](#streaming)) | `TRequest : IRequest<IAsyncEnumerable<TItem>>` (see [Streaming](#streaming)) | `struct, IStreamNext<TItem>` | `IAsyncEnumerable<TItem>` |
 | `[NotificationBehavior]` | one whole `Publish` (see [Notifications](#notifications))      | `TNotification : INotification`    | `struct, INext`              | `ValueTask`               |
 
 ```csharp
@@ -398,12 +400,14 @@ order, is [KRX008](#krx008).
 
 ## Streaming
 
-A stream request's handler returns `IAsyncEnumerable<TItem>`, usually as an `async` iterator with `[EnumeratorCancellation]` on its token:
+A request whose response is `IAsyncEnumerable<TItem>`, or a `Kesult` of one, is a stream request: no separate interface marks it. `Send` of one is
+[KRX044](#krx044). A handler of `IRequest<IAsyncEnumerable<TItem>>` returns that stream, usually as an `async` iterator with
+`[EnumeratorCancellation]` on its token:
 
 ```csharp
 public partial class ListOrders
 {
-    public sealed record Query : IStreamRequest<Order>;
+    public sealed record Query : IRequest<IAsyncEnumerable<Order>>;
 
     private static async IAsyncEnumerable<Order> Handle(Query request, IOrderRepository orders, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -427,7 +431,7 @@ public static class SkipNulls
 {
     public static async IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(
         TRequest request, TNext next, [EnumeratorCancellation] CancellationToken cancellationToken)
-        where TRequest : IStreamRequest<TItem>
+        where TRequest : IRequest<IAsyncEnumerable<TItem>>
         where TNext : struct, IStreamNext<TItem>
     {
         await foreach (var item in next.InvokeAsync(cancellationToken))
@@ -444,6 +448,76 @@ public static class SkipNulls
 Per `Stream` call, Keryx allocates one iterator per stream behavior (its own), nothing per item, and one linked
 `CancellationTokenSource` only when both the `Stream` token and the `WithCancellation` token can be cancelled and differ. A null or
 unknown stream request throws from the `Stream()` call itself, before any behavior runs.
+
+### `Kesult`: streams that can fail
+
+`Kesult<TResult, T1, ... T8>` is Keryx's union of a success (`TResult`) and up to eight failures. A request that responds with a
+`Kesult` whose success is `IAsyncEnumerable<TItem>` is a stream request; any other `Kesult` is an ordinary response of `Send`.
+
+```csharp
+public sealed record NotFound;
+public sealed record Unauthorized;
+
+public partial class ListOrders
+{
+    public sealed record Query(Guid Customer) : IRequest<Kesult<IAsyncEnumerable<Order>, NotFound, Unauthorized>>;
+
+    private static async ValueTask<Kesult<IAsyncEnumerable<Order>, NotFound, Unauthorized>> Handle(
+        Query request, IOrderRepository orders, CancellationToken ct) =>
+        await orders.Exists(request.Customer, ct) ? new(orders.For(request.Customer)) : new(new NotFound());
+}
+```
+
+The handler returns the `Kesult`, directly or as a `ValueTask` or `Task`. There are two ways to send it:
+
+```csharp
+// Items only. The handler runs when the stream is enumerated, and a failure throws.
+await foreach (var order in mediator.Stream(new ListOrders.Query(customer), ct)) { /* ... */ }
+
+// The result, without throwing. The handler runs now.
+var result = await mediator.TryStream(new ListOrders.Query(customer), ct);
+if (result.TryGetValue(out IAsyncEnumerable<Order>? found))
+{
+    await foreach (var order in found.WithCancellation(ct)) { /* ... */ }
+}
+```
+
+- Stream behaviors wrap the items on both paths. `TryStream` awaits the handler first: a failure is returned as the handler produced
+  it, and no stream behavior runs.
+- `Stream` and `TryStream` of a `Kesult` are extension methods on `ISender`; the host mediator also has typed overloads. Calls of the
+  extension methods are not intercepted.
+- On .NET 11 `Kesult` is a C# union (`result is NotFound`, exhaustive `switch`, `return new NotFound();`). On older frameworks create
+  it with a constructor and read it with `TryGetValue` or `Value`.
+- A stream behavior constrained `TRequest : IRequest<IAsyncEnumerable<TItem>>` applies to plain streams only. To apply to every stream
+  request, `Kesult` streams included, name the response without constraining it:
+
+```csharp
+public static IAsyncEnumerable<TItem> Handle<TRequest, TResponse, TItem, TNext>(TRequest request, TNext next, CancellationToken ct)
+    where TRequest : IRequest<TResponse>
+    where TNext : struct, IStreamNext<TItem>
+```
+
+### Exceptions for failures
+
+`Stream` throws the exception a failure maps to, else `KeryxStreamUnavailableException`, whose `Value` is the failure. Map one on the
+failure type or on the request:
+
+```csharp
+public sealed class NotFoundException(NotFound value) : Exception;
+public sealed class ForbiddenException(Unauthorized value) : Exception;
+
+[StreamException(typeof(NotFoundException))]
+public sealed record NotFound;
+
+[StreamException<ForbiddenException>(typeof(Unauthorized))] // a type you cannot annotate, or an override
+public sealed record Query : IRequest<Kesult<IAsyncEnumerable<Order>, NotFound, Unauthorized>>;
+```
+
+- Keryx throws `new TException(value)`: the exception has a constructor that takes the failure (further parameters optional),
+  accessible to the request's assembly ([KRX045](#krx045)).
+- The request's mapping wins over the failure type's. A mapping that names no failure of its request is [KRX046](#krx046).
+- Mappings are read from the declared failure types, not their base types. An unmapped failure throws
+  `KeryxStreamUnavailableException`, even when a base of it that is also a failure is mapped.
 
 ## Notifications
 
@@ -703,6 +777,9 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 | <a id="krx041"></a>KRX041      | Warning  | `[PublishStrategy]` on a type that is not a notification.                                                                                                     |
 | <a id="krx042"></a>KRX042      | Warning  | `[Behavior]` where it has no effect (including on a notification handler method), or `[GlobalBehavior]` on a class without a behavior kind attribute or on a method that is not a behavior method. |
 | <a id="krx043"></a>KRX043      | Warning  | `[assembly: ExcludeHandler]` or `[assembly: ExcludeBehavior]` in a project that is not a host (`KeryxHost` is not `true`), where it has no effect.                                  |
+| <a id="krx044"></a>KRX044 | Error | A stream request, whose response is `IAsyncEnumerable<T>` or a `Kesult` of one, is sent with `Send`; send it with `Stream`. |
+| <a id="krx045"></a>KRX045 | Error | A mapped stream exception is not a concrete exception with an accessible constructor that takes the failure, or a request maps a failure twice. |
+| <a id="krx046"></a>KRX046 | Warning | A `[StreamException<TException>]` mapping names no failure of the request, or is not on a `Kesult` stream request. |
 | <a id="krx050"></a>KRX050      | Error    | Code uses a member Keryx generated into a handler class (its constructor, `InvokeAsync`, an `Invoker`'s constructor or `InvokeAsync`). They are `internal` and for a host's generated code: send through the mediator. Reported by the compiler, from `[Experimental("KRX050")]` on those members (.NET 8 and later); a test that calls them suppresses it. |
 
 ## Benchmarks

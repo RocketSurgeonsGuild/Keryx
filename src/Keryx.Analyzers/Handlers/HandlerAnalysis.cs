@@ -38,6 +38,12 @@ internal enum ReturnShape
 
     /// <summary><c>IAsyncEnumerable&lt;T&gt;</c>, returned as is.</summary>
     AsyncEnumerable,
+
+    /// <summary>A stream request's own response type, returned synchronously and enumerated by the generated invoker.</summary>
+    StreamResponse,
+
+    /// <summary>A task of a stream request's own response type, awaited and enumerated by the generated invoker.</summary>
+    AwaitedStreamResponse,
 }
 
 /// <summary>What one parameter of a handler is.</summary>
@@ -70,6 +76,12 @@ internal sealed class HandlerSignature(IMethodSymbol method)
     /// </summary>
     public ITypeSymbol? ResponseType { get; set; }
 
+    /// <summary>
+    ///     For a stream request that responds with a <c>Kesult</c>, the response; otherwise <see langword="null" />. <see cref="ResponseType" />
+    ///     is then the item type.
+    /// </summary>
+    public ITypeSymbol? StreamResponseType { get; set; }
+
     public ReturnShape ReturnShape { get; set; }
 
     /// <summary>Whether the handler's result type differs from <see cref="ResponseType" /> in nullability only (KRX017).</summary>
@@ -92,6 +104,9 @@ internal static class HandlerAnalysis
     public const string HandleName = "Handle";
     public const string HandleAsyncName = "HandleAsync";
     public const string InvokerName = "InvokeAsync";
+
+    /// <summary>The invoker that returns the <c>Kesult</c> of a stream handler, without enumerating it.</summary>
+    public const string ResultInvokerName = "InvokeResultAsync";
 
     /// <summary>
     ///     The diagnostic of <c>[Experimental]</c> on the members Keryx generates into a handler class: they are for a host's generated code
@@ -125,6 +140,9 @@ internal static class HandlerAnalysis
     ///     <see cref="ReservedMemberPrefix" />.
     /// </summary>
     public const string StaticEntryName = ReservedMemberPrefix + InvokerName;
+
+    /// <summary>The static entry beside <see cref="ResultInvokerName" />.</summary>
+    public const string ResultStaticEntryName = ReservedMemberPrefix + ResultInvokerName;
 
     /// <summary>
     ///     Whether a method is a handler candidate (ADR 0001, Which methods are handler candidates). Every other method is ignored.
@@ -418,7 +436,7 @@ internal static class HandlerAnalysis
             AddHostOnly(message.Locations.FirstOrDefault() ?? signature.Method.Locations.FirstOrDefault(), message.Type, $"the handler '{methodName}' takes it and {Reason}");
         }
 
-        if (signature.ResponseType is { } response && TypeAccessibility.Of(response) == AccessLevel.Restricted)
+        if (( signature.StreamResponseType ?? signature.ResponseType ) is { } response && TypeAccessibility.Of(response) == AccessLevel.Restricted)
         {
             AddHostOnly(ReturnTypeLocation(signature.Method) ?? signature.Method.Locations.FirstOrDefault(), response, $"the handler '{methodName}' responds with it and {Reason}");
         }
@@ -1428,6 +1446,7 @@ internal static class HandlerAnalysis
 
         signature.Kind = messageType.IsStream ? HandlerKind.Stream : HandlerKind.Request;
         signature.ResponseType = messageType.IsStream ? messageType.ItemType : messageType.ResponseType;
+        signature.StreamResponseType = messageType.IsStream ? symbols.AsKesult(messageType.ResponseType) : null;
         if (!messageType.IsConcrete)
         {
             // An abstract or closed request type is a base of sealed request types and is never dispatched: each sealed case has its own
@@ -1527,6 +1546,12 @@ internal static class HandlerAnalysis
 
     private static void AnalyzeStreamReturn(HandlerSignature signature, KeryxSymbols symbols, IssueCollector issues, string methodName, string requestName)
     {
+        if (signature.StreamResponseType is { } streamResponse)
+        {
+            AnalyzeStreamResponseReturn(signature, streamResponse, symbols, issues, methodName, requestName);
+            return;
+        }
+
         var method = signature.Method;
         var item = signature.ResponseType!;
         if (KeryxSymbols.Is(method.ReturnType, symbols.AsyncEnumerableOfT) && SymbolEqualityComparer.Default.Equals(TypeArgument(method.ReturnType), item))
@@ -1542,6 +1567,47 @@ internal static class HandlerAnalysis
             methodName,
             $"returns '{ReturnTypeText(method)}', but a handler of stream request '{requestName}' returns IAsyncEnumerable<{item.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)}>"
         );
+    }
+
+    /// <summary>
+    ///     The return of a stream request that responds with a <c>Kesult</c>: that type, directly or as a task.
+    /// </summary>
+    private static void AnalyzeStreamResponseReturn(
+        HandlerSignature signature,
+        ITypeSymbol response,
+        KeryxSymbols symbols,
+        IssueCollector issues,
+        string methodName,
+        string requestName
+    )
+    {
+        var returnType = signature.Method.ReturnType;
+        ITypeSymbol? result = null;
+        if (SymbolEqualityComparer.Default.Equals(returnType, response))
+        {
+            signature.ReturnShape = ReturnShape.StreamResponse;
+            result = returnType;
+        }
+        else if (( KeryxSymbols.Is(returnType, symbols.ValueTaskOfT) || KeryxSymbols.Is(returnType, symbols.TaskOfT) )
+              && SymbolEqualityComparer.Default.Equals(TypeArgument(returnType), response))
+        {
+            signature.ReturnShape = ReturnShape.AwaitedStreamResponse;
+            result = TypeArgument(returnType);
+        }
+
+        if (result is null)
+        {
+            var responseName = response.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+            AddReturnTypeIssue(
+                signature,
+                issues,
+                methodName,
+                $"returns '{ReturnTypeText(signature.Method)}', but a handler of stream request '{requestName}' returns ValueTask<{responseName}>, Task<{responseName}> or {responseName}"
+            );
+            return;
+        }
+
+        CheckNullability(signature, result, response, issues, methodName, requestName);
     }
 
     private static void AnalyzeNotificationReturn(HandlerSignature signature, KeryxSymbols symbols, IssueCollector issues, string methodName)
@@ -1561,9 +1627,19 @@ internal static class HandlerAnalysis
         }
     }
 
-    private static void CheckNullability(HandlerSignature signature, ITypeSymbol result, IssueCollector issues, string methodName, string requestName)
+    private static void CheckNullability(HandlerSignature signature, ITypeSymbol result, IssueCollector issues, string methodName, string requestName) =>
+        CheckNullability(signature, result, signature.ResponseType!, issues, methodName, requestName);
+
+    private static void CheckNullability(
+        HandlerSignature signature,
+        ITypeSymbol result,
+        ITypeSymbol expected,
+        IssueCollector issues,
+        string methodName,
+        string requestName
+    )
     {
-        if (!DiffersInNullabilityOnly(result, signature.ResponseType!))
+        if (!DiffersInNullabilityOnly(result, expected))
         {
             return;
         }
@@ -1575,7 +1651,7 @@ internal static class HandlerAnalysis
             methodName,
             result.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier)),
             requestName,
-            signature.ResponseType!.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier))
+            expected.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier))
         );
     }
 

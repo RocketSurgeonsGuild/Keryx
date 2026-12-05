@@ -64,7 +64,7 @@ public class InstanceHandlerRuntimeTests : HostTest
 
         public static partial class Count
         {
-            public sealed record Query(int Times) : IStreamRequest<int>;
+            public sealed record Query(int Times) : IRequest<IAsyncEnumerable<int>>;
 
             public sealed partial class Handler(Stamp stamp)
             {
@@ -230,7 +230,7 @@ public class InstanceHandlerRuntimeTests : HostTest
         /// <summary>A stream handler whose constructor throws on its first call in the process.</summary>
         public static partial class Trickle
         {
-            public sealed record Query : IStreamRequest<int>;
+            public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
             public sealed partial class Handler
             {
@@ -873,7 +873,7 @@ public class InstanceHandlerRuntimeTests : HostTest
 
         public static partial class Count
         {
-            public sealed record Query : IStreamRequest<int>;
+            public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
             public sealed partial class Handler(Stamp stamp)
             {
@@ -949,8 +949,8 @@ public class InstanceHandlerRuntimeTests : HostTest
             [
                 await mediator.Send((IRequest<int>)Create(lib, "Lib.Fetch+Query"), cancellationToken),
                 await mediator.Send((IRequest<int>)Create(lib, "Lib.Fetch+Query"), cancellationToken),
-                await Single(mediator.Stream((IStreamRequest<int>)Create(lib, "Lib.Count+Query"), cancellationToken)),
-                await Single(mediator.Stream((IStreamRequest<int>)Create(lib, "Lib.Count+Query"), cancellationToken)),
+                await Single(mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(lib, "Lib.Count+Query"), cancellationToken)),
+                await Single(mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(lib, "Lib.Count+Query"), cancellationToken)),
                 .. fetched,
                 await mediator.Send((IRequest<int>)Create(lib, "Lib.Version+Query"), cancellationToken),
             ];

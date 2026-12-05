@@ -68,6 +68,7 @@ public sealed class HandlerGenerator : IIncrementalGenerator
                 {
                     production.AddSource(model.HintName, source);
                 }
+
             }
         );
 

@@ -43,7 +43,7 @@ public class DerivedMessageConstraintTests : HostTest
         }
 
         public interface ICommand<TResponse> : IRequest<TResponse> { }
-        public interface IListing<TItem> : IStreamRequest<TItem> { }
+        public interface IListing<TItem> : IRequest<IAsyncEnumerable<TItem>> { }
         public interface IDomainEvent : INotification { }
 
         /// <summary>One method per kind, each constrained through the derived interface only.</summary>
@@ -94,7 +94,7 @@ public class DerivedMessageConstraintTests : HostTest
             }
         }
 
-        public sealed record Plain(int Count) : IStreamRequest<string>;
+        public sealed record Plain(int Count) : IRequest<IAsyncEnumerable<string>>;
         public static partial class PlainHandler
         {
             private static async IAsyncEnumerable<string> Handle(Plain request)
@@ -164,9 +164,9 @@ public class DerivedMessageConstraintTests : HostTest
         await Assert.That(await mediator.Send((IRequest<int>)Create(host, "Sample.Query", 3), cancellationToken)).IsEqualTo(3);
         await Assert.That(Log()).IsEmpty();
 
-        await Assert.That(await CollectAsync(mediator.Stream((IStreamRequest<string>)Create(host, "Sample.Listing", 1), cancellationToken))).IsEquivalentTo(["listed"]);
+        await Assert.That(await CollectAsync(mediator.Stream((IRequest<IAsyncEnumerable<string>>)Create(host, "Sample.Listing", 1), cancellationToken))).IsEquivalentTo(["listed"]);
         await Assert.That(Log()).IsEquivalentTo(["listing Listing"]);
-        await Assert.That(await CollectAsync(mediator.Stream((IStreamRequest<string>)Create(host, "Sample.Plain", 1), cancellationToken))).IsEquivalentTo(["plain"]);
+        await Assert.That(await CollectAsync(mediator.Stream((IRequest<IAsyncEnumerable<string>>)Create(host, "Sample.Plain", 1), cancellationToken))).IsEquivalentTo(["plain"]);
         await Assert.That(Log()).IsEmpty();
 
         await mediator.Publish((INotification)Create(host, "Sample.Placed", "p"), cancellationToken);

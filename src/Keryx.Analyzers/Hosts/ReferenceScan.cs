@@ -82,7 +82,7 @@ internal static class ReferenceScan
                     .FromAssemblies()
                     .DependenciesFromAssemblyOf(marker)
                     .NotFromAssembly(compilation.Assembly)
-                    .GetTypes(f => f.AssignableToAny(symbols.RequestOfT.ConstructUnboundGenericType(), symbols.StreamRequest.ConstructUnboundGenericType(), symbols.Notification)
+                    .GetTypes(f => f.AssignableToAny(symbols.RequestOfT.ConstructUnboundGenericType(), symbols.Notification)
                                     .NotInfoOf(TypeInfoFilter.Abstract))
             )
         );

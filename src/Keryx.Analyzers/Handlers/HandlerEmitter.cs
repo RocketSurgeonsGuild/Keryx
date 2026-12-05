@@ -221,7 +221,8 @@ internal static class HandlerEmitter
             writer,
             model,
             $"{memberAccess}{( model.StaticInvoker ? " static" : "" )} {InvokerReturnType(model)} {HandlerAnalysis.InvokerName}({model.MessageType} {MessageName(model)}, {CancellationToken} cancellationToken)",
-            Invocation(model, "")
+            Invocation(model, ""),
+            marker
         );
     }
 
@@ -261,7 +262,8 @@ internal static class HandlerEmitter
             writer,
             model,
             $"{memberAccess} {InvokerReturnType(model)} {HandlerAnalysis.InvokerName}({model.MessageType} {MessageName(model)}, {CancellationToken} cancellationToken)",
-            Invocation(model, "this.")
+            Invocation(model, "this."),
+            marker
         );
         writer.Close();
     }
@@ -315,7 +317,8 @@ internal static class HandlerEmitter
             writer,
             model,
             $"internal static {InvokerReturnType(model)} {HandlerAnalysis.StaticEntryName}({model.MessageType} {MessageName(model)}{parameters}, {CancellationToken} cancellationToken)",
-            Invocation(model, "")
+            Invocation(model, ""),
+            marker
         );
     }
 
@@ -383,11 +386,14 @@ internal static class HandlerEmitter
     ///     An invoker (<c>InvokeAsync</c> or the static entry): the call of the handler method with the return adaptation of its shape (ADR
     ///     0001, Handlers, return adaptation).
     /// </summary>
-    private static void WriteInvoker(CodeWriter writer, HandlerModel model, string declaration, string invocation)
+    private static void WriteInvoker(CodeWriter writer, HandlerModel model, string declaration, string invocation, string? marker)
     {
         var result = model.NullabilityDiffers ? invocation + "!" : invocation;
         switch (model.ReturnShape)
         {
+            case ReturnShape.StreamResponse or ReturnShape.AwaitedStreamResponse:
+                WriteKesultInvokers(writer, model, declaration, invocation, marker);
+                break;
             case ReturnShape.Void:
                 writer.Line(declaration);
                 writer.Open();
@@ -408,6 +414,56 @@ internal static class HandlerEmitter
                 writer.Arrow(declaration, $"new {ValueTask}({invocation})");
                 break;
         }
+    }
+
+    /// <summary>The expression that throws for a response that holds no stream, from the local <c>__response</c>.</summary>
+    public static string Unavailable(string responseType) => $"throw new global::Keryx.KeryxStreamUnavailableException(typeof({responseType}), __response.Value)";
+
+    /// <summary>
+    ///     The two invokers of a stream request that responds with a <c>Kesult</c>. <c>InvokeAsync</c> is an <c>async</c> iterator that calls
+    ///     the handler when the stream is enumerated, yields the items of a success and throws for a failure. <c>InvokeResultAsync</c>
+    ///     returns the <c>Kesult</c> itself.
+    /// </summary>
+    private static void WriteKesultInvokers(CodeWriter writer, HandlerModel model, string declaration, string invocation, string? marker)
+    {
+        const string tokenParameter = CancellationToken + " cancellationToken)";
+        var itemsType = InvokerReturnType(model);
+        var at = declaration.IndexOf(itemsType, StringComparison.Ordinal);
+        var awaited = model.ReturnShape == ReturnShape.AwaitedStreamResponse;
+        var forgiving = model.NullabilityDiffers ? "!" : "";
+        var response = awaited ? $"await {invocation}.ConfigureAwait(false)" : invocation;
+
+        writer.Line(
+            declaration.Insert(at, "async ")
+                       .Replace(", " + tokenParameter, ", [global::System.Runtime.CompilerServices.EnumeratorCancellationAttribute] " + tokenParameter)
+        );
+        writer.Open();
+        writer.Line($"var __response = {response}{forgiving};");
+        writer.Line("var __stream = __response.Value switch");
+        writer.Line("{");
+        writer.Line($"    {itemsType} __value => __value,");
+        foreach (var arm in model.ThrowArms)
+        {
+            writer.Line($"    {arm},");
+        }
+
+        writer.Line($"    _ => {Unavailable(TypeOfOperand(model.StreamResponseType!))},");
+        writer.Line("};");
+        writer.Line("await foreach (var __item in global::System.Threading.Tasks.TaskAsyncEnumerableExtensions.ConfigureAwait(__stream, false).WithCancellation(cancellationToken))");
+        writer.Open();
+        writer.Line("yield return __item;");
+        writer.Close();
+        writer.Close();
+
+        var resultType = $"{ValueTask}<{model.StreamResponseType}>";
+        var result = declaration.Remove(at, itemsType.Length)
+                                .Insert(at, ( awaited ? "async " : "" ) + resultType)
+                                .Replace(HandlerAnalysis.InvokerName + "(", HandlerAnalysis.ResultInvokerName + "(");
+        writer.Member();
+        writer.Documentation("<summary>Runs the handler only and returns its result. No behaviors run.</summary>");
+        writer.Line(CodeWriter.GeneratedCodeAttribute);
+        Marker(writer, marker);
+        writer.Arrow(result, awaited ? $"( {response} ){forgiving}" : $"new {resultType}({invocation}{forgiving})");
     }
 
     private static string InvokerReturnType(HandlerModel model) =>

@@ -14,8 +14,8 @@ public sealed record YieldPing8(int Value) : IRequest<int>;
 public sealed record YieldUnitValueTask(int Value) : IRequest;
 public sealed record YieldUnitTask(int Value) : IRequest;
 
-public sealed record Count0(int Count) : IStreamRequest<int>;
-public sealed record Count3(int Count) : IStreamRequest<int>;
+public sealed record Count0(int Count) : IRequest<IAsyncEnumerable<int>>;
+public sealed record Count3(int Count) : IRequest<IAsyncEnumerable<int>>;
 
 public sealed record Pinged1(int Value) : INotification;
 public sealed record Pinged5(int Value) : INotification;

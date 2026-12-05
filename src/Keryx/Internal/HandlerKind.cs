@@ -14,7 +14,7 @@ public enum HandlerKind
     Request,
 
     /// <summary>
-    ///     A stream request (<see cref="IStreamRequest{TItem}" />).
+    ///     A stream request: a request whose response is <see cref="IAsyncEnumerable{T}" />, or a <c>Kesult</c> of one.
     /// </summary>
     Stream,
 

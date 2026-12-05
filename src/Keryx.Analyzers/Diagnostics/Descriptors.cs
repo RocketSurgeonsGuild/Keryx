@@ -136,7 +136,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A request implements exactly one closing of IRequest<> or IStreamRequest<>, never both, and never together with INotification. Dispatch reinterprets the response type, which is only safe with one closing.",
+        description: "A request implements exactly one closing of IRequest<>, or IRequest, never together with INotification. Dispatch reinterprets the response type, which is only safe with one closing.",
         helpLinkUri: HelpLinkBase + "krx011"
     );
 
@@ -247,6 +247,39 @@ internal static class Descriptors
         isEnabledByDefault: true,
         description: "ISender.Send and ISender.Stream take the request as an interface, which boxes a struct. The host's generated KeryxMediator has a typed overload per request that does not.",
         helpLinkUri: HelpLinkBase + "krx021"
+    );
+
+    public static readonly DiagnosticDescriptor StreamRequestSent = new(
+        "KRX044",
+        "Stream request is sent with Send",
+        "'{0}' is a stream request, whose response '{1}' is a stream; send it with Stream",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "A request whose response is IAsyncEnumerable<T>, or a Kesult of one, is a stream request. A host dispatches it only from Stream, so Send throws KeryxHandlerNotFoundException.",
+        helpLinkUri: HelpLinkBase + "krx044"
+    );
+
+    public static readonly DiagnosticDescriptor InvalidStreamException = new(
+        "KRX045",
+        "Stream exception mapping cannot be thrown",
+        "'{0}' cannot be thrown for the stream case '{1}': {2}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "A Kesult stream throws a mapped exception with the failure value, so the exception type is a concrete exception with an accessible constructor that takes that value.",
+        helpLinkUri: HelpLinkBase + "krx045"
+    );
+
+    public static readonly DiagnosticDescriptor UnusedStreamException = new(
+        "KRX046",
+        "Stream exception mapping has no effect",
+        "The stream exception mapping on '{0}' has no effect: {1}",
+        Category,
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: "A [StreamException<TException>] mapping applies to a failure type of a request that responds with a Kesult stream.",
+        helpLinkUri: HelpLinkBase + "krx046"
     );
 
     public static readonly DiagnosticDescriptor LanguageVersionTooLow = new(

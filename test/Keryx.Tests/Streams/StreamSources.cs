@@ -70,7 +70,7 @@ internal static class StreamSources
         public static class NAME
         {
             public static async IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, [EnumeratorCancellation] CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>CONSTRAINTS
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>CONSTRAINTS
                 where TNext : struct, IStreamNext<TItem>
             {
                 Log.Write("NAME>");
@@ -103,7 +103,7 @@ internal static class StreamSources
     {
         var attributes = string.Concat(behaviors.Select(static b => $"    [Behavior(typeof({b}))]\n"));
         return $$"""
-                 public sealed record {{name}}(int Count) : IStreamRequest<int>;
+                 public sealed record {{name}}(int Count) : IRequest<IAsyncEnumerable<int>>;
                  public static partial class {{name}}Handler
                  {
                  {{attributes}}    private static IAsyncEnumerable<int> Handle({{name}} request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);

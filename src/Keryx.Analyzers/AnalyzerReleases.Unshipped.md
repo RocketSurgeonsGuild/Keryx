@@ -44,3 +44,6 @@ KRX040  | Keryx    | Warning  | HandlerAnalyzer, [HandlerOrder] on a method that
 KRX041  | Keryx    | Warning  | MessageTypeAnalyzer, [PublishStrategy] on a type that is not a notification
 KRX042  | Keryx    | Warning  | BehaviorAnalyzer, [Behavior] or [GlobalBehavior] where it has no effect, including [Behavior] on a notification handler method
 KRX043  | Keryx    | Warning  | HostOnlyAttributeAnalyzer, [assembly: ExcludeHandler] or [assembly: ExcludeBehavior] outside a host
+KRX044  | Keryx    | Error    | StreamSendAnalyzer, stream request (a response that is IAsyncEnumerable<> or a Kesult of one) sent with Send
+KRX045  | Keryx    | Error    | StreamExceptionAnalyzer, mapped stream exception that is not a concrete exception with an accessible constructor taking the case value, or a failure type mapped twice
+KRX046  | Keryx    | Warning  | StreamExceptionAnalyzer, stream exception mapping with no effect

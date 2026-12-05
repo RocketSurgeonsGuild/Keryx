@@ -91,6 +91,9 @@ namespace Keryx.Analyzers.Hosts;
 ///     The number of an <paramref name="AccessorType" /> handler's accessor class (<c>__HandlerAccess{n}</c>), assigned by the composition
 ///     over those handler classes in ordinal order (<see cref="HostComposition.AccessedHandlers" />); -1 until then and for any other handler.
 /// </param>
+/// <remarks>
+///     <c>ResultType</c> is the <c>Kesult</c> a stream request responds with, fully qualified, else <see langword="null" />.
+/// </remarks>
 internal sealed record HostHandlerModel(
     string HandlerClass,
     HandlerKind Kind,
@@ -114,7 +117,8 @@ internal sealed record HostHandlerModel(
     bool Disposable = false,
     bool AsyncDisposable = false,
     string? AccessorType = null,
-    int AccessorIndex = -1
+    int AccessorIndex = -1,
+    string? ResultType = null
 )
 {
     /// <summary>

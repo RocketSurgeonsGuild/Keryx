@@ -57,6 +57,11 @@ internal sealed record ParameterModel(string Name, string Type, ParameterRole Ro
 /// <param name="ConstructorParameters">
 ///     For an instance handler, the parameters of the constructor Keryx calls, which the manifest lists (<c>KeryxHandler.Services</c>).
 /// </param>
+/// <param name="StreamResponseType">
+///     For a stream request that responds with a <c>Kesult</c>, that type, fully qualified; <paramref name="ResponseType" /> is then the
+///     item type. Otherwise <see langword="null" />.
+/// </param>
+/// <param name="ThrowArms">With <paramref name="StreamResponseType" />, the switch arms that throw for its failures.</param>
 internal sealed record HandlerModel(
     string HintName,
     string? Namespace,
@@ -76,7 +81,9 @@ internal sealed record HandlerModel(
     AccessLevel SignatureAccess,
     bool Instance = false,
     AccessLevel ConstructorAccess = AccessLevel.Public,
-    EquatableArray<ParameterModel> ConstructorParameters = default
+    EquatableArray<ParameterModel> ConstructorParameters = default,
+    string? StreamResponseType = null,
+    EquatableArray<string> ThrowArms = default
 )
 {
     /// <summary>

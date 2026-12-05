@@ -18,4 +18,5 @@ internal static class WellKnownTypeNames
     ///     Compared by name, not resolved: the attribute can come from any version of <c>Microsoft.Extensions.DependencyInjection.Abstractions</c>.
     /// </summary>
     public const string FromKeyedServicesAttribute = "Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute";
+    public const string Exception = "System.Exception";
 }

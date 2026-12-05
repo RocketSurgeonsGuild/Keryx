@@ -44,6 +44,7 @@ internal static class HandlerModelFactory
 
         var handlerClass = method.ContainingType;
         var signatureAccess = TypeAccessibility.Min(TypeAccessibility.Of(messageParameter.Type), TypeAccessibility.Of(signature.ResponseType));
+        signatureAccess = TypeAccessibility.Min(signatureAccess, TypeAccessibility.Of(signature.StreamResponseType));
         var parameters = ImmutableArray.CreateBuilder<ParameterModel>(signature.Parameters.Count);
         foreach (var (parameter, role) in signature.Parameters)
         {
@@ -112,7 +113,11 @@ internal static class HandlerModelFactory
             signatureAccess,
             !method.IsStatic,
             constructorAccess,
-            constructorParameters.ToImmutable()
+            constructorParameters.ToImmutable(),
+            signature.StreamResponseType is { } streamResponse ? CSharpText.Type(streamResponse) : null,
+            signature.StreamResponseType is INamedTypeSymbol kesult
+                ? KesultStreams.ThrowArms(messageParameter.Type, kesult, HandlerEmitter.Unavailable(CSharpText.TypeOf(kesult)), symbols)
+                : ImmutableArray<string>.Empty
         );
     }
 

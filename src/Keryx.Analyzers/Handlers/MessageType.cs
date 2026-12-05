@@ -32,10 +32,13 @@ internal readonly struct MessageType
 
     public ITypeSymbol Type { get; }
 
-    /// <summary>The number of distinct request interfaces: the <c>IRequest&lt;&gt;</c> closings, and the non-generic <c>IRequest</c>.</summary>
+    /// <summary>
+    ///     The number of distinct request interfaces that are not streams: the <c>IRequest&lt;&gt;</c> closings, and the non-generic
+    ///     <c>IRequest</c>.
+    /// </summary>
     public int RequestClosings { get; }
 
-    /// <summary>The number of distinct <c>IStreamRequest&lt;&gt;</c> closings.</summary>
+    /// <summary>The number of distinct <c>IRequest&lt;&gt;</c> closings whose response is a stream (<see cref="StreamItem" />).</summary>
     public int StreamClosings { get; }
 
     /// <summary>Whether the type is or implements <c>INotification</c>.</summary>
@@ -47,20 +50,23 @@ internal readonly struct MessageType
     /// </summary>
     public bool HasNoResponse { get; }
 
-    /// <summary>The <c>TResponse</c> of the only <c>IRequest&lt;&gt;</c> closing; <see langword="null" /> for a request with no response.</summary>
+    /// <summary>
+    ///     The <c>TResponse</c> of the only <c>IRequest&lt;&gt;</c> closing, of a request or a stream request; <see langword="null" /> for a
+    ///     request with no response.
+    /// </summary>
     public ITypeSymbol? ResponseType { get; }
 
-    /// <summary>The <c>TItem</c> of the only <c>IStreamRequest&lt;&gt;</c> closing.</summary>
+    /// <summary>The item type of a stream request's response.</summary>
     public ITypeSymbol? ItemType { get; }
 
     /// <summary>
-    ///     Whether the type takes part in Keryx at all: it is or implements a request, stream request or notification interface.
+    ///     Whether the type takes part in Keryx at all: it is or implements a request or notification interface.
     /// </summary>
     public bool IsMessage => RequestClosings + StreamClosings > 0 || IsNotification;
 
     /// <summary>
-    ///     Whether the type implements more than one closing of <c>IRequest&lt;&gt;</c>/<c>IStreamRequest&lt;&gt;</c>, <c>IRequest</c> and a
-    ///     closing of <c>IRequest&lt;&gt;</c>, both kinds, or a request interface and <c>INotification</c> (KRX011).
+    ///     Whether the type implements more than one closing of <c>IRequest&lt;&gt;</c>, <c>IRequest</c> and a closing of
+    ///     <c>IRequest&lt;&gt;</c>, or a request interface and <c>INotification</c> (KRX011).
     /// </summary>
     public bool IsConflicting => RequestClosings + StreamClosings > 1 || ( RequestClosings + StreamClosings > 0 && IsNotification );
 
@@ -139,6 +145,7 @@ internal readonly struct MessageType
     {
         var requestClosings = new List<ITypeSymbol>();
         var streamClosings = new List<ITypeSymbol>();
+        var items = new List<ITypeSymbol>(1);
         var isNotification = SymbolEqualityComparer.Default.Equals(type, symbols.Notification);
         var plainRequest = false;
 
@@ -146,11 +153,15 @@ internal readonly struct MessageType
         {
             if (SymbolEqualityComparer.Default.Equals(@interface.OriginalDefinition, symbols.RequestOfT))
             {
-                AddDistinct(requestClosings, @interface.TypeArguments[0]);
-            }
-            else if (SymbolEqualityComparer.Default.Equals(@interface.OriginalDefinition, symbols.StreamRequest))
-            {
-                AddDistinct(streamClosings, @interface.TypeArguments[0]);
+                var response = @interface.TypeArguments[0];
+                if (StreamItem(response, symbols) is not { } item)
+                {
+                    AddDistinct(requestClosings, response);
+                    continue;
+                }
+
+                AddDistinct(streamClosings, response);
+                items.Add(item);
             }
             else if (SymbolEqualityComparer.Default.Equals(@interface, symbols.Request))
             {
@@ -162,14 +173,18 @@ internal readonly struct MessageType
             }
         }
 
+        var streamCount = streamClosings.Count;
+        var onlyResponse = plainRequest || requestClosings.Count + streamClosings.Count != 1
+            ? null
+            : requestClosings.Count == 1 ? requestClosings[0] : streamClosings[0];
         return new(
             type,
             requestClosings.Count + ( plainRequest ? 1 : 0 ),
-            streamClosings.Count,
+            streamCount,
             isNotification,
-            plainRequest && requestClosings.Count == 0,
-            requestClosings.Count == 1 && !plainRequest ? requestClosings[0] : null,
-            streamClosings.Count == 1 ? streamClosings[0] : null
+            plainRequest && requestClosings.Count == 0 && streamClosings.Count == 0,
+            onlyResponse,
+            streamCount == 1 ? items[0] : null
         );
 
         static void AddDistinct(List<ITypeSymbol> list, ITypeSymbol type)
@@ -179,6 +194,16 @@ internal readonly struct MessageType
                 list.Add(type);
             }
         }
+    }
+
+    /// <summary>
+    ///     The item type a response streams: <c>T</c> when it is <c>IAsyncEnumerable&lt;T&gt;</c>, or a <c>Kesult</c> whose success type is.
+    ///     <see langword="null" /> for a response that is not a stream.
+    /// </summary>
+    public static ITypeSymbol? StreamItem(ITypeSymbol response, KeryxSymbols symbols)
+    {
+        var success = symbols.AsKesult(response) is { } kesult ? kesult.TypeArguments[0] : response;
+        return KeryxSymbols.Is(success, symbols.AsyncEnumerableOfT) ? ( (INamedTypeSymbol)success ).TypeArguments[0] : null;
     }
 
     /// <summary>

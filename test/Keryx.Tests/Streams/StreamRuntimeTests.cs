@@ -26,7 +26,7 @@ public class StreamRuntimeTests : HostTest
         var shared = host.GetType("Sample.Shared", throwOnError: true)!.GetField("Items")!.GetValue(null);
 
         await Assert.That(StreamTyped<int>(Mediator(host, scope), Create(host, "Sample.Plain"), cancellationToken)).IsSameReferenceAs(shared);
-        await Assert.That(Sender(scope).Stream((IStreamRequest<int>)Create(host, "Sample.Plain"), cancellationToken)).IsSameReferenceAs(shared);
+        await Assert.That(Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Plain"), cancellationToken)).IsSameReferenceAs(shared);
     }
 
     [Test]
@@ -52,7 +52,7 @@ public class StreamRuntimeTests : HostTest
         await using var owner = provider;
         await using var scope = provider.CreateAsyncScope();
 
-        var (items, error) = await ConsumeAsync(Sender(scope).Stream((IStreamRequest<int>)Create(host, "Sample.Wraps", 3), cancellationToken), cancellationToken, take: 1);
+        var (items, error) = await ConsumeAsync(Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Wraps", 3), cancellationToken), cancellationToken, take: 1);
 
         await Assert.That(error).IsNull();
         await Assert.That(Text(items)).IsEqualTo("1");
@@ -70,7 +70,7 @@ public class StreamRuntimeTests : HostTest
         await using var scope = provider.CreateAsyncScope();
         SetControl(host, throwAt);
 
-        var (items, error) = await ConsumeAsync(Sender(scope).Stream((IStreamRequest<int>)Create(host, "Sample.Wraps", 3), cancellationToken), cancellationToken);
+        var (items, error) = await ConsumeAsync(Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Wraps", 3), cancellationToken), cancellationToken);
 
         await Assert.That(error).IsTypeOf<InvalidOperationException>();
         await Assert.That(error!.Message).IsEqualTo(throwAt);
@@ -87,12 +87,12 @@ public class StreamRuntimeTests : HostTest
         var sender = Sender(scope);
 
         // Map (outer) multiplies what Filter (inner) lets through: the even items.
-        var (Items, Error) = await ConsumeAsync(sender.Stream((IStreamRequest<int>)Create(host, "Sample.Mapped", 4), cancellationToken), cancellationToken);
+        var (Items, Error) = await ConsumeAsync(sender.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Mapped", 4), cancellationToken), cancellationToken);
         await Assert.That(Text(Items)).IsEqualTo("20,40");
         await Assert.That(TakeLog(host)).IsEquivalentTo(["handler>", "<handler"], CollectionOrdering.Matching);
 
         // Twice gets the rest of the pipeline twice from its link.
-        var retried = await ConsumeAsync(sender.Stream((IStreamRequest<int>)Create(host, "Sample.Retried", 2), cancellationToken), cancellationToken);
+        var retried = await ConsumeAsync(sender.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Retried", 2), cancellationToken), cancellationToken);
         await Assert.That(Text(retried.Items)).IsEqualTo("1,2,1,2");
         await Assert.That(TakeLog(host)).IsEquivalentTo(["handler>", "<handler", "handler>", "<handler"], CollectionOrdering.Matching);
 
@@ -110,7 +110,7 @@ public class StreamRuntimeTests : HostTest
         await using var scope = provider.CreateAsyncScope();
 
         // ThrowNow runs when WrapA gets its inner stream, on the first MoveNextAsync, not at the Stream call.
-        var stream = Sender(scope).Stream((IStreamRequest<int>)Create(host, "Sample.ThrowInside", 2), cancellationToken);
+        var stream = Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.ThrowInside", 2), cancellationToken);
         var (items, error) = await ConsumeAsync(stream, cancellationToken);
 
         await Assert.That(error).IsTypeOf<InvalidOperationException>();
@@ -127,7 +127,7 @@ public class StreamRuntimeTests : HostTest
         await using var scope = provider.CreateAsyncScope();
         var request = Create(host, "Sample.ThrowOutside", 2);
 
-        var generic = Throws(() => Sender(scope).Stream((IStreamRequest<int>)request, cancellationToken));
+        var generic = Throws(() => Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)request, cancellationToken));
         var typed = Throws(() => StreamTyped<int>(Mediator(host, scope), request, cancellationToken));
 
         await Assert.That(generic.Message).IsEqualTo("ThrowFirst");
@@ -150,7 +150,7 @@ public class StreamRuntimeTests : HostTest
         using var streamSource = new CancellationTokenSource();
         using var enumerationSource = new CancellationTokenSource();
 
-        var stream = Sender(scope).Stream((IStreamRequest<int>)Create(host, "Sample.Wraps", 3), streamToken ? streamSource.Token : default);
+        var stream = Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Wraps", 3), streamToken ? streamSource.Token : default);
         var (items, error) = await ConsumeAsync(
             stream,
             enumerationToken ? enumerationSource.Token : default,
@@ -180,10 +180,10 @@ public class StreamRuntimeTests : HostTest
 
         var ticks = Create(host, "Sample.Ticks", 2);
         await Assert.That(Text(( await ConsumeAsync(StreamTyped<int>(mediator, ticks, cancellationToken), cancellationToken) ).Items)).IsEqualTo("1,2");
-        await Assert.That(Text(( await ConsumeAsync(Sender(scope).Stream((IStreamRequest<int>)ticks, cancellationToken), cancellationToken) ).Items)).IsEqualTo("1,2");
+        await Assert.That(Text(( await ConsumeAsync(Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)ticks, cancellationToken), cancellationToken) ).Items)).IsEqualTo("1,2");
         _ = TakeLog(host);
 
-        var (Items, Error) = await ConsumeAsync(Sender(scope).Stream((IStreamRequest<string>)Create(host, "Sample.Names"), cancellationToken), cancellationToken);
+        var (Items, Error) = await ConsumeAsync(Sender(scope).Stream((IRequest<IAsyncEnumerable<string>>)Create(host, "Sample.Names"), cancellationToken), cancellationToken);
         await Assert.That(Items).IsEquivalentTo(["a", "b"], CollectionOrdering.Matching);
         await Assert.That(TakeLog(host)).IsEquivalentTo(["WrapA>", "<WrapA"], CollectionOrdering.Matching);
 
@@ -192,8 +192,8 @@ public class StreamRuntimeTests : HostTest
         var square = Create(host, "Sample.Square", 5);
         await Assert.That(Text(( await ConsumeAsync(StreamTyped<int>(mediator, circle, cancellationToken), cancellationToken) ).Items)).IsEqualTo("1,2,3");
         await Assert.That(Text(( await ConsumeAsync(StreamTyped<int>(mediator, square, cancellationToken), cancellationToken) ).Items)).IsEqualTo("100");
-        await Assert.That(Text(( await ConsumeAsync(Sender(scope).Stream((IStreamRequest<int>)circle, cancellationToken), cancellationToken) ).Items)).IsEqualTo("1,2,3");
-        await Assert.That(Text(( await ConsumeAsync(Sender(scope).Stream((IStreamRequest<int>)square, cancellationToken), cancellationToken) ).Items)).IsEqualTo("100");
+        await Assert.That(Text(( await ConsumeAsync(Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)circle, cancellationToken), cancellationToken) ).Items)).IsEqualTo("1,2,3");
+        await Assert.That(Text(( await ConsumeAsync(Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)square, cancellationToken), cancellationToken) ).Items)).IsEqualTo("100");
     }
 
     [Test]
@@ -246,7 +246,7 @@ public class StreamRuntimeTests : HostTest
     }
 
     private static IAsyncEnumerable<int> Stream(Assembly host, AsyncServiceScope scope, bool typed, object request, CancellationToken cancellationToken) =>
-        typed ? StreamTyped<int>(Mediator(host, scope), request, cancellationToken) : Sender(scope).Stream((IStreamRequest<int>)request, cancellationToken);
+        typed ? StreamTyped<int>(Mediator(host, scope), request, cancellationToken) : Sender(scope).Stream((IRequest<IAsyncEnumerable<int>>)request, cancellationToken);
 
     private async Task<(Assembly Host, ServiceProvider Provider)> StartAsync(CancellationToken cancellationToken)
     {
@@ -350,20 +350,20 @@ public class StreamRuntimeTests : HostTest
             public static readonly IAsyncEnumerable<int> Items = Numbers.Range(2, default);
         }
 
-        public sealed record Plain : IStreamRequest<int>;
+        public sealed record Plain : IRequest<IAsyncEnumerable<int>>;
         public static partial class PlainHandler
         {
             private static IAsyncEnumerable<int> Handle(Plain request) => Shared.Items;
         }
 
-        public readonly record struct Ticks(int Count) : IStreamRequest<int>;
+        public readonly record struct Ticks(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class TicksHandler
         {
             [Behavior(typeof(WrapA))]
             private static IAsyncEnumerable<int> Handle(Ticks request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);
         }
 
-        public sealed record Names : IStreamRequest<string>;
+        public sealed record Names : IRequest<IAsyncEnumerable<string>>;
         public static partial class NamesHandler
         {
             [Behavior(typeof(WrapA))]
@@ -376,7 +376,7 @@ public class StreamRuntimeTests : HostTest
         }
 
         /// <summary>An abstract stream request base: each sealed case has its own handler, and it has none.</summary>
-        public abstract record Shape(int Count) : IStreamRequest<int>;
+        public abstract record Shape(int Count) : IRequest<IAsyncEnumerable<int>>;
 
         public sealed record Circle(int Count) : Shape(Count);
         public static partial class CircleHandler
@@ -403,5 +403,5 @@ public class StreamRuntimeTests : HostTest
       + Request("ThrowInside", "ThrowNow", "WrapA")
       + Request("ThrowOutside", "WrapA", "ThrowFirst");
 
-    private sealed record ForeignStream : IStreamRequest<int>;
+    private sealed record ForeignStream : IRequest<IAsyncEnumerable<int>>;
 }

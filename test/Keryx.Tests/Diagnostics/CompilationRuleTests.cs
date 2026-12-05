@@ -14,10 +14,10 @@ public class CompilationRuleTests : AnalyzerTest
 {
     [Test]
     [Arguments(false, "public sealed record Ping : IRequest<int>;")]
-    [Arguments(false, "public sealed record Ping : IStreamRequest<int>;")]
+    [Arguments(false, "public sealed record Ping : IRequest<IAsyncEnumerable<int>>;")]
     [Arguments(false, "public static partial class Outer { public sealed record Ping : IRequest; }")]
     [Arguments(true, "public sealed record Ping : IRequest<int>;")]
-    [Arguments(true, "public sealed record Ping : IStreamRequest<int>;")]
+    [Arguments(true, "public sealed record Ping : IRequest<IAsyncEnumerable<int>>;")]
     public async Task KRX001_Request_Without_Handler(bool host, string source, CancellationToken cancellationToken)
     {
         var diagnostics = await AnalyzeAsync<MissingHandlerAnalyzer>(source, cancellationToken, host: host);
@@ -118,7 +118,7 @@ public class CompilationRuleTests : AnalyzerTest
         var diagnostics = await AnalyzeAsync<StructRequestAnalyzer>(
             $$"""
             public readonly record struct Ping : IRequest<int>;
-            public readonly record struct Numbers : IStreamRequest<int>;
+            public readonly record struct Numbers : IRequest<IAsyncEnumerable<int>>;
             public static class Caller
             {
                 public static object Run(ISender sender, IMediator mediator) => {{call}};

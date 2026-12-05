@@ -30,7 +30,7 @@ public sealed class RequestBehaviorAttribute : Attribute;
 ///     <c>struct, IStreamNext&lt;TItem&gt;</c>, an optional <see cref="CancellationToken" /> and injected services, and returns
 ///     <c>IAsyncEnumerable&lt;TItem&gt;</c>. Written as an <see langword="async" /> iterator, it puts <c>[EnumeratorCancellation]</c> on its
 ///     token and passes that token to <see cref="IStreamNext{TItem}.InvokeAsync" />. It is fully open
-///     (<c>Handle&lt;TRequest, TItem, TNext&gt;</c> with <c>where TRequest : IStreamRequest&lt;TItem&gt;</c>) or fully closed. Any other
+///     (<c>Handle&lt;TRequest, TItem, TNext&gt;</c> with <c>where TRequest : IRequest&lt;IAsyncEnumerable&lt;TItem&gt;&gt;</c>) or fully closed. Any other
 ///     shape is KRX019.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class)]

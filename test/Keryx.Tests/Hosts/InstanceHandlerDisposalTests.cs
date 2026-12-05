@@ -122,7 +122,7 @@ public class InstanceHandlerDisposalTests : HostTest
 
         public static partial class Count
         {
-            public sealed record Query : IStreamRequest<int>;
+            public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
             public sealed partial class Handler(Stamp stamp) : IDisposable
             {

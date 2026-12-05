@@ -16,7 +16,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
     private const string Requests = """
         public sealed record Ping : IRequest<string>;
         public sealed record Count : IRequest<int>;
-        public sealed record Names : IStreamRequest<string>;
+        public sealed record Names : IRequest<IAsyncEnumerable<string>>;
         public sealed record Placed : INotification;
         public interface ICommand { }
         public interface IAudit { }
@@ -55,7 +55,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
 
               {{streamAttributes}}
               public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                  where TRequest : IStreamRequest<TItem>
+                  where TRequest : IRequest<IAsyncEnumerable<TItem>>
                   where TNext : struct, IStreamNext<TItem> =>
                   next.InvokeAsync(cancellationToken);
           }
@@ -165,7 +165,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             public static class Third
             {
                 public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> =>
                     next.InvokeAsync(cancellationToken);
             }
@@ -345,7 +345,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             public static class ValueItems
             {
                 public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TItem : struct
                     where TNext : struct, IStreamNext<TItem> =>
                     next.InvokeAsync(cancellationToken);
@@ -355,12 +355,12 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             public static class CommandItems
             {
                 public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem>, ICommand
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>, ICommand
                     where TNext : struct, IStreamNext<TItem> =>
                     next.InvokeAsync(cancellationToken);
             }
 
-            public sealed record Ticks : IStreamRequest<int>, ICommand;
+            public sealed record Ticks : IRequest<IAsyncEnumerable<int>>, ICommand;
 
             public static partial class NamesHandler
             {
@@ -453,7 +453,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             Requests
           + """
             public sealed record Find : IRequest<string?>;
-            public sealed record FindAll : IStreamRequest<string?>;
+            public sealed record FindAll : IRequest<IAsyncEnumerable<string?>>;
             public sealed record Maybe : IRequest<int?>;
             #nullable disable
             public sealed record Legacy : IRequest<string>;
@@ -469,7 +469,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
                     next.InvokeAsync(cancellationToken);
 
                 public static IAsyncEnumerable<TItem?> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem?>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem?>>
                     where TNext : struct, IStreamNext<TItem?> =>
                     next.InvokeAsync(cancellationToken);
             }
@@ -546,7 +546,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
         await Assert.That(Messages(diagnostics, "KRX009"))
                     .IsEquivalentTo(
                          [
-                             "Behavior 'Nullable' does not fit 'NamesHandler.Handle(Names)': 'Names' does not satisfy the constraint 'TRequest : IStreamRequest<string?>'",
+                             "Behavior 'Nullable' does not fit 'NamesHandler.Handle(Names)': 'Names' does not satisfy the constraint 'TRequest : IRequest<IAsyncEnumerable<string?>>'",
                              "Behavior 'Nullable' does not fit 'PingHandler.Handle(Ping)': 'Ping' does not satisfy the constraint 'TRequest : IRequest<string?>'",
                              "Behavior 'NullableNext' does not fit 'PingHandler.Handle(Ping)': its request behavior method's 'next' carries 'TResponse?', which is 'string?' for this target, but the target's response type is 'string'",
                              "Behavior 'NullableValue' does not fit 'CountHandler.Handle(Count)': its request behavior method's 'next' carries 'TResponse?', which is never the response type 'int'",
@@ -617,7 +617,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
         "has a 'next' constraint and a message type of different kinds: 'Names' is a stream message, but its 'next' is INext<TResponse>"
     )]
     [Arguments(
-        "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TResponse> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
+        "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<IAsyncEnumerable<TResponse>> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
         "has a 'next' constraint and a message type of different kinds: 'TRequest' is constrained to a stream message, but its 'next' is INext<TResponse>"
     )]
     [Arguments(
@@ -626,7 +626,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
     )]
     [Arguments(
         "[StreamBehavior] public static class X { public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TNext : struct, IStreamNext<TItem> => n.InvokeAsync(c); }",
-        "has an open message type parameter 'TRequest' without the stream message constraint; add 'where TRequest : IStreamRequest<TItem>'"
+        "has an open message type parameter 'TRequest' without the stream message constraint; add 'where TRequest : IRequest<IAsyncEnumerable<TItem>>'"
     )]
     [Arguments(
         "[NotificationBehavior] public static class X { public static ValueTask Handle<TNotification, TNext>(TNotification m, TNext n, CancellationToken c) where TNext : struct, INext => n.InvokeAsync(c); }",
@@ -639,7 +639,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
     )]
     [Arguments(
         "[StreamBehavior] public static class X { public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : ICommand where TNext : struct, IStreamNext<TItem> => n.InvokeAsync(c); }",
-        "has an open message type parameter 'TRequest' without the stream message constraint; add 'where TRequest : IStreamRequest<TItem>'"
+        "has an open message type parameter 'TRequest' without the stream message constraint; add 'where TRequest : IRequest<IAsyncEnumerable<TItem>>'"
     )]
     [Arguments(
         "[NotificationBehavior] public static class X { public static ValueTask Handle<TNotification, TNext>(TNotification m, TNext n, CancellationToken c) where TNotification : ICommand where TNext : struct, INext => n.InvokeAsync(c); }",
@@ -696,7 +696,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
                     await next.InvokeAsync(cancellationToken);
 
                 public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TNext next, TRequest request, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> =>
                     next.InvokeAsync(cancellationToken);
 
@@ -722,7 +722,7 @@ public class BehaviorAnalyzerTests : AnalyzerTest
             public static class ValueItems
             {
                 public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next)
-                    where TRequest : IStreamRequest<TItem>, ICommand
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>, ICommand
                     where TItem : struct
                     where TNext : struct, IStreamNext<TItem> =>
                     next.InvokeAsync(default);
