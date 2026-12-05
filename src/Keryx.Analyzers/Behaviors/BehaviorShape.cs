@@ -66,6 +66,12 @@ internal sealed record BehaviorMethod(
     ImmutableArray<BehaviorParameterRole> Roles
 )
 {
+    /// <summary>
+    ///     The response type parameter of an open stream method that names the response (<c>TRequest : IRequest&lt;TResponse&gt;</c>);
+    ///     otherwise <see langword="null" />.
+    /// </summary>
+    public ITypeParameterSymbol? StreamResponseParameter { get; init; }
+
     /// <summary>Whether the method is fully open (its message type is a type parameter).</summary>
     public bool IsOpen => Message is ITypeParameterSymbol;
 
@@ -320,7 +326,7 @@ internal static class BehaviorShapes
         kind switch
         {
             BehaviorKind.Request => response is null ? $"where {message} : IRequest" : $"where {message} : IRequest<{response}>",
-            BehaviorKind.Stream => $"where {message} : IStreamRequest<{response}>",
+            BehaviorKind.Stream => $"where {message} : IRequest<IAsyncEnumerable<{response}>>",
             _ => $"where {message} : INotification",
         };
 
@@ -539,6 +545,7 @@ internal static class BehaviorShapes
         var others = method.TypeParameters.Where(t => !SymbolEqualityComparer.Default.Equals(t, nextParameter)).ToList();
         ITypeSymbol? responseType;
         ITypeParameterSymbol? openResponse = null;
+        ITypeParameterSymbol? openStreamResponse = null;
         if (message.Type is ITypeParameterSymbol messageParameter)
         {
             // Fully open: the message and the response (or item) are type parameters of the method, and nothing else is. 'next' may carry
@@ -557,6 +564,15 @@ internal static class BehaviorShapes
 
                 others.Remove(responseParameter);
                 openResponse = responseParameter;
+            }
+
+            // A stream method that fits every stream request, Kesult streams included, names the response too:
+            // 'TRequest : IRequest<TResponse>'. Constrained 'TResponse : IAsyncEnumerable<TItem>', it fits plain streams only.
+            if (methodKind == BehaviorKind.Stream && StreamResponseParameterOf(messageParameter, openResponse, symbols) is { } streamResponse
+             && !SymbolEqualityComparer.Default.Equals(streamResponse, nextParameter))
+            {
+                others.Remove(streamResponse);
+                openStreamResponse = streamResponse;
             }
 
             if (others.Count > 0)
@@ -722,7 +738,7 @@ internal static class BehaviorShapes
             }
         }
 
-        return valid ? new(method, methodKind, nextParameter, message.Type, responseType, openResponse, roles.MoveToImmutable()) : null;
+        return valid ? new(method, methodKind, nextParameter, message.Type, responseType, openResponse, roles.MoveToImmutable()) { StreamResponseParameter = openStreamResponse } : null;
     }
 
     /// <summary>
@@ -737,19 +753,40 @@ internal static class BehaviorShapes
         {
             foreach (var candidate in constraint.AllInterfaces.Prepend(constraint as INamedTypeSymbol).OfType<INamedTypeSymbol>())
             {
-                var candidateKind = KeryxSymbols.Is(candidate, symbols.RequestOfT) || SymbolEqualityComparer.Default.Equals(candidate, symbols.Request) ? BehaviorKind.Request
-                    : KeryxSymbols.Is(candidate, symbols.StreamRequest) ? BehaviorKind.Stream
-                    : SymbolEqualityComparer.Default.Equals(candidate, symbols.Notification) ? BehaviorKind.Notification
-                    : (BehaviorKind?)null;
+                var carried = candidate.TypeArguments.IsEmpty ? null : candidate.TypeArguments[0];
+                BehaviorKind? candidateKind = null;
+                if (KeryxSymbols.Is(candidate, symbols.RequestOfT))
+                {
+                    // IRequest<IAsyncEnumerable<TItem>>, or IRequest<TResponse> of a stream method with 'TResponse : IAsyncEnumerable<TItem>',
+                    // is a stream request constraint, which carries the item.
+                    if (StreamItemOf(carried!, kind, response, symbols) is { } streamed)
+                    {
+                        candidateKind = BehaviorKind.Stream;
+                        carried = streamed;
+                    }
+                    else
+                    {
+                        candidateKind = BehaviorKind.Request;
+                    }
+                }
+                else if (SymbolEqualityComparer.Default.Equals(candidate, symbols.Request))
+                {
+                    candidateKind = BehaviorKind.Request;
+                }
+                else if (SymbolEqualityComparer.Default.Equals(candidate, symbols.Notification))
+                {
+                    candidateKind = BehaviorKind.Notification;
+                }
+
                 if (candidateKind is not { } found)
                 {
                     continue;
                 }
 
                 if (found == kind
-                 && ( candidate.TypeArguments.IsEmpty
+                 && ( carried is null
                         ? response is null
-                        : response is not null && SymbolEqualityComparer.Default.Equals(candidate.TypeArguments[0], response) ))
+                        : response is not null && SymbolEqualityComparer.Default.Equals(carried, response) ))
                 {
                     return null;
                 }
@@ -759,6 +796,58 @@ internal static class BehaviorShapes
         }
 
         return other ?? kind;
+    }
+
+    /// <summary>
+    ///     The item type a constraint's <c>IRequest&lt;&gt;</c> argument streams: <c>T</c> of <c>IAsyncEnumerable&lt;T&gt;</c>; for a stream
+    ///     method, also of a method type parameter constrained to it, and, for a method type parameter that is not the item itself and is not
+    ///     so constrained, the item <paramref name="next" /> carries. <see langword="null" /> when the argument is not a stream.
+    /// </summary>
+    private static ITypeSymbol? StreamItemOf(ITypeSymbol response, BehaviorKind kind, ITypeSymbol? next, KeryxSymbols symbols)
+    {
+        if (KeryxSymbols.Is(response, symbols.AsyncEnumerableOfT))
+        {
+            return ( (INamedTypeSymbol)response ).TypeArguments[0];
+        }
+
+        if (kind != BehaviorKind.Stream
+         || response is not ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } parameter
+         || SymbolEqualityComparer.Default.Equals(parameter, ResponseParameterOf(next)))
+        {
+            return null;
+        }
+
+        foreach (var constraint in parameter.ConstraintTypes)
+        {
+            if (KeryxSymbols.Is(constraint, symbols.AsyncEnumerableOfT))
+            {
+                return ( (INamedTypeSymbol)constraint ).TypeArguments[0];
+            }
+        }
+
+        return next;
+    }
+
+    /// <summary>
+    ///     The response type parameter of an open stream method written for every stream request: the <c>TResponse</c> of its message's
+    ///     <c>IRequest&lt;TResponse&gt;</c> constraint, when it is a method type parameter other than the item.
+    /// </summary>
+    private static ITypeParameterSymbol? StreamResponseParameterOf(ITypeParameterSymbol message, ITypeParameterSymbol? item, KeryxSymbols symbols)
+    {
+        foreach (var constraint in message.ConstraintTypes.OfType<INamedTypeSymbol>())
+        {
+            foreach (var candidate in constraint.AllInterfaces.Prepend(constraint))
+            {
+                if (KeryxSymbols.Is(candidate, symbols.RequestOfT)
+                 && candidate.TypeArguments[0] is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } response
+                 && !SymbolEqualityComparer.Default.Equals(response, item))
+                {
+                    return response;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

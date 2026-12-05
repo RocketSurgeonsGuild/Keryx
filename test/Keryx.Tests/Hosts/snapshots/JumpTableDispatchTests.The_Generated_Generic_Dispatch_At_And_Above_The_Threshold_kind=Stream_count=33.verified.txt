@@ -47,6 +47,48 @@ namespace Sample
             throw __HandlerNotFound(request.GetType());
         }
 
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7, T8>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>, TResult>(request, cancellationToken);
+
+        private global::System.Threading.Tasks.ValueTask<TResult> __SendUnwrapped<TResponse, TResult>(global::Keryx.IRequest<TResponse> request, global::System.Threading.CancellationToken cancellationToken)
+        {
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
+            throw __HandlerNotFound(request.GetType());
+        }
+
         /// <summary>
         ///     Streams a <c>Sample.S00</c> through its pipeline from its handler, without type dispatch.
         /// </summary>
@@ -444,7 +486,11 @@ namespace Sample
         }
 
         /// <inheritdoc />
-        public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(global::Keryx.IStreamRequest<TItem> request, global::System.Threading.CancellationToken cancellationToken = default)
+        public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(global::Keryx.IRequest<global::System.Collections.Generic.IAsyncEnumerable<TItem>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            Stream<global::System.Collections.Generic.IAsyncEnumerable<TItem>, TItem>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TResponse, TItem>(global::Keryx.IRequest<TResponse> request, global::System.Threading.CancellationToken cancellationToken = default)
         {
             if (request is null)
             {
@@ -455,71 +501,71 @@ namespace Sample
             switch (__StreamRequestIndex(requestType))
             {
                 case 0:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream0(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S00>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream0(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S00>(request), cancellationToken);
                 case 1:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream1(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S01>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream1(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S01>(request), cancellationToken);
                 case 2:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream2(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S02>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream2(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S02>(request), cancellationToken);
                 case 3:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream3(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S03>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream3(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S03>(request), cancellationToken);
                 case 4:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream4(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S04>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream4(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S04>(request), cancellationToken);
                 case 5:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream5(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S05>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream5(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S05>(request), cancellationToken);
                 case 6:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream6(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S06>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream6(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S06>(request), cancellationToken);
                 case 7:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream7(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S07>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream7(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S07>(request), cancellationToken);
                 case 8:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream8(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S08>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream8(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S08>(request), cancellationToken);
                 case 9:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream9(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S09>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream9(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S09>(request), cancellationToken);
                 case 10:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream10(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S10>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream10(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S10>(request), cancellationToken);
                 case 11:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream11(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S11>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream11(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S11>(request), cancellationToken);
                 case 12:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream12(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S12>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream12(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S12>(request), cancellationToken);
                 case 13:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream13(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S13>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream13(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S13>(request), cancellationToken);
                 case 14:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream14(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S14>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream14(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S14>(request), cancellationToken);
                 case 15:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream15(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S15>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream15(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S15>(request), cancellationToken);
                 case 16:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream16(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S16>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream16(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S16>(request), cancellationToken);
                 case 17:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream17(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S17>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream17(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S17>(request), cancellationToken);
                 case 18:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream18(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S18>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream18(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S18>(request), cancellationToken);
                 case 19:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream19(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S19>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream19(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S19>(request), cancellationToken);
                 case 20:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream20(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S20>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream20(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S20>(request), cancellationToken);
                 case 21:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream21(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S21>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream21(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S21>(request), cancellationToken);
                 case 22:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream22(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S22>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream22(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S22>(request), cancellationToken);
                 case 23:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream23(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S23>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream23(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S23>(request), cancellationToken);
                 case 24:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream24(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S24>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream24(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S24>(request), cancellationToken);
                 case 25:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream25(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S25>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream25(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S25>(request), cancellationToken);
                 case 26:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream26(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S26>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream26(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S26>(request), cancellationToken);
                 case 27:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream27(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S27>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream27(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S27>(request), cancellationToken);
                 case 28:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream28(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S28>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream28(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S28>(request), cancellationToken);
                 case 29:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream29(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S29>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream29(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S29>(request), cancellationToken);
                 case 30:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream30(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S30>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream30(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S30>(request), cancellationToken);
                 case 31:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream31(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S31>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream31(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S31>(request), cancellationToken);
                 case 32:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream32(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S32>(request), cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream32(global::System.Runtime.CompilerServices.Unsafe.As<global::Sample.S32>(request), cancellationToken);
                 default:
                     throw __HandlerNotFound(requestType);
             }

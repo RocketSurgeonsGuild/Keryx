@@ -20,6 +20,9 @@
             defaults. Set after the SDK import, so it wins over the SDK's guarded default.
         -->
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+        <!-- Runtime async on the net11.0 builds; Rocket.Surgery.Sdk leaves it off elsewhere. -->
+        <RocketSurgeryRuntimeAsync>true</RocketSurgeryRuntimeAsync>
     </PropertyGroup>
     <PropertyGroup>
         <RollForward>LatestMajor</RollForward>

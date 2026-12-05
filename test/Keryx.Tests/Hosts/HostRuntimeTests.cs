@@ -68,7 +68,7 @@ public class HostRuntimeTests : HostTest
         public partial class WhoAmIHandler { private static int Handle(WhoAmI request, Identity identity) => identity.Id; }
 
         /// <summary>A stream pipeline with a context: its handler yields the <c>Identity</c> it was constructed with.</summary>
-        public sealed record CountMe(int Times) : IStreamRequest<int>;
+        public sealed record CountMe(int Times) : IRequest<IAsyncEnumerable<int>>;
         public partial class CountMeHandler
         {
             private static IAsyncEnumerable<int> Handle(CountMe request, Identity identity) => Repeat(identity.Id, request.Times);
@@ -223,7 +223,7 @@ public class HostRuntimeTests : HostTest
         var notFound = ThrowsSynchronously<KeryxHandlerNotFoundException>(() => Ignore(mediator.Send((IRequest<string>)get, cancellationToken)));
         await Assert.That(notFound.RequestType).IsEqualTo(get.GetType());
         var items = Create(open, "Open.Items", 1);
-        var streamNotFound = ThrowsSynchronously<KeryxHandlerNotFoundException>(() => _ = mediator.Stream((IStreamRequest<int>)items, cancellationToken));
+        var streamNotFound = ThrowsSynchronously<KeryxHandlerNotFoundException>(() => _ = mediator.Stream((IRequest<IAsyncEnumerable<int>>)items, cancellationToken));
         await Assert.That(streamNotFound.RequestType).IsEqualTo(items.GetType());
         var mine = Create(host, "Sample.Mine", 1);
         var ownNotFound = ThrowsSynchronously<KeryxHandlerNotFoundException>(() => Ignore(mediator.Send((IRequest<string>)mine, cancellationToken)));
@@ -397,7 +397,7 @@ public class HostRuntimeTests : HostTest
         // From the root provider a mediator resolves, as any transient does; under scope validation its first call that needs a pipeline
         // context throws, because the scope state is scoped, for a send, a stream and a publish alike. A pipeline without a context still
         // runs.
-        var countMe = (IStreamRequest<int>)Create(host, "Sample.CountMe", 1);
+        var countMe = (IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.CountMe", 1);
         var seenBy = (INotification)Create(host, "Sample.SeenBy", new System.Collections.Concurrent.ConcurrentQueue<int>());
         foreach (var serviceType in mediators)
         {
@@ -446,7 +446,7 @@ public class HostRuntimeTests : HostTest
         }
 
         // A stream with a context fails the same way, through either captured sender.
-        var countMe = (IStreamRequest<int>)Create(host, "Sample.CountMe", 1);
+        var countMe = (IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.CountMe", 1);
         foreach (var (name, sender) in senders)
         {
             var exception = ThrowsSynchronously<InvalidOperationException>(() => Ignore(sender.Stream(countMe, cancellationToken)));
@@ -763,7 +763,7 @@ public class HostRuntimeTests : HostTest
             }
         }
 
-        public sealed record OddStream : IStreamRequest<string>;
+        public sealed record OddStream : IRequest<IAsyncEnumerable<string>>;
         public partial class OddStreamHandler
         {
             private static async IAsyncEnumerable<string> Handle(
@@ -846,7 +846,7 @@ public class HostRuntimeTests : HostTest
             await Assert.That(seen).IsEquivalentTo(["1234567"]);
 
             var streamed = new List<string>();
-            await foreach (var item in mediator.Stream((IStreamRequest<string>)Create(assembly, ns + ".OddStream"), cancellationToken))
+            await foreach (var item in mediator.Stream((IRequest<IAsyncEnumerable<string>>)Create(assembly, ns + ".OddStream"), cancellationToken))
             {
                 streamed.Add(item);
             }
@@ -898,7 +898,7 @@ public class HostRuntimeTests : HostTest
 
         public static partial class Count
         {
-            public sealed record Query : IStreamRequest<int>;
+            public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
             private static async IAsyncEnumerable<int> Handle(Query request, Stamp stamp, [EnumeratorCancellation] CancellationToken cancellationToken)
             {
@@ -936,7 +936,7 @@ public class HostRuntimeTests : HostTest
 
         public static partial class OwnCount
         {
-            public sealed record Query : IStreamRequest<int>;
+            public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
             private static async IAsyncEnumerable<int> Handle(Query request, Lib.Stamp stamp, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
             {
@@ -1007,10 +1007,10 @@ public class HostRuntimeTests : HostTest
                 await mediator.Send((IRequest<int>)Create(lib, "Lib.Fetch+Query"), cancellationToken),
                 await mediator.Send((IRequest<int>)Create(host, "Sample.Own+Query"), cancellationToken),
                 await mediator.Send((IRequest<int>)Create(host, "Sample.Own+Query"), cancellationToken),
-                await Single(mediator.Stream((IStreamRequest<int>)Create(lib, "Lib.Count+Query"), cancellationToken)),
-                await Single(mediator.Stream((IStreamRequest<int>)Create(lib, "Lib.Count+Query"), cancellationToken)),
-                await Single(mediator.Stream((IStreamRequest<int>)Create(host, "Sample.OwnCount+Query"), cancellationToken)),
-                await Single(mediator.Stream((IStreamRequest<int>)Create(host, "Sample.OwnCount+Query"), cancellationToken)),
+                await Single(mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(lib, "Lib.Count+Query"), cancellationToken)),
+                await Single(mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(lib, "Lib.Count+Query"), cancellationToken)),
+                await Single(mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.OwnCount+Query"), cancellationToken)),
+                await Single(mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.OwnCount+Query"), cancellationToken)),
             ];
             await mediator.Publish((INotification)Create(lib, "Lib.Fetched", fetched), cancellationToken);
             await mediator.Publish((INotification)Create(lib, "Lib.Fetched", fetched), cancellationToken);
@@ -1111,7 +1111,7 @@ public class HostRuntimeTests : HostTest
             await Assert.That(seen).IsEquivalentTo(["1234567"]);
 
             var streamed = new List<string>();
-            await foreach (var item in mediator.Stream((IStreamRequest<string>)Create(assembly, ns + ".OddStream"), cancellationToken))
+            await foreach (var item in mediator.Stream((IRequest<IAsyncEnumerable<string>>)Create(assembly, ns + ".OddStream"), cancellationToken))
             {
                 streamed.Add(item);
             }
@@ -1170,7 +1170,7 @@ public class HostRuntimeTests : HostTest
     internal static async Task<int> StreamIdentityAsync(Assembly host, ISender sender, CancellationToken cancellationToken)
     {
         var ids = new List<int>();
-        await foreach (var id in sender.Stream((IStreamRequest<int>)Create(host, "Sample.CountMe", 2), cancellationToken))
+        await foreach (var id in sender.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.CountMe", 2), cancellationToken))
         {
             ids.Add(id);
         }
@@ -1222,7 +1222,7 @@ public class HostRuntimeTests : HostTest
 
     private sealed record ForeignRequest : IRequest<int>;
 
-    private sealed record ForeignStream : IStreamRequest<int>;
+    private sealed record ForeignStream : IRequest<IAsyncEnumerable<int>>;
 
     private sealed record ForeignNotification : INotification;
 

@@ -36,15 +36,19 @@ internal static partial class HostEmitter
     /// <summary>
     ///     Generic <c>Stream</c>: validates the request and dispatches on its runtime type synchronously, before any behavior runs (ADR 0001,
     ///     Streaming), with a type pattern per sealed stream request type (a jump table above <see cref="DispatchThreshold" />), then calls the
-    ///     outermost element of the pipeline directly. The result is a reference type, so reinterpreting
-    ///     <c>IAsyncEnumerable&lt;X&gt;</c> as <c>IAsyncEnumerable&lt;TItem&gt;</c> (the same type at run time, because
-    ///     <c>IStreamRequest&lt;&gt;</c> is invariant and a stream request implements exactly one closing) needs only a reference cast.
+    ///     outermost element of the pipeline directly. The one-type-parameter <c>Stream</c> forwards to the two-type-parameter one, which
+    ///     dispatches every stream request and casts the pipeline's stream to <c>IAsyncEnumerable&lt;TItem&gt;</c>, checked, since nothing
+    ///     constrains <c>TItem</c> to the response.
     /// </summary>
     private static void WriteGenericStream(CodeWriter writer, ImmutableArray<HostHandlerModel> streams)
     {
         writer.Member();
         writer.Documentation("<inheritdoc />");
-        writer.Line($"public {AsyncEnumerable}<TItem> Stream<TItem>(global::Keryx.IStreamRequest<TItem> request, {OptionalTokenParameter})");
+        writer.Line($"public {AsyncEnumerable}<TItem> Stream<TItem>(global::Keryx.IRequest<{AsyncEnumerable}<TItem>> request, {OptionalTokenParameter}) =>");
+        writer.Line($"    Stream<{AsyncEnumerable}<TItem>, TItem>(request, cancellationToken);");
+        writer.Member();
+        writer.Documentation("<inheritdoc />");
+        writer.Line($"public {AsyncEnumerable}<TItem> Stream<TResponse, TItem>(global::Keryx.IRequest<TResponse> request, {OptionalTokenParameter})");
         writer.Open();
         WriteRequestNullCheck(writer);
         WriteRequestDispatch(writer, streams, "__StreamRequestIndex", static (stream, i, request) => StreamArm(stream, i, request));
@@ -61,7 +65,7 @@ internal static partial class HostEmitter
     ///     <c>request</c> (a struct, unboxed here as the argument, never into a local of the dispatching method; <see cref="WriteRequestDispatch" />).
     /// </summary>
     private static string StreamArm(HostHandlerModel stream, int index, string request) =>
-        $"{Unsafe}.As<{AsyncEnumerable}<TItem>>({StreamCoreName(index)}({( stream.MessageIsValueType ? Exact(stream.MessageType, true, request) : request )}, cancellationToken))";
+        $"({AsyncEnumerable}<TItem>)(object){StreamCoreName(index)}({( stream.MessageIsValueType ? Exact(stream.MessageType, true, request) : request )}, cancellationToken)";
 
     /// <summary>
     ///     The pipeline of one stream request, without checks: the typed overload and generic dispatch both call it. Without behaviors it

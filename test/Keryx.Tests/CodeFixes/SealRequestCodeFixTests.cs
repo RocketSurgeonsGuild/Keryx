@@ -15,6 +15,7 @@ public class SealRequestCodeFixTests : CodeFixTest
     {
         var result = await FixAsync<MessageTypeAnalyzer, SealRequestCodeFixProvider>(
             """
+            using System.Collections.Generic;
             using Keryx;
 
             namespace Sample;
@@ -24,7 +25,7 @@ public class SealRequestCodeFixTests : CodeFixTest
 
             public record Positional(int Value) : IRequest<int>;
 
-            public partial record Split : IStreamRequest<int>;
+            public partial record Split : IRequest<IAsyncEnumerable<int>>;
 
             public partial record Split
             {

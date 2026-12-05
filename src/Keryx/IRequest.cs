@@ -7,8 +7,20 @@ namespace Keryx;
 /// <remarks>
 ///     <para>
 ///         A request is a non-abstract, non-generic class, record or struct that implements exactly one closing of
-///         <see cref="IRequest{TResponse}" /> (or <see cref="IRequest" />, for a request with no response) and no closing of
-///         <see cref="IStreamRequest{TItem}" />. Dispatch is by exact runtime type.
+///         <see cref="IRequest{TResponse}" /> (or <see cref="IRequest" />, for a request with no response). Dispatch is by exact runtime
+///         type.
+///     </para>
+///     <para>
+///         When <typeparamref name="TResponse" /> is <see cref="IAsyncEnumerable{T}" />, or a <c>Kesult</c> whose success type is, the request
+///         is a <b>stream request</b>: it is sent with <c>Stream</c>, never <c>Send</c> (KRX044), and its pipeline runs stream behaviors over
+///         the items. A handler of <c>IRequest&lt;IAsyncEnumerable&lt;TItem&gt;&gt;</c> returns that stream (and may be an <c>async</c>
+///         iterator). A handler of a <c>Kesult</c> stream returns the <c>Kesult</c>, directly or as a <see cref="ValueTask{TResult}" /> or
+///         <see cref="Task{TResult}" />. Any other response, including a class that implements <see cref="IAsyncEnumerable{T}" />, is not a
+///         stream.
+///     </para>
+///     <para>
+///         For a request that responds with any other <c>Kesult</c>, <c>Send</c> returns its success type and throws for a failure, and
+///         <c>SendFull</c> returns the <c>Kesult</c>.
 ///     </para>
 ///     <para>
 ///         The interface is invariant on purpose: generated dispatch reinterprets the handler's <c>ValueTask&lt;TExact&gt;</c> as
@@ -30,18 +42,6 @@ public interface IRequest<TResponse>;
 /// </remarks>
 [SuppressMessage("Design", "CA1040:Avoid empty interfaces", Justification = "Marker interface: generated code dispatches on it.")]
 public interface IRequest;
-
-/// <summary>
-///     Marks a stream request: a message sent with <see cref="ISender.Stream{TItem}" /> that has exactly one handler, which returns an
-///     <see cref="IAsyncEnumerable{T}" /> of <typeparamref name="TItem" />.
-/// </summary>
-/// <remarks>
-///     A stream request is a non-abstract, non-generic class, record or struct that implements exactly one closing of
-///     <see cref="IStreamRequest{TItem}" />, and neither <see cref="IRequest" /> nor a closing of <see cref="IRequest{TResponse}" />.
-/// </remarks>
-/// <typeparam name="TItem">The type of each streamed item.</typeparam>
-[SuppressMessage("Design", "CA1040:Avoid empty interfaces", Justification = "Marker interface: generated code dispatches on it.")]
-public interface IStreamRequest<TItem>;
 
 /// <summary>
 ///     Marks a notification: a message sent with <see cref="IPublisher.Publish{TNotification}" /> that has zero or more handlers.

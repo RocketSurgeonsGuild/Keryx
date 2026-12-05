@@ -83,7 +83,7 @@ public class StreamAllocationTests : HostTest
         public static class Wrap1
         {
             public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem>
             {
                 var items = Iterate<TItem, TNext>(next, cancellationToken);
@@ -107,7 +107,7 @@ public class StreamAllocationTests : HostTest
         public static class Wrap2
         {
             public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem>
             {
                 var items = Iterate<TItem, TNext>(next, cancellationToken);
@@ -142,20 +142,20 @@ public class StreamAllocationTests : HostTest
             }
         }
 
-        public sealed record Plain(int Count) : IStreamRequest<int>;
+        public sealed record Plain(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class PlainHandler
         {
             private static IAsyncEnumerable<int> Handle(Plain request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);
         }
 
-        public sealed record Solo(int Count) : IStreamRequest<int>;
+        public sealed record Solo(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class SoloHandler
         {
             [Behavior(typeof(Wrap1))]
             private static IAsyncEnumerable<int> Handle(Solo request, CancellationToken cancellationToken) => Numbers.Range(request.Count, cancellationToken);
         }
 
-        public sealed record Wraps(int Count) : IStreamRequest<int>;
+        public sealed record Wraps(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class WrapsHandler
         {
             [Behavior(typeof(Wrap2))]
@@ -164,7 +164,7 @@ public class StreamAllocationTests : HostTest
         }
 
         /// <summary>Instance handler classes (owner decisions 73 and 78): one built by its context, one shared parameterless instance.</summary>
-        public sealed record Instanced(int Count) : IStreamRequest<int>;
+        public sealed record Instanced(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class InstancedHandler
         {
             public sealed partial class Handler(object service)
@@ -174,7 +174,7 @@ public class StreamAllocationTests : HostTest
             }
         }
 
-        public sealed record SharedInstanced(int Count) : IStreamRequest<int>;
+        public sealed record SharedInstanced(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class SharedInstancedHandler
         {
             public sealed partial class Handler

@@ -100,11 +100,11 @@ public sealed class MissingHandlerCodeFixProvider : CodeFixProvider
     {
         var messageType = MessageType.Classify(request, symbols);
         string returnType;
-        if (messageType.IsStream && messageType.ItemType is { } item)
+        if (messageType.IsStream && messageType.ItemType is { } item && KeryxSymbols.Is(messageType.ResponseType, symbols.AsyncEnumerableOfT))
         {
             returnType = $"global::System.Collections.Generic.IAsyncEnumerable<{item.ToDisplayString(QualifiedFormat)}>";
         }
-        else if (messageType.IsRequest)
+        else if (messageType.IsRequest || messageType.IsStream)
         {
             returnType = messageType.ResponseType is { } response
                 ? $"global::System.Threading.Tasks.ValueTask<{response.ToDisplayString(QualifiedFormat)}>"

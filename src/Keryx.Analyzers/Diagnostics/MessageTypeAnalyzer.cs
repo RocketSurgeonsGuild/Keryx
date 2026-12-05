@@ -165,7 +165,6 @@ public sealed class MessageTypeAnalyzer : DiagnosticAnalyzer
         {
             var interfaces = type.AllInterfaces
                                  .Where(i => KeryxSymbols.Is(i, symbols.RequestOfT)
-                                          || KeryxSymbols.Is(i, symbols.StreamRequest)
                                           || SymbolEqualityComparer.Default.Equals(i, symbols.Notification))
                                  .Select(static i => i.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat))
                                  .Distinct(StringComparer.Ordinal)
@@ -220,7 +219,9 @@ public sealed class MessageTypeAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        var response = messageType.IsRequest ? messageType.ResponseType : messageType.IsStream ? messageType.ItemType : null;
+        // A stream request whose response is IAsyncEnumerable<T> itself is described by its item.
+        var streamsItems = messageType.IsStream && messageType.ResponseType is INamedTypeSymbol { Name: "IAsyncEnumerable", TypeArguments.Length: 1 };
+        var response = streamsItems ? messageType.ItemType : messageType.IsRequest || messageType.IsStream ? messageType.ResponseType : null;
         if (response is not null && TypeAccessibility.Of(response) != AccessLevel.Public)
         {
             context.ReportDiagnostic(
@@ -229,7 +230,7 @@ public sealed class MessageTypeAnalyzer : DiagnosticAnalyzer
                     location,
                     response.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat),
                     Descriptors.Public,
-                    $"the {kind} '{typeName}' {( messageType.IsRequest ? "responds with" : "streams" )} it and this assembly is not a host"
+                    $"the {kind} '{typeName}' {( streamsItems ? "streams" : "responds with" )} it and this assembly is not a host"
                 )
             );
         }

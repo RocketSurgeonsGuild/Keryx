@@ -33,7 +33,7 @@ public class StreamOrderingTests : HostTest
         _ = TakeLog(host);
 
         var (items, error) = await ConsumeAsync(
-            scope.ServiceProvider.GetRequiredService<ISender>().Stream((IStreamRequest<int>)Create(host, "Sample.Interleaved", 1), cancellationToken),
+            scope.ServiceProvider.GetRequiredService<ISender>().Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Interleaved", 1), cancellationToken),
             cancellationToken
         );
 

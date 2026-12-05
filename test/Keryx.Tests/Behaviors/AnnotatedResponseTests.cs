@@ -57,7 +57,7 @@ public class AnnotatedResponseTests : HostTest
             }
 
             public static IAsyncEnumerable<TItem?> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem?>
+                where TRequest : IRequest<IAsyncEnumerable<TItem?>>
                 where TNext : struct, IStreamNext<TItem?>
             {
                 Log.Write("maybe " + typeof(TRequest).Name);
@@ -93,7 +93,7 @@ public class AnnotatedResponseTests : HostTest
         public static class AnnotatedStreamNext
         {
             public static IAsyncEnumerable<TItem?> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem?> =>
                 next.InvokeAsync(cancellationToken);
         }
@@ -141,7 +141,7 @@ public class AnnotatedResponseTests : HostTest
         public sealed record Ping(string Text) : IRequest<string>;
         public static partial class PingHandler { private static string Handle(Ping request) => request.Text; }
 
-        public sealed record FindAll(int Count) : IStreamRequest<string?>;
+        public sealed record FindAll(int Count) : IRequest<IAsyncEnumerable<string?>>;
         public static partial class FindAllHandler
         {
             private static async IAsyncEnumerable<string?> Handle(FindAll request)
@@ -154,7 +154,7 @@ public class AnnotatedResponseTests : HostTest
             }
         }
 
-        public sealed record Numbers(int Count) : IStreamRequest<int>;
+        public sealed record Numbers(int Count) : IRequest<IAsyncEnumerable<int>>;
         public static partial class NumbersHandler
         {
             private static async IAsyncEnumerable<int> Handle(Numbers request)
@@ -168,7 +168,7 @@ public class AnnotatedResponseTests : HostTest
         }
 
         /// <summary>A non-annotated reference item: Maybe does not fit.</summary>
-        public sealed record Names(int Count) : IStreamRequest<string>;
+        public sealed record Names(int Count) : IRequest<IAsyncEnumerable<string>>;
         public static partial class NamesHandler
         {
             private static async IAsyncEnumerable<string> Handle(Names request)
@@ -181,7 +181,7 @@ public class AnnotatedResponseTests : HostTest
         #nullable disable
         /// <summary>Declared nullable-oblivious: Maybe fits it.</summary>
         public sealed record Legacy(string Text) : IRequest<string>;
-        public sealed record LegacyAll(int Count) : IStreamRequest<string>;
+        public sealed record LegacyAll(int Count) : IRequest<IAsyncEnumerable<string>>;
         #nullable enable
         public static partial class LegacyHandler { private static string Handle(Legacy request) => request.Text; }
         public static partial class LegacyAllHandler
@@ -314,7 +314,7 @@ public class AnnotatedResponseTests : HostTest
                      )
                     .IsEquivalentTo(
                          [
-                             "KRX009: Behavior 'Maybe' does not fit 'NamesHandler.Handle(Names)': 'Names' does not satisfy the constraint 'TRequest : IStreamRequest<string?>'",
+                             "KRX009: Behavior 'Maybe' does not fit 'NamesHandler.Handle(Names)': 'Names' does not satisfy the constraint 'TRequest : IRequest<IAsyncEnumerable<string?>>'",
                              "KRX009: Behavior 'Maybe' does not fit 'PingHandler.Handle(Ping)': 'Ping' does not satisfy the constraint 'TRequest : IRequest<string?>'",
                          ],
                          TUnit.Assertions.Enums.CollectionOrdering.Matching
@@ -489,16 +489,16 @@ public class AnnotatedResponseTests : HostTest
         await Assert.That(await sender.Send((IRequest<string>)Create(host, "Sample.Ping", "pong"), cancellationToken)).IsEqualTo("pong");
         await Assert.That(Log()).IsEmpty();
 
-        await Assert.That(await CollectAsync(sender.Stream((IStreamRequest<string?>)Create(host, "Sample.FindAll", 3), cancellationToken))).IsEquivalentTo([null, "item1", null]);
+        await Assert.That(await CollectAsync(sender.Stream((IRequest<IAsyncEnumerable<string?>>)Create(host, "Sample.FindAll", 3), cancellationToken))).IsEquivalentTo([null, "item1", null]);
         await Assert.That(Log()).IsEquivalentTo(["maybe FindAll"]);
 
-        await Assert.That(await CollectAsync(sender.Stream((IStreamRequest<int>)Create(host, "Sample.Numbers", 2), cancellationToken))).IsEquivalentTo([0, 1]);
+        await Assert.That(await CollectAsync(sender.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Numbers", 2), cancellationToken))).IsEquivalentTo([0, 1]);
         await Assert.That(Log()).IsEquivalentTo(["maybe Numbers"]);
 
-        await Assert.That(await CollectAsync(sender.Stream((IStreamRequest<string>)Create(host, "Sample.LegacyAll", 1), cancellationToken))).IsEquivalentTo(["legacy"]);
+        await Assert.That(await CollectAsync(sender.Stream((IRequest<IAsyncEnumerable<string>>)Create(host, "Sample.LegacyAll", 1), cancellationToken))).IsEquivalentTo(["legacy"]);
         await Assert.That(Log()).IsEquivalentTo(["maybe LegacyAll"]);
 
-        await Assert.That(await CollectAsync(sender.Stream((IStreamRequest<string>)Create(host, "Sample.Names", 1), cancellationToken))).IsEquivalentTo(["name"]);
+        await Assert.That(await CollectAsync(sender.Stream((IRequest<IAsyncEnumerable<string>>)Create(host, "Sample.Names", 1), cancellationToken))).IsEquivalentTo(["name"]);
         await Assert.That(Log()).IsEmpty();
     }
 

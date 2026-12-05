@@ -204,7 +204,34 @@ internal static class Verification
             return default;
         }
 
-        public IAsyncEnumerable<TItem> Stream<TItem>(Keryx.IStreamRequest<TItem> request, CancellationToken cancellationToken = default) =>
+        public IAsyncEnumerable<TItem> Stream<TItem>(Keryx.IRequest<IAsyncEnumerable<TItem>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public IAsyncEnumerable<TItem> Stream<TResponse, TItem>(Keryx.IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1>(Keryx.IRequest<Keryx.Kesult<TResult, T1>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1, T2>(Keryx.IRequest<Keryx.Kesult<TResult, T1, T2>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1, T2, T3>(Keryx.IRequest<Keryx.Kesult<TResult, T1, T2, T3>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1, T2, T3, T4>(Keryx.IRequest<Keryx.Kesult<TResult, T1, T2, T3, T4>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5>(Keryx.IRequest<Keryx.Kesult<TResult, T1, T2, T3, T4, T5>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6>(Keryx.IRequest<Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7>(Keryx.IRequest<Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7, T8>(Keryx.IRequest<Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>> request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)

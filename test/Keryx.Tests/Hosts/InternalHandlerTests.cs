@@ -49,7 +49,7 @@ public class InternalHandlerTests : HostTest
         public sealed record Constructed : IRequest<int>;
         public sealed record Shared : IRequest<int>;
         public sealed record Disposed : IRequest<int>;
-        public sealed record Count(int To) : IStreamRequest<int>;
+        public sealed record Count(int To) : IRequest<IAsyncEnumerable<int>>;
         public interface IEvent : INotification { string Name { get; } }
         public sealed record Happened(string Name) : IEvent;
 
@@ -160,7 +160,7 @@ public class InternalHandlerTests : HostTest
         var shared = new List<int>();
         var stamps = new List<int>();
         var plain = (IRequest<int>)Create(lib, "Lib.Plain", 20);
-        var count = (IStreamRequest<int>)Create(lib, "Lib.Count", 3);
+        var count = (IRequest<IAsyncEnumerable<int>>)Create(lib, "Lib.Count", 3);
         for (var i = 0; i < 2; i++)
         {
             await using var scope = provider.CreateAsyncScope();

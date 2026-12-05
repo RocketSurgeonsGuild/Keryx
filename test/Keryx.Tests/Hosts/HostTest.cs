@@ -60,7 +60,7 @@ public abstract class HostTest : GeneratorTest
                                                            public record Get(int Id) : IRequest<string>;
                                                            public static partial class GetHandler { private static string Handle(Get request) => "get " + request.Id; }
 
-                                                           public record Items(int Count) : IStreamRequest<int>;
+                                                           public record Items(int Count) : IRequest<IAsyncEnumerable<int>>;
                                                            public static partial class ItemsHandler { private static IAsyncEnumerable<int> Handle(Items request) => null!; }
 
                                                            public sealed record Ping(int Id) : IRequest<string>;

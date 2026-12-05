@@ -216,9 +216,9 @@ public class HostConcurrencyTests : HostTest
             }
         }
 
-        public sealed record Flow0 : IStreamRequest<int>;
+        public sealed record Flow0 : IRequest<IAsyncEnumerable<int>>;
         public partial class Flow0Handler { private static IAsyncEnumerable<int> Handle(Flow0 request, Identity identity) => Items.Once(identity.Id); }
-        public sealed record Flow1 : IStreamRequest<int>;
+        public sealed record Flow1 : IRequest<IAsyncEnumerable<int>>;
         public partial class Flow1Handler { private static IAsyncEnumerable<int> Handle(Flow1 request, Identity identity) => Items.Once(identity.Id); }
 
         public sealed record Told0(System.Collections.Concurrent.ConcurrentQueue<int> Ids) : INotification;
@@ -260,8 +260,8 @@ public class HostConcurrencyTests : HostTest
         [
             mediator => ( (ISender)mediator ).Send((IRequest<int>)Create(host, "Sample.Ask0"), cancellationToken).AsTask(),
             mediator => ( (ISender)mediator ).Send((IRequest<int>)Create(host, "Sample.Ask2"), cancellationToken).AsTask(),
-            mediator => FirstAsync(( (ISender)mediator ).Stream((IStreamRequest<int>)Create(host, "Sample.Flow0"), cancellationToken)),
-            mediator => FirstAsync(( (ISender)mediator ).Stream((IStreamRequest<int>)Create(host, "Sample.Flow1"), cancellationToken)),
+            mediator => FirstAsync(( (ISender)mediator ).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Flow0"), cancellationToken)),
+            mediator => FirstAsync(( (ISender)mediator ).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Flow1"), cancellationToken)),
             mediator => PublishAsync(mediator, "Sample.Told0"),
             mediator => PublishAsync(mediator, "Sample.Told1"),
         ];
@@ -372,7 +372,7 @@ public class HostConcurrencyTests : HostTest
             source.Append(
                 System.Globalization.CultureInfo.InvariantCulture,
                 $$"""
-                  public sealed record Wide{{i}} : IStreamRequest<int>;
+                  public sealed record Wide{{i}} : IRequest<IAsyncEnumerable<int>>;
                   public partial class Wide{{i}}Handler { private static IAsyncEnumerable<int> Handle(Wide{{i}} request, Identity identity) => Items.Once(identity.Id); }
                   public sealed record Loud{{i}}(System.Collections.Concurrent.ConcurrentQueue<int> Ids) : INotification;
                   public partial class Loud{{i}}Handler
@@ -418,7 +418,7 @@ public class HostConcurrencyTests : HostTest
         for (var i = 0; i < 2; i++)
         {
             var stream = $"Sample.Wide{i}";
-            operations.Add(($"Wide{i}", $"__streamPipeline{i}", mediator => FirstAsync(( (ISender)mediator ).Stream((IStreamRequest<int>)Create(host, stream), cancellationToken))));
+            operations.Add(($"Wide{i}", $"__streamPipeline{i}", mediator => FirstAsync(( (ISender)mediator ).Stream((IRequest<IAsyncEnumerable<int>>)Create(host, stream), cancellationToken))));
         }
 
         for (var i = 0; i < 2; i++)

@@ -1,10 +1,11 @@
 ﻿{
   Before: [
-    using Keryx;
+    using System.Collections.Generic;
+using Keryx;
 
 namespace Sample
 {
-    public sealed record ListNames : IStreamRequest<string>;
+    public sealed record ListNames : IRequest<IAsyncEnumerable<string>>;
 
     public sealed class ListNamesHandler { }
 }

@@ -47,6 +47,48 @@ namespace Sample
             throw __HandlerNotFound(request.GetType());
         }
 
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>, TResult>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Threading.Tasks.ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7, T8>(global::Keryx.IRequest<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            __SendUnwrapped<global::Keryx.Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>, TResult>(request, cancellationToken);
+
+        private global::System.Threading.Tasks.ValueTask<TResult> __SendUnwrapped<TResponse, TResult>(global::Keryx.IRequest<TResponse> request, global::System.Threading.CancellationToken cancellationToken)
+        {
+            if (request is null)
+            {
+                throw __RequestIsNull();
+            }
+
+            throw __HandlerNotFound(request.GetType());
+        }
+
         /// <summary>
         ///     Streams a <c>Sample.Numbers</c> through its pipeline from its handler, without type dispatch.
         /// </summary>
@@ -60,7 +102,11 @@ namespace Sample
         }
 
         /// <inheritdoc />
-        public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(global::Keryx.IStreamRequest<TItem> request, global::System.Threading.CancellationToken cancellationToken = default)
+        public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TItem>(global::Keryx.IRequest<global::System.Collections.Generic.IAsyncEnumerable<TItem>> request, global::System.Threading.CancellationToken cancellationToken = default) =>
+            Stream<global::System.Collections.Generic.IAsyncEnumerable<TItem>, TItem>(request, cancellationToken);
+
+        /// <inheritdoc />
+        public global::System.Collections.Generic.IAsyncEnumerable<TItem> Stream<TResponse, TItem>(global::Keryx.IRequest<TResponse> request, global::System.Threading.CancellationToken cancellationToken = default)
         {
             if (request is null)
             {
@@ -70,7 +116,7 @@ namespace Sample
             switch (request)
             {
                 case global::Sample.Numbers r:
-                    return global::System.Runtime.CompilerServices.Unsafe.As<global::System.Collections.Generic.IAsyncEnumerable<TItem>>(__Stream0(r, cancellationToken));
+                    return (global::System.Collections.Generic.IAsyncEnumerable<TItem>)(object)__Stream0(r, cancellationToken);
                 default:
                     throw __HandlerNotFound(request.GetType());
             }

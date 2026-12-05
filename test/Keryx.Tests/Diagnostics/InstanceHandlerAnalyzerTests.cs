@@ -36,7 +36,7 @@ public class InstanceHandlerAnalyzerTests : AnalyzerTest
     [Arguments("public partial class Ship { public sealed record Command : IRequest<int>; private int Handle(Command request) => 1; }")]
     [Arguments("public sealed record Ping : IRequest<int>; public partial class PingHandler(IOrders orders) { private Task<int> HandleAsync(Ping request) => Task.FromResult(1); }")]
     [Arguments(
-        "public sealed record Items : IStreamRequest<int>; public partial class ItemsHandler(IOrders orders) { private async IAsyncEnumerable<int> Handle(Items request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct) { await Task.Yield(); yield return 1; } }"
+        "public sealed record Items : IRequest<IAsyncEnumerable<int>>; public partial class ItemsHandler(IOrders orders) { private async IAsyncEnumerable<int> Handle(Items request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct) { await Task.Yield(); yield return 1; } }"
     )]
     [Arguments("public sealed record Placed : INotification; public partial class OnPlaced(IOrders orders, int retries = 3) { [HandlerOrder(1)] private Task Handle(Placed notification) => Task.CompletedTask; }")]
     [Arguments(

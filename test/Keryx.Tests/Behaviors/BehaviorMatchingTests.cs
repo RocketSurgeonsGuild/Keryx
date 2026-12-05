@@ -23,6 +23,7 @@ public class BehaviorMatchingTests
         using System.Diagnostics.CodeAnalysis;
         using System.Threading;
         using System.Threading.Tasks;
+        using System.Collections.Generic;
         using Keryx;
 
         namespace Sample;
@@ -85,23 +86,23 @@ public class BehaviorMatchingTests
         [RequestBehavior] public static partial class ClosedNonNullable { public static ValueTask<string> Handle<TNext>(RNullableString r, TNext n, CancellationToken c) where TNext : struct, INext<string> => n.InvokeAsync(c); }
         [RequestBehavior] public static partial class AnnotatedConstraint { public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse?> where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }
         [RequestBehavior] public static partial class AnnotatedNext { public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse> where TNext : struct, INext<TResponse?> => n.InvokeAsync(c); }
-        [StreamBehavior] public static class AnnotatedStreamNext { public static System.Collections.Generic.IAsyncEnumerable<TItem?> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TItem> where TNext : struct, IStreamNext<TItem?> => n.InvokeAsync(c); }
+        [StreamBehavior] public static class AnnotatedStreamNext { public static System.Collections.Generic.IAsyncEnumerable<TItem?> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<IAsyncEnumerable<TItem>> where TNext : struct, IStreamNext<TItem?> => n.InvokeAsync(c); }
         [RequestBehavior] public static partial class MaybeB { public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse?> where TNext : struct, INext<TResponse?> => n.InvokeAsync(c); }
         [RequestBehavior] public static partial class MaybeClassB { public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse?> where TResponse : class where TNext : struct, INext<TResponse?> => n.InvokeAsync(c); }
         [RequestBehavior] public static partial class MaybeStructB { public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse?> where TResponse : struct where TNext : struct, INext<TResponse?> => n.InvokeAsync(c); }
-        [StreamBehavior] public static class MaybeStreamB { public static System.Collections.Generic.IAsyncEnumerable<TItem?> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TItem?> where TNext : struct, IStreamNext<TItem?> => n.InvokeAsync(c); }
-        public sealed record SString : IStreamRequest<string>;
-        public sealed record SNullableString : IStreamRequest<string?>;
-        public sealed record SInt : IStreamRequest<int>;
+        [StreamBehavior] public static class MaybeStreamB { public static System.Collections.Generic.IAsyncEnumerable<TItem?> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<IAsyncEnumerable<TItem?>> where TNext : struct, IStreamNext<TItem?> => n.InvokeAsync(c); }
+        public sealed record SString : IRequest<IAsyncEnumerable<string>>;
+        public sealed record SNullableString : IRequest<IAsyncEnumerable<string?>>;
+        public sealed record SInt : IRequest<IAsyncEnumerable<int>>;
         #nullable disable
         public sealed record ROblivious : IRequest<string>;
-        public sealed record SOblivious : IStreamRequest<string>;
+        public sealed record SOblivious : IRequest<IAsyncEnumerable<string>>;
         #nullable enable
         [RequestBehavior] public static partial class ClosedObliviousB { public static ValueTask<string?> Handle<TNext>(ROblivious r, TNext n, CancellationToken c) where TNext : struct, INext<string?> => n.InvokeAsync(c); }
         [RequestBehavior] public static partial class ClosedReturnB { public static async ValueTask<string?> Handle<TNext>(RString r, TNext n, CancellationToken c) where TNext : struct, INext<string> => await n.InvokeAsync(c); }
         [StreamBehavior] public static class ClosedStreamObliviousB { public static System.Collections.Generic.IAsyncEnumerable<string?> Handle<TNext>(SOblivious r, TNext n, CancellationToken c) where TNext : struct, IStreamNext<string?> => n.InvokeAsync(c); }
         [StreamBehavior] public static class ClosedStreamReturnB { public static System.Collections.Generic.IAsyncEnumerable<string?> Handle<TNext>(SString r, TNext n, CancellationToken c) where TNext : struct, IStreamNext<string> => n.InvokeAsync(c); }
-        [StreamBehavior] public static class StreamOnly { public static System.Collections.Generic.IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TItem> where TNext : struct, IStreamNext<TItem> => n.InvokeAsync(c); }
+        [StreamBehavior] public static class StreamOnly { public static System.Collections.Generic.IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<IAsyncEnumerable<TItem>> where TNext : struct, IStreamNext<TItem> => n.InvokeAsync(c); }
         """;
 
     [Test]

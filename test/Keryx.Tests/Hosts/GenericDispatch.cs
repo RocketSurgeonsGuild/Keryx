@@ -13,13 +13,19 @@ namespace Keryx.Tests.Hosts;
 /// </summary>
 internal sealed record GenericDispatch(string? IndexLookup, int TypeTests, string Tables)
 {
-    /// <summary>Reads the generic method <paramref name="methodName" /> (one type parameter) of the mediator source.</summary>
+    /// <summary>
+    ///     The type parameter count of the generic method that dispatches: <c>Stream&lt;TResponse, TItem&gt;</c> (the one-type-parameter
+    ///     <c>Stream</c> forwards to it), else one.
+    /// </summary>
+    public static int Arity(string methodName) => methodName == "Stream" ? 2 : 1;
+
+    /// <summary>Reads the dispatching generic method <paramref name="methodName" /> of the mediator source.</summary>
     public static GenericDispatch Of(string mediatorSource, string methodName)
     {
         var root = CSharpSyntaxTree.ParseText(mediatorSource).GetRoot();
         var method = root.DescendantNodes()
                          .OfType<MethodDeclarationSyntax>()
-                         .Single(m => m.Identifier.Text == methodName && m.TypeParameterList is { Parameters.Count: 1 });
+                         .Single(m => m.Identifier.Text == methodName && m.TypeParameterList?.Parameters.Count == Arity(methodName));
         var lookup = method.DescendantNodes()
                            .OfType<InvocationExpressionSyntax>()
                            .Where(static i => i.Parent is SwitchStatementSyntax or SwitchExpressionSyntax)

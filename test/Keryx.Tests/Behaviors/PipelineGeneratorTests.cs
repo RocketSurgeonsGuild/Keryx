@@ -293,7 +293,7 @@ public class PipelineGeneratorTests : HostTest
                                            public static class Relay
                                            {
                                                public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                                                   where TRequest : IStreamRequest<TItem>
+                                                   where TRequest : IRequest<IAsyncEnumerable<TItem>>
                                                    where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(cancellationToken);
                                            }
 
@@ -330,7 +330,7 @@ public class PipelineGeneratorTests : HostTest
                                                private static int Handle(Middle request) => request.Value;
                                            }
 
-                                           public sealed record Numbers(int Count) : IStreamRequest<int>;
+                                           public sealed record Numbers(int Count) : IRequest<IAsyncEnumerable<int>>;
                                            public static partial class NumbersHandler
                                            {
                                                [Behavior(typeof(Relay))]

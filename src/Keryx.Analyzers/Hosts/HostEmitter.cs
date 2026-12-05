@@ -119,7 +119,14 @@ internal static partial class HostEmitter
 
         for (var i = 0; i < requests.Length; i++)
         {
-            WriteTypedSend(writer, requests[i].Handler, i);
+            if (requests[i].Handler.SuccessType is null)
+            {
+                WriteTypedSend(writer, requests[i].Handler, i);
+            }
+            else
+            {
+                WriteTypedKesultSend(writer, requests[i].Handler, i);
+            }
         }
 
         // Generic Send dispatches the requests with a response, and the Send of an IRequest those with none; each keeps its pipeline's
@@ -127,6 +134,12 @@ internal static partial class HostEmitter
         var indexed = requests.Select(static (p, i) => (p.Handler, Index: i)).ToImmutableArray();
         WriteGenericSend(writer, indexed.Where(static r => r.Handler.ResponseType is not null).ToImmutableArray());
         WriteNoResponseSend(writer, indexed.Where(static r => r.Handler.ResponseType is null).ToImmutableArray());
+        var kesultRequests = indexed.Where(static r => r.Handler.SuccessType is not null).ToImmutableArray();
+        WriteGenericKesultSend(writer, kesultRequests);
+        foreach (var (handler, index) in kesultRequests)
+        {
+            WriteUnwrapCore(writer, handler, index);
+        }
 
         for (var i = 0; i < streams.Length; i++)
         {
@@ -1117,6 +1130,15 @@ internal static partial class HostEmitter
             writer.Line(
                 $"public static extern {returnType} {HandlerAnalysis.InvokerName}([{UnsafeAccessorType}({type})] object{( handler.StaticInvoker ? "?" : "" )} handler, {handler.MessageType} message, {CancellationToken} cancellationToken);"
             );
+            if (handler.SuccessType is not null)
+            {
+                writer.Member();
+                writer.Line($"[{UnsafeAccessor}({UnsafeAccessorKind}.StaticMethod, Name = \"{HandlerAnalysis.UnwrapName}\")]");
+                writer.Line(
+                    $"public static extern {handler.SuccessType} {HandlerAnalysis.UnwrapName}([{UnsafeAccessorType}({type})] object? handler, {handler.ResponseType} response);"
+                );
+            }
+
             writer.Close();
         }
     }

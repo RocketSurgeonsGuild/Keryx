@@ -30,7 +30,7 @@ public class HandlerRuntimeTests : GeneratorTest
         public sealed record Count(int Value) : IRequest<int>;
         public sealed record Touch : IRequest;
         public sealed record Wait : IRequest;
-        public sealed record Numbers(int Count) : IStreamRequest<int>;
+        public sealed record Numbers(int Count) : IRequest<IAsyncEnumerable<int>>;
         public sealed record Happened : INotification;
 
         public partial class GreetHandler
@@ -104,7 +104,7 @@ public class HandlerRuntimeTests : GeneratorTest
         public sealed record Count(int Value) : IRequest<int>;
         public sealed record Touch : IRequest;
         public sealed record Wait : IRequest;
-        public sealed record Numbers(int Count) : IStreamRequest<int>;
+        public sealed record Numbers(int Count) : IRequest<IAsyncEnumerable<int>>;
         public sealed record Happened : INotification;
 
         public static partial class GreetHandler

@@ -55,7 +55,7 @@ public static partial class CancelOrder
 /// <summary>Streams every open order, oldest first.</summary>
 public static partial class ListOrders
 {
-    public sealed record Query : IStreamRequest<OrderSummary>;
+    public sealed record Query : IRequest<IAsyncEnumerable<OrderSummary>>;
 
     private static async IAsyncEnumerable<OrderSummary> Handle(
         Query request,

@@ -45,7 +45,7 @@ public class CrossAssemblyTests : HostTest
 
         public sealed record CreateOrder(string Sku) : IRequest<int>;
         public sealed record GetName(int Id) : IRequest<string>;
-        public sealed record Countdown(int From) : IStreamRequest<int>;
+        public sealed record Countdown(int From) : IRequest<IAsyncEnumerable<int>>;
 
         public interface IJournal { void Write(string entry); }
 
@@ -150,7 +150,7 @@ public class CrossAssemblyTests : HostTest
         var created = await mediator.Send((IRequest<int>)Create(ordersAssembly, "Orders.CreateOrder", "abc"), cancellationToken);
         var name = await mediator.Send((IRequest<string>)Create(ordersAssembly, "Orders.GetName", 7), cancellationToken);
         var items = new List<int>();
-        await foreach (var item in mediator.Stream((IStreamRequest<int>)Create(ordersAssembly, "Orders.Countdown", 3), cancellationToken))
+        await foreach (var item in mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(ordersAssembly, "Orders.Countdown", 3), cancellationToken))
         {
             items.Add(item);
         }
@@ -405,7 +405,7 @@ public class CrossAssemblyTests : HostTest
 
             public static partial class OwnStream
             {
-                public sealed record Query : IStreamRequest<int>;
+                public sealed record Query : IRequest<IAsyncEnumerable<int>>;
 
                 private static IAsyncEnumerable<int> Handle(Query request, IClock clock) => null!;
             }
@@ -672,7 +672,7 @@ public class CrossAssemblyTests : HostTest
             private static int Handle(Ping request) => 1;
         }
 
-        public sealed record Ticks : IStreamRequest<int>;
+        public sealed record Ticks : IRequest<IAsyncEnumerable<int>>;
 
         public static partial class TicksHandler
         {
@@ -764,13 +764,14 @@ public class CrossAssemblyTests : HostTest
         var unhandled = await CompileLibraryAsync(
             "Unhandled",
             """
+            using System.Collections.Generic;
             using Keryx;
 
             namespace Unhandled;
 
             public sealed record CreateOrder(string Sku) : IRequest<int>;
             public sealed record GetName(int Id) : IRequest<string>;
-            public sealed record Countdown(int From) : IStreamRequest<int>;
+            public sealed record Countdown(int From) : IRequest<IAsyncEnumerable<int>>;
             """,
             cancellationToken
         );
@@ -1191,7 +1192,7 @@ public class CrossAssemblyTests : HostTest
                 private static int Handle(Ping request) => 1;
             }
 
-            public sealed record Numbers : IStreamRequest<int>;
+            public sealed record Numbers : IRequest<IAsyncEnumerable<int>>;
 
             public static partial class NumbersHandler
             {
@@ -1213,7 +1214,7 @@ public class CrossAssemblyTests : HostTest
                     next.InvokeAsync(cancellationToken);
 
                 public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem>
                 {
                     Log.Entries.Add("split " + typeof(TRequest).Name);
@@ -1250,7 +1251,7 @@ public class CrossAssemblyTests : HostTest
         var mediatorService = scope.ServiceProvider.GetRequiredService<IMediator>();
         await Assert.That(await mediatorService.Send((IRequest<int>)Create(lib, "Lib.Ping"), cancellationToken)).IsEqualTo(1);
         var items = new List<int>();
-        await foreach (var item in mediatorService.Stream((IStreamRequest<int>)Create(lib, "Lib.Numbers"), cancellationToken))
+        await foreach (var item in mediatorService.Stream((IRequest<IAsyncEnumerable<int>>)Create(lib, "Lib.Numbers"), cancellationToken))
         {
             items.Add(item);
         }
@@ -1289,7 +1290,7 @@ public class CrossAssemblyTests : HostTest
             private static int Handle(Ping request) => 1;
         }
 
-        public sealed record Numbers : IStreamRequest<int>;
+        public sealed record Numbers : IRequest<IAsyncEnumerable<int>>;
 
         public static partial class NumbersHandler
         {
@@ -1314,7 +1315,7 @@ public class CrossAssemblyTests : HostTest
             }
 
             public static IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next, Infra.ILog log, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem> =>
                 next.InvokeAsync(cancellationToken);
         }
@@ -1381,7 +1382,7 @@ public class CrossAssemblyTests : HostTest
         var mediatorService = scope.ServiceProvider.GetRequiredService<IMediator>();
         await Assert.That(await mediatorService.Send((IRequest<int>)Create(lib, "Lib.Ping"), cancellationToken)).IsEqualTo(1);
         var items = new List<int>();
-        await foreach (var item in mediatorService.Stream((IStreamRequest<int>)Create(lib, "Lib.Numbers"), cancellationToken))
+        await foreach (var item in mediatorService.Stream((IRequest<IAsyncEnumerable<int>>)Create(lib, "Lib.Numbers"), cancellationToken))
         {
             items.Add(item);
         }
@@ -1790,6 +1791,7 @@ public class CrossAssemblyTests : HostTest
             "Lib",
             """
             using System.Threading.Tasks;
+            using System.Collections.Generic;
             using Keryx;
 
             namespace Lib;
@@ -1812,7 +1814,7 @@ public class CrossAssemblyTests : HostTest
                     next.InvokeAsync(default);
 
                 public static System.Collections.Generic.IAsyncEnumerable<TItem> HandleAsync<TRequest, TItem, TNext>(TRequest request, TNext next)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> =>
                     next.InvokeAsync(default);
             }
@@ -1826,7 +1828,7 @@ public class CrossAssemblyTests : HostTest
                                          + """
                                            namespace Sample;
 
-                                           public sealed record Names : IStreamRequest<string>;
+                                           public sealed record Names : IRequest<IAsyncEnumerable<string>>;
                                            public static partial class NamesHandler { private static IAsyncEnumerable<string> Handle(Names request) => null!; }
                                            """
                                        )

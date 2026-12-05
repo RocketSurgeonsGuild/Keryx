@@ -1,6 +1,7 @@
 ﻿{
   Before: [
-    using Keryx;
+    using System.Collections.Generic;
+using Keryx;
 
 namespace Sample;
 
@@ -9,7 +10,7 @@ public class Plain : IRequest<int> { }
 
 public record Positional(int Value) : IRequest<int>;
 
-public partial record Split : IStreamRequest<int>;
+public partial record Split : IRequest<IAsyncEnumerable<int>>;
 
 public partial record Split
 {
@@ -36,6 +37,7 @@ public static partial class Outer
       EquivalenceKey: Keryx.MakeSealed,
       After: {
         Input0.cs:
+using System.Collections.Generic;
 using Keryx;
 
 namespace Sample;
@@ -45,7 +47,7 @@ public sealed class Plain : IRequest<int> { }
 
 public record Positional(int Value) : IRequest<int>;
 
-public partial record Split : IStreamRequest<int>;
+public partial record Split : IRequest<IAsyncEnumerable<int>>;
 
 public partial record Split
 {
@@ -79,6 +81,7 @@ public static partial class Outer
       EquivalenceKey: Keryx.MakeSealed,
       After: {
         Input0.cs:
+using System.Collections.Generic;
 using Keryx;
 
 namespace Sample;
@@ -88,7 +91,7 @@ public class Plain : IRequest<int> { }
 
 public sealed record Positional(int Value) : IRequest<int>;
 
-public partial record Split : IStreamRequest<int>;
+public partial record Split : IRequest<IAsyncEnumerable<int>>;
 
 public partial record Split
 {
@@ -122,6 +125,7 @@ public static partial class Outer
       EquivalenceKey: Keryx.MakeSealed,
       After: {
         Input0.cs:
+using System.Collections.Generic;
 using Keryx;
 
 namespace Sample;
@@ -131,7 +135,7 @@ public class Plain : IRequest<int> { }
 
 public record Positional(int Value) : IRequest<int>;
 
-public sealed partial record Split : IStreamRequest<int>;
+public sealed partial record Split : IRequest<IAsyncEnumerable<int>>;
 
 public partial record Split
 {
@@ -165,6 +169,7 @@ public static partial class Outer
       EquivalenceKey: Keryx.MakeSealed,
       After: {
         Input0.cs:
+using System.Collections.Generic;
 using Keryx;
 
 namespace Sample;
@@ -174,7 +179,7 @@ public class Plain : IRequest<int> { }
 
 public record Positional(int Value) : IRequest<int>;
 
-public partial record Split : IStreamRequest<int>;
+public partial record Split : IRequest<IAsyncEnumerable<int>>;
 
 public partial record Split
 {
@@ -208,6 +213,7 @@ public static partial class Outer
       EquivalenceKey: Keryx.MakeSealed,
       After: {
         Input0.cs:
+using System.Collections.Generic;
 using Keryx;
 
 namespace Sample;
@@ -217,7 +223,7 @@ public class Plain : IRequest<int> { }
 
 public record Positional(int Value) : IRequest<int>;
 
-public partial record Split : IStreamRequest<int>;
+public partial record Split : IRequest<IAsyncEnumerable<int>>;
 
 public partial record Split
 {
@@ -251,6 +257,7 @@ public static partial class Outer
       EquivalenceKey: Keryx.MakeSealed,
       After: {
         Input0.cs:
+using System.Collections.Generic;
 using Keryx;
 
 namespace Sample;
@@ -260,7 +267,7 @@ public class Plain : IRequest<int> { }
 
 public record Positional(int Value) : IRequest<int>;
 
-public partial record Split : IStreamRequest<int>;
+public partial record Split : IRequest<IAsyncEnumerable<int>>;
 
 public partial record Split
 {

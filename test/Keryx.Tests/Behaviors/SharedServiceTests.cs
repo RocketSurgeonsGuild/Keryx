@@ -142,7 +142,7 @@ public partial class SharedServiceTests : HostTest
         _ = await mediator.Send((IRequest<int>)Create(host, "Sample.Ping"), cancellationToken);
         _ = await mediator.Send((IRequest<int>)Create(host, "Sample.Ping"), cancellationToken);
         _ = await mediator.Send((IRequest<int>)Create(host, "Sample.Probe"), cancellationToken);
-        await foreach (var _ in mediator.Stream((IStreamRequest<int>)Create(host, "Sample.Feed"), cancellationToken)) { }
+        await foreach (var _ in mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Feed"), cancellationToken)) { }
 
         await mediator.Publish((INotification)Create(host, "Sample.Placed"), cancellationToken);
 
@@ -213,7 +213,7 @@ public partial class SharedServiceTests : HostTest
             {
                 _ = await mediator.Send((IRequest<int>)Create(host, "Sample.Ping"), cancellationToken);
                 _ = await mediator.Send((IRequest<int>)Create(library.Assembly!, "Shared.Fetch"), cancellationToken);
-                await foreach (var _ in mediator.Stream((IStreamRequest<int>)Create(host, "Sample.Feed"), cancellationToken)) { }
+                await foreach (var _ in mediator.Stream((IRequest<IAsyncEnumerable<int>>)Create(host, "Sample.Feed"), cancellationToken)) { }
 
                 await mediator.Publish((INotification)Create(library.Assembly!, "Shared.Placed"), cancellationToken);
             }
@@ -462,7 +462,7 @@ public partial class SharedServiceTests : HostTest
             public static class StreamOne
             {
                 public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, IServiceProvider services, CancellationToken cancellationToken)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(cancellationToken);
             }
 
@@ -471,7 +471,7 @@ public partial class SharedServiceTests : HostTest
             public static class StreamTwo
             {
                 public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken, IServiceProvider? services = null)
-                    where TRequest : IStreamRequest<TItem>
+                    where TRequest : IRequest<IAsyncEnumerable<TItem>>
                     where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(cancellationToken);
             }
 
@@ -493,7 +493,7 @@ public partial class SharedServiceTests : HostTest
                     where TNext : struct, INext => next.InvokeAsync(cancellationToken);
             }
 
-            public sealed record Feed : IStreamRequest<int>;
+            public sealed record Feed : IRequest<IAsyncEnumerable<int>>;
             public static partial class FeedHandler
             {
                 [Behavior(typeof(StreamOne))]
@@ -825,7 +825,7 @@ public partial class SharedServiceTests : HostTest
         public static class StreamFirst
         {
             public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, Clock clock, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem>
             {
                 Seen.Write("stream.first " + clock);
@@ -838,7 +838,7 @@ public partial class SharedServiceTests : HostTest
         public static class StreamSecond
         {
             public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, Clock clock, IServiceProvider services, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem>
             {
                 Seen.Write("stream.second " + clock + " " + Seen.Which(services));
@@ -846,7 +846,7 @@ public partial class SharedServiceTests : HostTest
             }
         }
 
-        public sealed record Feed : IStreamRequest<int>;
+        public sealed record Feed : IRequest<IAsyncEnumerable<int>>;
         public static partial class FeedHandler
         {
             [Behavior(typeof(StreamFirst))]
@@ -974,7 +974,7 @@ public partial class SharedServiceTests : HostTest
         public static class StreamClock
         {
             public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, IClock clock, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(cancellationToken);
         }
 
@@ -994,7 +994,7 @@ public partial class SharedServiceTests : HostTest
             private static int Handle(Ping request, IClock clock, IStore? store = null, ILog? log = null) => 1;
         }
 
-        public sealed record Feed : IStreamRequest<int>;
+        public sealed record Feed : IRequest<IAsyncEnumerable<int>>;
 
         public partial class FeedHandler
         {
@@ -1088,7 +1088,7 @@ public partial class SharedServiceTests : HostTest
         public static class StreamStamp
         {
             public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, Clock clock, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem>
             {
                 Seen.Write("stream.behavior " + clock);
@@ -1120,7 +1120,7 @@ public partial class SharedServiceTests : HostTest
             }
         }
 
-        public sealed record Feed : IStreamRequest<int>;
+        public sealed record Feed : IRequest<IAsyncEnumerable<int>>;
 
         public partial class FeedHandler
         {
@@ -1257,7 +1257,7 @@ public partial class SharedServiceTests : HostTest
               public static class {{name}}
               {
                   public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken, {{services}})
-                      where TRequest : IStreamRequest<TItem>
+                      where TRequest : IRequest<IAsyncEnumerable<TItem>>
                       where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(cancellationToken);
               }
 
@@ -1285,7 +1285,7 @@ public partial class SharedServiceTests : HostTest
 
     /// <summary>The <c>Feed</c> stream request and its handler, with the behaviors attached.</summary>
     private static string Feed(params string[] behaviors) =>
-        "public sealed record Feed : IStreamRequest<int>;\n\npublic static partial class FeedHandler\n{\n"
+        "public sealed record Feed : IRequest<IAsyncEnumerable<int>>;\n\npublic static partial class FeedHandler\n{\n"
       + string.Concat(behaviors.Select(static b => $"    [Behavior(typeof({b}))]\n"))
       + "    private static IAsyncEnumerable<int> Handle(Feed request) => throw new NotSupportedException();\n}\n";
 

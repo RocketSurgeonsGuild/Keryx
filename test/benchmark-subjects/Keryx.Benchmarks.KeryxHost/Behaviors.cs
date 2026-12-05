@@ -119,7 +119,7 @@ public static class StreamPass1
         TNext next,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
-        where TRequest : IStreamRequest<TItem>
+        where TRequest : IRequest<IAsyncEnumerable<TItem>>
         where TNext : struct, IStreamNext<TItem>
     {
         Probe.Hit();
@@ -139,7 +139,7 @@ public static class StreamPass2
         TNext next,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
-        where TRequest : IStreamRequest<TItem>
+        where TRequest : IRequest<IAsyncEnumerable<TItem>>
         where TNext : struct, IStreamNext<TItem>
     {
         Probe.Hit();
@@ -159,7 +159,7 @@ public static class StreamPass3
         TNext next,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
-        where TRequest : IStreamRequest<TItem>
+        where TRequest : IRequest<IAsyncEnumerable<TItem>>
         where TNext : struct, IStreamNext<TItem>
     {
         Probe.Hit();

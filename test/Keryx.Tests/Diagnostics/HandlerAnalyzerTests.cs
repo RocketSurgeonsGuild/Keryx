@@ -55,7 +55,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments("public sealed record Ping : IRequest;", "private static async void Handle(Ping request) { await Task.Yield(); }")]
     [Arguments("public sealed record Ping : IRequest;", "private static ValueTask<int> Handle(Ping request) => default;")]
     [Arguments("public sealed record Ping : IRequest;", "private static int Handle(Ping request) => 1;")]
-    [Arguments("public sealed record Ping : IStreamRequest<int>;", "private static IEnumerable<int> Handle(Ping request) => [];")]
+    [Arguments("public sealed record Ping : IRequest<IAsyncEnumerable<int>>;", "private static IEnumerable<int> Handle(Ping request) => [];")]
     [Arguments("public sealed record Ping : INotification;", "private static int Handle(Ping request) => 1;")]
     [Arguments("public sealed record Ping : INotification;", "private static void Handle(Ping request) { }")]
     public async Task KRX002_Wrong_Return_Type(string request, string handler, CancellationToken cancellationToken)
@@ -73,7 +73,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
     [Arguments("public sealed record Ping : IRequest;", "private static ValueTask Handle(Ping request) => default;")]
     [Arguments("public sealed record Ping : IRequest;", "private static Task Handle(Ping request) => Task.CompletedTask;")]
     [Arguments("public sealed record Ping : IRequest;", "private static void Handle(Ping request) { }")]
-    [Arguments("public sealed record Ping : IStreamRequest<int>;", "private static IAsyncEnumerable<int> Handle(Ping request) => null!;")]
+    [Arguments("public sealed record Ping : IRequest<IAsyncEnumerable<int>>;", "private static IAsyncEnumerable<int> Handle(Ping request) => null!;")]
     [Arguments("public sealed record Ping : INotification;", "private static ValueTask Handle(Ping request) => default;")]
     [Arguments("public sealed record Ping : INotification;", "private static Task Handle(Ping request) => Task.CompletedTask;")]
     public async Task KRX002_Allowed_Return_Types(string request, string handler, CancellationToken cancellationToken)
@@ -115,8 +115,8 @@ public class HandlerAnalyzerTests : AnalyzerTest
     }
 
     [Test]
-    [Arguments("public abstract record Items : IStreamRequest<int>;", "the abstract type 'Items'")]
-    [Arguments("public closed record Items : IStreamRequest<int>;", "the closed type 'Items'")]
+    [Arguments("public abstract record Items : IRequest<IAsyncEnumerable<int>>;", "the abstract type 'Items'")]
+    [Arguments("public closed record Items : IRequest<IAsyncEnumerable<int>>;", "the closed type 'Items'")]
     public async Task KRX003_Handler_Of_A_Stream_Request_Base(string declaration, string what, CancellationToken cancellationToken)
     {
         // Stream request bases follow the request rule: each sealed stream request type has its own handler. 'closed' needs C# 15 (preview).
@@ -950,7 +950,7 @@ public class HandlerAnalyzerTests : AnalyzerTest
     private const string MessagesLibrary = """
         namespace Messages;
         public sealed record Ping : Keryx.IRequest<string>;
-        public sealed record Numbers : Keryx.IStreamRequest<int>;
+        public sealed record Numbers : Keryx.IRequest<System.Collections.Generic.IAsyncEnumerable<int>>;
         public sealed record Happened : Keryx.INotification;
         """;
 

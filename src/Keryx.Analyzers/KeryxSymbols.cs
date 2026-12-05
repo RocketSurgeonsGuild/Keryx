@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -14,11 +15,12 @@ internal sealed class KeryxSymbols
     /// </summary>
     public const LanguageVersion MinimumLanguageVersion = LanguageVersion.CSharp14;
 
-    private KeryxSymbols(Compilation compilation, INamedTypeSymbol requestOfT, INamedTypeSymbol streamRequest, INamedTypeSymbol notification)
+    private readonly ImmutableArray<INamedTypeSymbol> _kesults;
+
+    private KeryxSymbols(Compilation compilation, INamedTypeSymbol requestOfT, INamedTypeSymbol notification)
     {
         Compilation = compilation;
         RequestOfT = requestOfT;
-        StreamRequest = streamRequest;
         Notification = notification;
         Request = compilation.GetTypeByMetadataName(KnownTypeNames.IRequest);
         Sender = compilation.GetTypeByMetadataName(KnownTypeNames.ISender);
@@ -45,11 +47,13 @@ internal sealed class KeryxSymbols
         ValueTask = compilation.GetTypeByMetadataName(WellKnownTypeNames.ValueTask);
         ValueTaskOfT = compilation.GetTypeByMetadataName(WellKnownTypeNames.ValueTaskOfT);
         AsyncEnumerableOfT = compilation.GetTypeByMetadataName(WellKnownTypeNames.IAsyncEnumerableOfT);
+        KesultExceptionAttribute = compilation.GetTypeByMetadataName(KnownTypeNames.KesultExceptionAttribute);
+        KesultExceptionAttributeOfT = compilation.GetTypeByMetadataName(KnownTypeNames.KesultExceptionAttributeOfT);
+        _kesults = [.. KnownTypeNames.Kesults.Select(compilation.GetTypeByMetadataName).OfType<INamedTypeSymbol>()];
     }
 
     public Compilation Compilation { get; }
     public INamedTypeSymbol RequestOfT { get; }
-    public INamedTypeSymbol StreamRequest { get; }
     public INamedTypeSymbol Notification { get; }
 
     /// <summary>The non-generic <c>IRequest</c>: a request with no response.</summary>
@@ -79,15 +83,21 @@ internal sealed class KeryxSymbols
     public INamedTypeSymbol? ValueTask { get; }
     public INamedTypeSymbol? ValueTaskOfT { get; }
     public INamedTypeSymbol? AsyncEnumerableOfT { get; }
+    public INamedTypeSymbol? KesultExtensions => Compilation.GetTypeByMetadataName(KnownTypeNames.KesultExtensions);
+    public INamedTypeSymbol? KesultExceptionAttribute { get; }
+    public INamedTypeSymbol? KesultExceptionAttributeOfT { get; }
+
+    /// <summary>The <c>Kesult</c> type when <paramref name="type" /> closes one of them, else <see langword="null" />.</summary>
+    public INamedTypeSymbol? AsKesult(ITypeSymbol? type) =>
+        type is INamedTypeSymbol { Name: "Kesult" } named && _kesults.Contains(named.OriginalDefinition, SymbolEqualityComparer.Default) ? named : null;
 
     /// <summary>
     ///     Resolves the symbols, or returns <see langword="null" /> when the compilation does not reference Keryx.
     /// </summary>
     public static KeryxSymbols? Create(Compilation compilation) =>
         compilation.GetTypeByMetadataName(KnownTypeNames.IRequestOfT) is { } requestOfT
-     && compilation.GetTypeByMetadataName(KnownTypeNames.IStreamRequest) is { } streamRequest
      && compilation.GetTypeByMetadataName(KnownTypeNames.INotification) is { } notification
-            ? new(compilation, requestOfT, streamRequest, notification)
+            ? new(compilation, requestOfT, notification)
             : null;
 
     /// <summary>

@@ -8,12 +8,25 @@ internal static class KnownTypeNames
 {
     public const string IRequestOfT = "Keryx.IRequest`1";
     public const string IRequest = "Keryx.IRequest";
-    public const string IStreamRequest = "Keryx.IStreamRequest`1";
     public const string INotification = "Keryx.INotification";
     public const string ISender = "Keryx.ISender";
     public const string IPublisher = "Keryx.IPublisher";
     public const string IMediator = "Keryx.IMediator";
     public const string KeryxHandlerNotFoundException = "Keryx.KeryxHandlerNotFoundException";
+    public const string KeryxKesultFailureException = "Keryx.KeryxKesultFailureException";
+
+    public const string KesultExtensions = "Keryx.KesultExtensions";
+    public const string Kesult1 = "Keryx.Kesult`2";
+    public const string Kesult2 = "Keryx.Kesult`3";
+    public const string Kesult3 = "Keryx.Kesult`4";
+    public const string Kesult4 = "Keryx.Kesult`5";
+    public const string Kesult5 = "Keryx.Kesult`6";
+    public const string Kesult6 = "Keryx.Kesult`7";
+    public const string Kesult7 = "Keryx.Kesult`8";
+    public const string Kesult8 = "Keryx.Kesult`9";
+
+    /// <summary>The <c>Kesult</c> types, one per number of failure cases.</summary>
+    public static readonly string[] Kesults = [Kesult1, Kesult2, Kesult3, Kesult4, Kesult5, Kesult6, Kesult7, Kesult8];
 
     public const string INextOfT = "Keryx.INext`1";
     public const string INext = "Keryx.INext";
@@ -34,6 +47,8 @@ internal static class KnownTypeNames
     public const string ExcludeHandlerAttribute = "Keryx.ExcludeHandlerAttribute";
     public const string PublishStrategyAttribute = "Keryx.PublishStrategyAttribute";
     public const string HandlerOrderAttribute = "Keryx.HandlerOrderAttribute";
+    public const string KesultExceptionAttribute = "Keryx.KesultExceptionAttribute";
+    public const string KesultExceptionAttributeOfT = "Keryx.KesultExceptionAttribute`1";
 
     public const string KeryxHandlerAttribute = "Keryx.Internal.KeryxHandlerAttribute";
     public const string KeryxManifestAttribute = "Keryx.Internal.KeryxManifestAttribute";

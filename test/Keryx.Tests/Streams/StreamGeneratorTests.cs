@@ -28,7 +28,7 @@ public class StreamGeneratorTests : HostTest
                 TNext next,
                 [EnumeratorCancellation] CancellationToken cancellationToken
             )
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem>
             {
                 audit.Write("start");
@@ -44,7 +44,7 @@ public class StreamGeneratorTests : HostTest
         public static class Cache
         {
             public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, CancellationToken cancellationToken)
-                where TRequest : IStreamRequest<TItem>
+                where TRequest : IRequest<IAsyncEnumerable<TItem>>
                 where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(cancellationToken);
         }
 
@@ -65,7 +65,7 @@ public class StreamGeneratorTests : HostTest
             }
         }
 
-        public sealed record Orders(int Count) : IStreamRequest<string?>;
+        public sealed record Orders(int Count) : IRequest<IAsyncEnumerable<string?>>;
 
 
         """;
@@ -83,7 +83,7 @@ public class StreamGeneratorTests : HostTest
             }
 
             /// <summary>No behaviors: the handler's enumerable is returned as is, through the typed overload without boxing.</summary>
-            public readonly record struct Ticks(int Count) : IStreamRequest<int>;
+            public readonly record struct Ticks(int Count) : IRequest<IAsyncEnumerable<int>>;
             public static partial class TicksHandler
             {
                 private static IAsyncEnumerable<int> Handle(Ticks request) => throw new NotSupportedException();
@@ -93,7 +93,7 @@ public class StreamGeneratorTests : HostTest
             ///     The sealed case of an abstract stream request base (KRX024): the base has no handler, and the case's typed overload calls its
             ///     pipeline without a runtime type check.
             /// </summary>
-            public abstract record Shapes : IStreamRequest<int>;
+            public abstract record Shapes : IRequest<IAsyncEnumerable<int>>;
             public sealed record Circles : Shapes;
             public static partial class CirclesHandler
             {
@@ -123,7 +123,7 @@ public class StreamGeneratorTests : HostTest
                   public static class Step{{k}}
                   {
                       public static IAsyncEnumerable<TItem> Handle<TRequest, TItem, TNext>(TRequest request, TNext next, {{clock}}CancellationToken cancellationToken)
-                          where TRequest : IStreamRequest<TItem>
+                          where TRequest : IRequest<IAsyncEnumerable<TItem>>
                           where TNext : struct, IStreamNext<TItem> => next.InvokeAsync(cancellationToken);
                   }
 
@@ -132,7 +132,7 @@ public class StreamGeneratorTests : HostTest
             );
         }
 
-        builder.Append("public sealed record Numbers(int Count) : IStreamRequest<int>;\n\npublic static partial class NumbersHandler\n{\n");
+        builder.Append("public sealed record Numbers(int Count) : IRequest<IAsyncEnumerable<int>>;\n\npublic static partial class NumbersHandler\n{\n");
         for (var k = depth; k >= 1; k--)
         {
             builder.Append(CultureInfo.InvariantCulture, $"    [Behavior(typeof(Step{k}))]\n");
@@ -156,7 +156,7 @@ public class StreamGeneratorTests : HostTest
         {
             builder.Append(
                 CultureInfo.InvariantCulture,
-                $"public sealed record S{i} : IStreamRequest<int>;\npublic static partial class S{i}Handler {{ private static IAsyncEnumerable<int> Handle(S{i} request) => throw new NotSupportedException(); }}\n"
+                $"public sealed record S{i} : IRequest<IAsyncEnumerable<int>>;\npublic static partial class S{i}Handler {{ private static IAsyncEnumerable<int> Handle(S{i} request) => throw new NotSupportedException(); }}\n"
             );
         }
 

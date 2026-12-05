@@ -12,7 +12,7 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
 {
     [Test]
     [Arguments("public sealed class Both : IRequest<int>, IRequest<string> { }")]
-    [Arguments("public sealed class Both : IRequest<int>, IStreamRequest<int> { }")]
+    [Arguments("public sealed class Both : IRequest<int>, IRequest<IAsyncEnumerable<int>> { }")]
     [Arguments("public sealed class Both : IRequest<int>, INotification { }")]
     [Arguments("public abstract class Base : IRequest<int> { } public sealed class Both : Base, IRequest<string> { }")]
     public async Task KRX011_Conflicting_Interfaces(string source, CancellationToken cancellationToken)
@@ -24,7 +24,7 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
 
     [Test]
     [Arguments("public abstract class Base : IRequest<int> { } public sealed class Derived : Base { }")]
-    [Arguments("public interface IQuery : IRequest<int>, IStreamRequest<int> { }")]
+    [Arguments("public interface IQuery : IRequest<int>, IRequest<IAsyncEnumerable<int>> { }")]
     [Arguments("public sealed class Unit2 : IRequest { }")]
     public async Task KRX011_One_Closing(string source, CancellationToken cancellationToken)
     {
@@ -60,7 +60,7 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
     [Arguments("public class Get : IRequest<int> { }", "Request type 'Get'")]
     [Arguments("public record Get(int Id) : IRequest<string>;", "Request type 'Get'")]
     [Arguments("public record Get : IRequest;", "Request type 'Get'")]
-    [Arguments("public record Items : IStreamRequest<int>;", "Stream request type 'Items'")]
+    [Arguments("public record Items : IRequest<IAsyncEnumerable<int>>;", "Stream request type 'Items'")]
     [Arguments("public abstract record Command : IRequest; public record Ship : Command;", "Request type 'Ship'")]
     [Arguments("public partial record Split : IRequest<int>; public partial record Split { public int Value { get; init; } }", "Request type 'Split'")]
     [Arguments("public static class Outer { public class Nested : IRequest<int> { } }", "Request type 'Outer.Nested'")]
@@ -84,9 +84,9 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
 
     [Test]
     [Arguments("public sealed record Get : IRequest<int>;")]
-    [Arguments("public sealed class Get : IStreamRequest<int> { }")]
+    [Arguments("public sealed class Get : IRequest<IAsyncEnumerable<int>> { }")]
     [Arguments("public readonly record struct Get(int Id) : IRequest<int>;")]
-    [Arguments("public struct Get : IStreamRequest<int> { }")]
+    [Arguments("public struct Get : IRequest<IAsyncEnumerable<int>> { }")]
     [Arguments("public abstract record Command : IRequest; public sealed record Ship : Command; public sealed record Cancel : Command;")]
     [Arguments("public abstract class Query<T> : IRequest<T> { } public sealed class GetName : Query<string> { }")]
     [Arguments("public abstract record Base : IRequest<int>; public abstract record Middle : Base; public sealed record Leaf : Middle;")]
@@ -104,7 +104,7 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
 
     [Test]
     [Arguments("public closed record Shape : IRequest<int>; public sealed record Circle : Shape; public sealed record Square : Shape;", "")]
-    [Arguments("public closed class Shape : IStreamRequest<int> { } public sealed class Circle : Shape { }", "")]
+    [Arguments("public closed class Shape : IRequest<IAsyncEnumerable<int>> { } public sealed class Circle : Shape { }", "")]
     [Arguments("public closed record Shape : IRequest<int>; public sealed record Circle : Shape; public record Square : Shape;", "Square")]
     [Arguments("public closed record Shape : IRequest<int>; public closed record Round : Shape; public sealed record Circle : Round;", "")]
     public async Task KRX024_Closed_Request_Bases(string source, string unsealed, CancellationToken cancellationToken)
@@ -123,7 +123,7 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
     [Arguments("public static class Outer { internal sealed class Hidden : INotification { } }")]
     [Arguments("internal sealed class Result { } public sealed class Get : IRequest<Result> { }")]
     [Arguments("internal sealed class Result { } public sealed class Get : IRequest<List<Result>> { }")]
-    [Arguments("internal sealed class Item { } public sealed class List : IStreamRequest<Item> { }")]
+    [Arguments("internal sealed class Item { } public sealed class List : IRequest<IAsyncEnumerable<Item>> { }")]
     public async Task KRX016_Not_Public_Outside_A_Host(string source, CancellationToken cancellationToken)
     {
         var diagnostics = await AnalyzeAsync<MessageTypeAnalyzer>(source, cancellationToken);
@@ -249,14 +249,14 @@ public class MessageTypeAnalyzerTests : AnalyzerTest
             """
             namespace Sample;
 
-            public sealed class Both : IRequest<int>, IStreamRequest<int>, INotification { }
+            public sealed class Both : IRequest<int>, IRequest<IAsyncEnumerable<int>>, INotification { }
             public sealed class Get<T> : IRequest<T> { }
             public ref struct Span : IRequest<int> { }
             internal sealed class Hidden : IRequest<Result> { }
             internal sealed class Result { }
             [PublishStrategy(PublishStrategy.Parallel)] public sealed class NotANotification { }
             public class Open : IRequest<int> { }
-            public record OpenStream : IStreamRequest<int>;
+            public record OpenStream : IRequest<IAsyncEnumerable<int>>;
             """,
             cancellationToken
         );

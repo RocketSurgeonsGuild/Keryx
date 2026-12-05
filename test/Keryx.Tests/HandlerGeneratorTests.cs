@@ -225,7 +225,7 @@ public class HandlerGeneratorTests : GeneratorTest
         {
             public static partial class List
             {
-                public sealed record Query(int Count) : IStreamRequest<int>;
+                public sealed record Query(int Count) : IRequest<IAsyncEnumerable<int>>;
 
                 public sealed partial class Handler(IOrderRepository orders)
                 {
@@ -290,7 +290,7 @@ public class HandlerGeneratorTests : GeneratorTest
         {
             public static partial class List
             {
-                public sealed record Query(int Count) : IStreamRequest<int>;
+                public sealed record Query(int Count) : IRequest<IAsyncEnumerable<int>>;
 
                 private static async IAsyncEnumerable<int> Handle(Query request, IOrderRepository orders, [EnumeratorCancellation] CancellationToken cancellationToken)
                 {
@@ -385,8 +385,8 @@ public class HandlerGeneratorTests : GeneratorTest
             """
             namespace Sample;
 
-            public sealed record Countdown(int From) : IStreamRequest<int>;
-            public sealed record Names : IStreamRequest<string>;
+            public sealed record Countdown(int From) : IRequest<IAsyncEnumerable<int>>;
+            public sealed record Names : IRequest<IAsyncEnumerable<string>>;
 
             public static partial class CountdownHandler
             {

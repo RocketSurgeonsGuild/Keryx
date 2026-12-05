@@ -44,7 +44,7 @@ public class InterceptorTests : HostTest
         public readonly record struct Tick(int Value) : IRequest<int>;
         public static partial class TickHandler { private static int Handle(Tick request) => request.Value + 1; }
 
-        public sealed record Count(int Times) : IStreamRequest<int>;
+        public sealed record Count(int Times) : IRequest<IAsyncEnumerable<int>>;
         public static partial class CountHandler
         {
             private static IAsyncEnumerable<int> Handle(Count request) => Repeat(request.Times);
@@ -152,11 +152,38 @@ public class InterceptorTests : HostTest
                 return default;
             }
 
-            public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default)
+            public IAsyncEnumerable<TItem> Stream<TItem>(IRequest<IAsyncEnumerable<TItem>> request, CancellationToken cancellationToken = default)
             {
                 Calls.Add("Stream " + request.GetType().Name + " " + typeof(TItem).Name);
                 return Empty<TItem>();
             }
+
+            public IAsyncEnumerable<TItem> Stream<TResponse, TItem>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1>(IRequest<Kesult<TResult, T1>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2>(IRequest<Kesult<TResult, T1, T2>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3>(IRequest<Kesult<TResult, T1, T2, T3>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4>(IRequest<Kesult<TResult, T1, T2, T3, T4>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7, T8>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
 
             public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
                 where TNotification : INotification
@@ -235,11 +262,38 @@ public class InterceptorTests : HostTest
                 return default;
             }
 
-            public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default)
+            public IAsyncEnumerable<TItem> Stream<TItem>(IRequest<IAsyncEnumerable<TItem>> request, CancellationToken cancellationToken = default)
             {
                 Stacks.Add(new System.Diagnostics.StackTrace().ToString());
                 return Empty<TItem>();
             }
+
+            public IAsyncEnumerable<TItem> Stream<TResponse, TItem>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1>(IRequest<Kesult<TResult, T1>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2>(IRequest<Kesult<TResult, T1, T2>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3>(IRequest<Kesult<TResult, T1, T2, T3>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4>(IRequest<Kesult<TResult, T1, T2, T3, T4>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7, T8>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>> request, CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
 
             public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
                 where TNotification : INotification
@@ -264,7 +318,34 @@ public class InterceptorTests : HostTest
 
             public ValueTask Send(IRequest request, CancellationToken cancellationToken = default) => throw Error;
 
-            public IAsyncEnumerable<TItem> Stream<TItem>(IStreamRequest<TItem> request, CancellationToken cancellationToken = default) => throw Error;
+            public IAsyncEnumerable<TItem> Stream<TItem>(IRequest<IAsyncEnumerable<TItem>> request, CancellationToken cancellationToken = default) => throw Error;
+
+            public IAsyncEnumerable<TItem> Stream<TResponse, TItem>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1>(IRequest<Kesult<TResult, T1>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1, T2>(IRequest<Kesult<TResult, T1, T2>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3>(IRequest<Kesult<TResult, T1, T2, T3>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4>(IRequest<Kesult<TResult, T1, T2, T3, T4>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
+
+            public ValueTask<TResult> Send<TResult, T1, T2, T3, T4, T5, T6, T7, T8>(IRequest<Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>> request, CancellationToken cancellationToken = default) =>
+                throw Error;
 
             public ValueTask Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
                 where TNotification : INotification =>
