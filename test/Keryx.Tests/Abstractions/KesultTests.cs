@@ -24,10 +24,9 @@ public class KesultTests
         await Assert.That(result.TryGetValue(out decimal value)).IsTrue();
         await Assert.That(value).IsEqualTo(1m);
     }
-#if NET11_0_OR_GREATER
 
     [Test]
-    public async Task Is_A_CSharp_Union_On_Net11()
+    public async Task Is_A_CSharp_Union_On_Every_Target()
     {
         Kesult<IAsyncEnumerable<int>, string> result = "gone";
 
@@ -40,5 +39,4 @@ public class KesultTests
 
         await Assert.That(text).IsEqualTo("gone");
     }
-#endif
 }

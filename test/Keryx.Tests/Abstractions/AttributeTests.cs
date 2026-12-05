@@ -22,8 +22,8 @@ public class AttributeTests
     [Arguments(typeof(ExcludeHandlerAttribute), AttributeTargets.Assembly, true)]
     [Arguments(typeof(PublishStrategyAttribute), AttributeTargets.Class | AttributeTargets.Struct, false)]
     [Arguments(typeof(HandlerOrderAttribute), AttributeTargets.Method, false)]
-    [Arguments(typeof(StreamExceptionAttribute), AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface, false)]
-    [Arguments(typeof(StreamExceptionAttribute<>), AttributeTargets.Class | AttributeTargets.Struct, true)]
+    [Arguments(typeof(KesultExceptionAttribute), AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface, false)]
+    [Arguments(typeof(KesultExceptionAttribute<>), AttributeTargets.Class | AttributeTargets.Struct, true)]
     [Arguments(typeof(KeryxHandlerAttribute), AttributeTargets.Class, false)]
     [Arguments(typeof(KeryxManifestAttribute), AttributeTargets.Assembly, false)]
     public async Task Attribute_Has_The_Declared_Usage(Type attributeType, AttributeTargets targets, bool allowMultiple)
@@ -57,11 +57,11 @@ public class AttributeTests
                              "GlobalBehaviorAttribute",
                              "HandlerOrderAttribute",
                              "KeryxHandlerAttribute",
+                             "KesultExceptionAttribute",
+                             "KesultExceptionAttribute`1",
                              "KeryxManifestAttribute",
                              "NotificationBehaviorAttribute",
                              "PublishStrategyAttribute",
-                             "StreamExceptionAttribute",
-                             "StreamExceptionAttribute`1",
                              "RequestBehaviorAttribute",
                              "RunsAfterAttribute",
                              "RunsBeforeAttribute",

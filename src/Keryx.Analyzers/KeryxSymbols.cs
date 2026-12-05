@@ -47,8 +47,8 @@ internal sealed class KeryxSymbols
         ValueTask = compilation.GetTypeByMetadataName(WellKnownTypeNames.ValueTask);
         ValueTaskOfT = compilation.GetTypeByMetadataName(WellKnownTypeNames.ValueTaskOfT);
         AsyncEnumerableOfT = compilation.GetTypeByMetadataName(WellKnownTypeNames.IAsyncEnumerableOfT);
-        StreamExceptionAttribute = compilation.GetTypeByMetadataName(KnownTypeNames.StreamExceptionAttribute);
-        StreamExceptionAttributeOfT = compilation.GetTypeByMetadataName(KnownTypeNames.StreamExceptionAttributeOfT);
+        KesultExceptionAttribute = compilation.GetTypeByMetadataName(KnownTypeNames.KesultExceptionAttribute);
+        KesultExceptionAttributeOfT = compilation.GetTypeByMetadataName(KnownTypeNames.KesultExceptionAttributeOfT);
         _kesults = [.. KnownTypeNames.Kesults.Select(compilation.GetTypeByMetadataName).OfType<INamedTypeSymbol>()];
     }
 
@@ -83,8 +83,9 @@ internal sealed class KeryxSymbols
     public INamedTypeSymbol? ValueTask { get; }
     public INamedTypeSymbol? ValueTaskOfT { get; }
     public INamedTypeSymbol? AsyncEnumerableOfT { get; }
-    public INamedTypeSymbol? StreamExceptionAttribute { get; }
-    public INamedTypeSymbol? StreamExceptionAttributeOfT { get; }
+    public INamedTypeSymbol? KesultExtensions => Compilation.GetTypeByMetadataName(KnownTypeNames.KesultExtensions);
+    public INamedTypeSymbol? KesultExceptionAttribute { get; }
+    public INamedTypeSymbol? KesultExceptionAttributeOfT { get; }
 
     /// <summary>The <c>Kesult</c> type when <paramref name="type" /> closes one of them, else <see langword="null" />.</summary>
     public INamedTypeSymbol? AsKesult(ITypeSymbol? type) =>

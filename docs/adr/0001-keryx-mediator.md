@@ -259,9 +259,9 @@ A source generator can resolve all of that at compile time and still give develo
 under Behaviors.
 
 Amended 2026-12-05 (owner decision): `IStreamRequest<TItem>` is removed. A request whose response is `IAsyncEnumerable<TItem>`, or a
-`Kesult` of one, is a stream request; `Kesult<TResult, T1..T8>` is Keryx's union, sent with `Stream` (which throws for a failure, the
-exception it maps to or `KeryxStreamUnavailableException`) or `TryStream` (which returns it) (Streaming). New diagnostics KRX044,
-KRX045 and KRX046.
+`Kesult` of one, is a stream request; `Kesult<TResult, T1..T8>` is Keryx's union. `Send` returns its `TResult` and `Stream` its items,
+and both throw for a failure (the exception it maps to, or `KeryxKesultFailureException`). `SendFull` returns the `Kesult` of a request
+that is not a stream; a stream's `Kesult` is never handed out (Streaming). New diagnostics KRX044, KRX045 and KRX046.
 
 ## Packaging and repository
 
@@ -373,7 +373,8 @@ public interface ISender
     // A stream request responds with IAsyncEnumerable<T>, or a Kesult of one.
     IAsyncEnumerable<TItem> Stream<TItem>(IRequest<IAsyncEnumerable<TItem>> request, CancellationToken cancellationToken = default);
     IAsyncEnumerable<TItem> Stream<TResponse, TItem>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
-    ValueTask<TResponse> TryStreamResult<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
+    // One per number of failures, T1 to T8.
+    ValueTask<TResult> Send<TResult, T1>(IRequest<Kesult<TResult, T1>> request, CancellationToken cancellationToken = default);
 }
 
 public interface IPublisher
@@ -1538,19 +1539,25 @@ A stream request is a request whose response is `IAsyncEnumerable<TItem>`, or a 
 dispatches it only from `Stream`. A class that merely implements `IAsyncEnumerable<TItem>` is not a stream. When the response is
 `IAsyncEnumerable<TItem>` itself, its handler follows the normal handler rules and returns it.
 
-**`Kesult` streams.** `Kesult<TResult, T1..T8>` is a `readonly record struct` over one `object?`, on every target framework, and a C#
-union (`[Union]`, `IUnion`) on .NET 11. The handler returns it, directly or as a `ValueTask` or `Task`. The handler generator writes
-two invokers: `InvokeAsync`, an `async` iterator that calls the handler when enumerated, yields a success's items and throws for a
-failure; and `InvokeResultAsync`, which returns the `Kesult`. `Stream` of a `Kesult` is an extension method per arity over
-`ISender.Stream<TResponse, TItem>` (generic `Stream<TItem>` forwards to it; its result is cast to `IAsyncEnumerable<TItem>`, checked,
-since nothing constrains `TItem`), and `TryStream` one over `ISender.TryStreamResult<TResponse>`. The host mediator has typed overloads
-of both; the extension methods' calls are not intercepted. `TryStream` with stream behaviors awaits the handler first and runs them only
-for a success, over the stream the handler produced: each link of a `Kesult` stream pipeline takes that stream, and the last returns it
-in place of calling the handler (it is null on the `Stream` path). A failure throws `new E(value)` when mapped
-(`[StreamException(typeof(E))]` on the failure type, overridden by `[StreamException<E>(typeof(Failure))]` on the request; KRX045 when
+**`Kesult`.** `Kesult<TResult, T1..T8>` is a `readonly record struct` over one `object?` and a C# union (`[Union]`, `IUnion`) on every
+target framework; below .NET 11 the two types come from Polyfill, internal to Keryx. The handler of a `Kesult` request returns it,
+directly or as a `ValueTask` or `Task`. A switch over its value yields a success and throws for a failure: `new E(value)` when mapped
+(`[KesultException(typeof(E))]` on the failure type, overridden by `[KesultException<E>(typeof(Failure))]` on the request; KRX045 when
 `E` has no accessible constructor taking the value, KRX046 for a request mapping with no effect), else
-`KeryxStreamUnavailableException`, which carries the value. A stream behavior constrained `IRequest<IAsyncEnumerable<TItem>>` applies
-to plain streams only; one constrained `IRequest<TResponse>`, with `TResponse` unconstrained, applies to every stream request.
+`KeryxKesultFailureException`, which carries the value. A failure type more specific than the success type is matched first.
+
+- **`Send`** returns the success. `ISender` declares one `Send<TResult, T1, ...>` overload per number of failures, which wins over
+  `Send<TResponse>`. The handler generator adds a static `__keryx_Unwrap` member holding the switch, and the host calls it on the
+  result of the pipeline, so request behaviors see the whole `Kesult`.
+- **`SendFull`** is an extension method per arity over `Send<Kesult<...>>`, which still returns the response as declared.
+- **`Stream`** of a `Kesult` stream request: the handler generator writes `InvokeAsync` as an `async` iterator that calls the handler
+  when enumerated, switches, and yields the items. `Stream` is an extension method per arity over `ISender.Stream<TResponse, TItem>`
+  (generic `Stream<TItem>` forwards to it; its result is cast to `IAsyncEnumerable<TItem>`, checked, since nothing constrains
+  `TItem`). There is no way to receive the `Kesult` of a stream: a stream handed out on its own can outlive the scope that made it.
+
+The host mediator has typed `Send`, `SendFull` and `Stream` overloads. Calls of the extension methods and of the `Kesult` overloads of
+`Send` are not intercepted. A stream behavior constrained `IRequest<IAsyncEnumerable<TItem>>` applies to plain streams only; one
+constrained `IRequest<TResponse>`, with `TResponse` unconstrained, applies to every stream request.
 
 **No stream behaviors:** `Stream` returns the handler's enumerable as is. No extra allocation.
 

@@ -105,9 +105,6 @@ internal static class HandlerAnalysis
     public const string HandleAsyncName = "HandleAsync";
     public const string InvokerName = "InvokeAsync";
 
-    /// <summary>The invoker that returns the <c>Kesult</c> of a stream handler, without enumerating it.</summary>
-    public const string ResultInvokerName = "InvokeResultAsync";
-
     /// <summary>
     ///     The diagnostic of <c>[Experimental]</c> on the members Keryx generates into a handler class: they are for a host's generated code
     ///     only, so any other use is this error.
@@ -129,8 +126,8 @@ internal static class HandlerAnalysis
     /// <summary>
     ///     The prefix of the field the handler generator adds for each injected parameter (<c>__keryx_p_&lt;parameterName&gt;</c>, owner
     ///     decision 50). No other generated member starts with it: <see cref="InvokerName" /> has no prefix and the character after
-    ///     <see cref="ReservedMemberPrefix" /> in <see cref="StaticEntryName" /> is <c>I</c>, so no parameter name can make a field that
-    ///     collides with either (OQ-79).
+    ///     <see cref="ReservedMemberPrefix" /> in <see cref="StaticEntryName" /> is <c>I</c> and in <see cref="UnwrapName" /> is <c>U</c>, so no
+    ///     parameter name can make a field that collides with any of them (OQ-79).
     /// </summary>
     public const string InjectedFieldPrefix = ReservedMemberPrefix + "p_";
 
@@ -141,8 +138,11 @@ internal static class HandlerAnalysis
     /// </summary>
     public const string StaticEntryName = ReservedMemberPrefix + InvokerName;
 
-    /// <summary>The static entry beside <see cref="ResultInvokerName" />.</summary>
-    public const string ResultStaticEntryName = ReservedMemberPrefix + ResultInvokerName;
+    /// <summary>
+    ///     The static member the handler generator adds beside the invoker of a request that responds with a <c>Kesult</c>: it returns the
+    ///     success or throws for a failure, and the host's <c>Send</c> calls it after the pipeline.
+    /// </summary>
+    public const string UnwrapName = ReservedMemberPrefix + "Unwrap";
 
     /// <summary>
     ///     Whether a method is a handler candidate (ADR 0001, Which methods are handler candidates). Every other method is ignored.

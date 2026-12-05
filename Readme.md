@@ -449,15 +449,39 @@ Per `Stream` call, Keryx allocates one iterator per stream behavior (its own), n
 `CancellationTokenSource` only when both the `Stream` token and the `WithCancellation` token can be cancelled and differ. A null or
 unknown stream request throws from the `Stream()` call itself, before any behavior runs.
 
-### `Kesult`: streams that can fail
+### `Kesult`: requests that can fail
 
-`Kesult<TResult, T1, ... T8>` is Keryx's union of a success (`TResult`) and up to eight failures. A request that responds with a
-`Kesult` whose success is `IAsyncEnumerable<TItem>` is a stream request; any other `Kesult` is an ordinary response of `Send`.
+`Kesult<TResult, T1, ... T8>` is Keryx's union of a success (`TResult`) and up to eight failures. `TResult` decides how a request that
+responds with one is sent:
+
+| `TResult`                 | Send it with | You get                   | On a failure |
+| ------------------------- | ------------ | ------------------------- | ------------ |
+| `IAsyncEnumerable<TItem>` | `Stream`     | `IAsyncEnumerable<TItem>` | throws       |
+| anything else             | `Send`       | `ValueTask<TResult>`      | throws       |
+| anything else             | `SendFull`   | `ValueTask<Kesult<...>>`  | returned     |
 
 ```csharp
 public sealed record NotFound;
 public sealed record Unauthorized;
 
+public partial class GetOrder
+{
+    public sealed record Query(Guid Id) : IRequest<Kesult<Order, NotFound, Unauthorized>>;
+
+    private static async ValueTask<Kesult<Order, NotFound, Unauthorized>> Handle(
+        Query request, IOrderRepository orders, CancellationToken ct) =>
+        await orders.Find(request.Id, ct) is { } order ? order : new NotFound();
+}
+
+Order order = await mediator.Send(new GetOrder.Query(id), ct);       // a failure throws
+
+var result = await mediator.SendFull(new GetOrder.Query(id), ct);    // nothing thrown
+if (result is NotFound) { /* ... */ }
+```
+
+A stream that can fail has no `SendFull`: the stream never leaves the call it was made for, so its failures only throw.
+
+```csharp
 public partial class ListOrders
 {
     public sealed record Query(Guid Customer) : IRequest<Kesult<IAsyncEnumerable<Order>, NotFound, Unauthorized>>;
@@ -466,28 +490,19 @@ public partial class ListOrders
         Query request, IOrderRepository orders, CancellationToken ct) =>
         await orders.Exists(request.Customer, ct) ? new(orders.For(request.Customer)) : new(new NotFound());
 }
-```
 
-The handler returns the `Kesult`, directly or as a `ValueTask` or `Task`. There are two ways to send it:
-
-```csharp
-// Items only. The handler runs when the stream is enumerated, and a failure throws.
+// The handler runs when the stream is enumerated, and a failure throws.
 await foreach (var order in mediator.Stream(new ListOrders.Query(customer), ct)) { /* ... */ }
-
-// The result, without throwing. The handler runs now.
-var result = await mediator.TryStream(new ListOrders.Query(customer), ct);
-if (result.TryGetValue(out IAsyncEnumerable<Order>? found))
-{
-    await foreach (var order in found.WithCancellation(ct)) { /* ... */ }
-}
 ```
 
-- Stream behaviors wrap the items on both paths. `TryStream` awaits the handler first: a failure is returned as the handler produced
-  it, and no stream behavior runs.
-- `Stream` and `TryStream` of a `Kesult` are extension methods on `ISender`; the host mediator also has typed overloads. Calls of the
-  extension methods are not intercepted.
-- On .NET 11 `Kesult` is a C# union (`result is NotFound`, exhaustive `switch`, `return new NotFound();`). On older frameworks create
-  it with a constructor and read it with `TryGetValue` or `Value`.
+- The handler returns the `Kesult`, directly or as a `ValueTask` or `Task`.
+- Request behaviors see the whole `Kesult` as the response; `Send` throws after the pipeline has run. Stream behaviors wrap the items
+  of a success.
+- `SendFull`, and `Stream` of a `Kesult`, are extension methods on `ISender`; the host mediator also has typed overloads. Calls of
+  them through the interface, and of `Send` returning the success, are not intercepted.
+- `Kesult` is a C# union on every target framework (`result is NotFound`, exhaustive `switch`, `return new NotFound();`). A compiler
+  without unions can still create it with a constructor and read it with `TryGetValue` or `Value`.
+- An interface case, such as `IAsyncEnumerable<TItem>`, has no implicit operator: without union conversions, use the constructor.
 - A stream behavior constrained `TRequest : IRequest<IAsyncEnumerable<TItem>>` applies to plain streams only. To apply to every stream
   request, `Kesult` streams included, name the response without constraining it:
 
@@ -499,25 +514,26 @@ public static IAsyncEnumerable<TItem> Handle<TRequest, TResponse, TItem, TNext>(
 
 ### Exceptions for failures
 
-`Stream` throws the exception a failure maps to, else `KeryxStreamUnavailableException`, whose `Value` is the failure. Map one on the
-failure type or on the request:
+`Send` and `Stream` throw the exception a failure maps to, else `KeryxKesultFailureException`, whose `Value` is the failure. Map one on
+the failure type or on the request:
 
 ```csharp
 public sealed class NotFoundException(NotFound value) : Exception;
 public sealed class ForbiddenException(Unauthorized value) : Exception;
 
-[StreamException(typeof(NotFoundException))]
+[KesultException(typeof(NotFoundException))]
 public sealed record NotFound;
 
-[StreamException<ForbiddenException>(typeof(Unauthorized))] // a type you cannot annotate, or an override
-public sealed record Query : IRequest<Kesult<IAsyncEnumerable<Order>, NotFound, Unauthorized>>;
+[KesultException<ForbiddenException>(typeof(Unauthorized))] // a type you cannot annotate, or an override
+public sealed record Query(Guid Id) : IRequest<Kesult<Order, NotFound, Unauthorized>>;
 ```
 
 - Keryx throws `new TException(value)`: the exception has a constructor that takes the failure (further parameters optional),
   accessible to the request's assembly ([KRX045](#krx045)).
 - The request's mapping wins over the failure type's. A mapping that names no failure of its request is [KRX046](#krx046).
 - Mappings are read from the declared failure types, not their base types. An unmapped failure throws
-  `KeryxStreamUnavailableException`, even when a base of it that is also a failure is mapped.
+  `KeryxKesultFailureException`, even when a base of it that is also a failure is mapped.
+- A `null` success of a nullable `TResult` is returned; a result that holds nothing otherwise throws.
 
 ## Notifications
 
@@ -777,9 +793,9 @@ KRX014 (a `static` handler class with injected parameters, allowed since static 
 | <a id="krx041"></a>KRX041      | Warning  | `[PublishStrategy]` on a type that is not a notification.                                                                                                     |
 | <a id="krx042"></a>KRX042      | Warning  | `[Behavior]` where it has no effect (including on a notification handler method), or `[GlobalBehavior]` on a class without a behavior kind attribute or on a method that is not a behavior method. |
 | <a id="krx043"></a>KRX043      | Warning  | `[assembly: ExcludeHandler]` or `[assembly: ExcludeBehavior]` in a project that is not a host (`KeryxHost` is not `true`), where it has no effect.                                  |
-| <a id="krx044"></a>KRX044 | Error | A stream request, whose response is `IAsyncEnumerable<T>` or a `Kesult` of one, is sent with `Send`; send it with `Stream`. |
-| <a id="krx045"></a>KRX045 | Error | A mapped stream exception is not a concrete exception with an accessible constructor that takes the failure, or a request maps a failure twice. |
-| <a id="krx046"></a>KRX046 | Warning | A `[StreamException<TException>]` mapping names no failure of the request, or is not on a `Kesult` stream request. |
+| <a id="krx044"></a>KRX044 | Error | A stream request, whose response is `IAsyncEnumerable<T>` or a `Kesult` of one, is sent with `Send` or `SendFull`; send it with `Stream`. |
+| <a id="krx045"></a>KRX045 | Error | A mapped `Kesult` exception is not a concrete exception with an accessible constructor that takes the failure, or a request maps a failure twice. |
+| <a id="krx046"></a>KRX046 | Warning | A `[KesultException<TException>]` mapping names no failure of the request, or is not on a request that responds with a `Kesult`. |
 | <a id="krx050"></a>KRX050      | Error    | Code uses a member Keryx generated into a handler class (its constructor, `InvokeAsync`, an `Invoker`'s constructor or `InvokeAsync`). They are `internal` and for a host's generated code: send through the mediator. Reported by the compiler, from `[Experimental("KRX050")]` on those members (.NET 8 and later); a test that calls them suppresses it. |
 
 ## Benchmarks

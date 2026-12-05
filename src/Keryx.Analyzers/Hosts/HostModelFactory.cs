@@ -251,7 +251,7 @@ internal static class HostModelFactory
             Instance: model.Instance,
             Disposable: disposable,
             AsyncDisposable: asyncDisposable,
-            ResultType: model.StreamResponseType
+            SuccessType: model.SuccessType
         );
     }
 
@@ -367,7 +367,7 @@ internal static class HostModelFactory
             Disposable: instance && disposable,
             AsyncDisposable: instance && asyncDisposable,
             AccessorType: AccessorType(handlerClass, catalog.Compilation, internalMembers: manifestConstructor is not null),
-            ResultType: kind == HandlerKind.Stream && catalog.Symbols.AsKesult(classified.ResponseType) is { } kesult ? CSharpText.Type(kesult) : null
+            SuccessType: kind == HandlerKind.Request && catalog.Symbols.AsKesult(classified.ResponseType) is { } kesult ? CSharpText.Type(kesult.TypeArguments[0]) : null
         );
     }
 

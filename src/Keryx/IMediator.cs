@@ -3,7 +3,7 @@ namespace Keryx;
 /// <summary>
 ///     Sends requests and stream requests to their handlers.
 /// </summary>
-public interface ISender
+public partial interface ISender
 {
     /// <summary>
     ///     Sends a request through its pipeline to its handler and returns the response.
@@ -39,7 +39,7 @@ public interface ISender
 
     /// <summary>
     ///     Sends a stream request that responds with a <c>Kesult</c> of a stream. Call the <c>Stream(request)</c> extension method
-    ///     (<see cref="KesultStreamExtensions" />), which infers the type arguments.
+    ///     (<see cref="KesultExtensions" />), which infers the type arguments.
     /// </summary>
     /// <param name="request">The stream request. Dispatch is by its exact runtime type.</param>
     /// <param name="cancellationToken">The token passed to every stream behavior and to the handler.</param>
@@ -50,18 +50,6 @@ public interface ISender
     /// <exception cref="InvalidCastException"><typeparamref name="TItem" /> is not the item type of the request's stream.</exception>
     /// <exception cref="KeryxHandlerNotFoundException">The host knows no handler for the stream request's runtime type.</exception>
     IAsyncEnumerable<TItem> Stream<TResponse, TItem>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    ///     Sends a stream request that responds with a <c>Kesult</c> and returns that result without throwing for a failure. Call the
-    ///     <c>TryStream(request)</c> extension method (<see cref="KesultStreamExtensions" />), which only accepts a stream request.
-    /// </summary>
-    /// <param name="request">The stream request. Dispatch is by its exact runtime type.</param>
-    /// <param name="cancellationToken">The token passed to the handler and every stream behavior.</param>
-    /// <typeparam name="TResponse">The response type declared by the request.</typeparam>
-    /// <returns>The handler's result; the stream of a success is wrapped in the stream behaviors.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request" /> is <see langword="null" />.</exception>
-    /// <exception cref="KeryxHandlerNotFoundException">The host knows no <c>Kesult</c> stream handler for the request's runtime type.</exception>
-    ValueTask<TResponse> TryStreamResult<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

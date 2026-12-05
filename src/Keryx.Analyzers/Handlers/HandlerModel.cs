@@ -61,7 +61,13 @@ internal sealed record ParameterModel(string Name, string Type, ParameterRole Ro
 ///     For a stream request that responds with a <c>Kesult</c>, that type, fully qualified; <paramref name="ResponseType" /> is then the
 ///     item type. Otherwise <see langword="null" />.
 /// </param>
-/// <param name="ThrowArms">With <paramref name="StreamResponseType" />, the switch arms that throw for its failures.</param>
+/// <param name="SuccessType">
+///     For a request that is not a stream and responds with a <c>Kesult</c>, its success type, fully qualified; otherwise
+///     <see langword="null" />.
+/// </param>
+/// <param name="KesultArms">
+///     With <paramref name="StreamResponseType" /> or <paramref name="SuccessType" />, the switch arms over the <c>Kesult</c>'s value.
+/// </param>
 internal sealed record HandlerModel(
     string HintName,
     string? Namespace,
@@ -83,7 +89,8 @@ internal sealed record HandlerModel(
     AccessLevel ConstructorAccess = AccessLevel.Public,
     EquatableArray<ParameterModel> ConstructorParameters = default,
     string? StreamResponseType = null,
-    EquatableArray<string> ThrowArms = default
+    string? SuccessType = null,
+    EquatableArray<string> KesultArms = default
 )
 {
     /// <summary>

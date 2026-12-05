@@ -119,7 +119,14 @@ internal static partial class HostEmitter
 
         for (var i = 0; i < requests.Length; i++)
         {
-            WriteTypedSend(writer, requests[i].Handler, i);
+            if (requests[i].Handler.SuccessType is null)
+            {
+                WriteTypedSend(writer, requests[i].Handler, i);
+            }
+            else
+            {
+                WriteTypedKesultSend(writer, requests[i].Handler, i);
+            }
         }
 
         // Generic Send dispatches the requests with a response, and the Send of an IRequest those with none; each keeps its pipeline's
@@ -127,6 +134,12 @@ internal static partial class HostEmitter
         var indexed = requests.Select(static (p, i) => (p.Handler, Index: i)).ToImmutableArray();
         WriteGenericSend(writer, indexed.Where(static r => r.Handler.ResponseType is not null).ToImmutableArray());
         WriteNoResponseSend(writer, indexed.Where(static r => r.Handler.ResponseType is null).ToImmutableArray());
+        var kesultRequests = indexed.Where(static r => r.Handler.SuccessType is not null).ToImmutableArray();
+        WriteGenericKesultSend(writer, kesultRequests);
+        foreach (var (handler, index) in kesultRequests)
+        {
+            WriteUnwrapCore(writer, handler, index);
+        }
 
         for (var i = 0; i < streams.Length; i++)
         {
@@ -134,7 +147,6 @@ internal static partial class HostEmitter
         }
 
         WriteGenericStream(writer, streams.Select(static p => p.Handler).ToImmutableArray());
-        WriteGenericTryStream(writer, streams.Select(static (p, i) => (p.Handler, Index: i)).Where(static s => s.Handler.ResultType is not null).ToImmutableArray());
         WritePublish(writer, composition.Notifications, notifications);
 
         for (var i = 0; i < requests.Length; i++)
@@ -145,10 +157,6 @@ internal static partial class HostEmitter
         for (var i = 0; i < streams.Length; i++)
         {
             WriteStreamCore(writer, streams[i], i);
-            if (streams[i].Handler.ResultType is not null)
-            {
-                WriteTryStreamCore(writer, streams[i], i);
-            }
         }
 
         for (var i = 0; i < notifications.Length; i++)
@@ -690,19 +698,13 @@ internal static partial class HostEmitter
         None = 0,
         Pipeline = 1,
         Message = 2,
-
-        /// <summary>The stream a <c>TryStream</c> already has, which the end of the pipeline returns instead of calling the handler.</summary>
-        Source = 4,
     }
 
     /// <summary>
     ///     What the end of a request or stream pipeline reads: the request, and the context when it holds the handler or its services (the
     ///     invoker is not static and the handler is not a shared instance).
     /// </summary>
-    private static Captures End(HostPipeline pipeline) =>
-        Captures.Message
-      | ( pipeline.Handler.ReadsContext ? Captures.Pipeline : Captures.None )
-      | ( pipeline.Handler.ResultType is null ? Captures.None : Captures.Source );
+    private static Captures End(HostPipeline pipeline) => Captures.Message | ( pipeline.Handler.ReadsContext ? Captures.Pipeline : Captures.None );
 
     /// <summary>
     ///     What each link reads or passes on, outermost first: the last link what the end of the pipeline reads (<paramref name="end" />),
@@ -1010,8 +1012,7 @@ internal static partial class HostEmitter
             var isLast = k == pipeline.Behaviors.Length - 1;
             var body = !isLast
                 ? BehaviorCall(pipeline.Behaviors[k + 1], request.ContextServices, linkName(k + 1), links[k + 1], "request")
-                : ( request.ResultType is null ? "" : SourceName + " ?? " )
-                + HandlerInvocation(request, request.ServiceSlots, request.ContextServices, PipelineName + ".", HandlerFieldName, "request");
+                : HandlerInvocation(request, request.ServiceSlots, request.ContextServices, PipelineName + ".", HandlerFieldName, "request");
             WriteLink(
                 writer,
                 linkName(k),
@@ -1023,8 +1024,7 @@ internal static partial class HostEmitter
                 returnType,
                 body,
                 !isLast && pipeline.Behaviors[k + 1].ObliviousFit,
-                NextSummary(pipeline.Behaviors, k, "the handler"),
-                request.ResultType is null ? null : $"{AsyncEnumerable}<{request.ResponseType}>?"
+                NextSummary(pipeline.Behaviors, k, "the handler")
             );
         }
 
@@ -1130,12 +1130,12 @@ internal static partial class HostEmitter
             writer.Line(
                 $"public static extern {returnType} {HandlerAnalysis.InvokerName}([{UnsafeAccessorType}({type})] object{( handler.StaticInvoker ? "?" : "" )} handler, {handler.MessageType} message, {CancellationToken} cancellationToken);"
             );
-            if (handler.ResultType is not null)
+            if (handler.SuccessType is not null)
             {
                 writer.Member();
-                writer.Line($"[{UnsafeAccessor}({UnsafeAccessorKind}.{( handler.StaticInvoker ? "StaticMethod" : "Method" )}, Name = \"{HandlerAnalysis.ResultInvokerName}\")]");
+                writer.Line($"[{UnsafeAccessor}({UnsafeAccessorKind}.StaticMethod, Name = \"{HandlerAnalysis.UnwrapName}\")]");
                 writer.Line(
-                    $"public static extern {ValueTask}<{handler.ResultType}> {HandlerAnalysis.ResultInvokerName}([{UnsafeAccessorType}({type})] object{( handler.StaticInvoker ? "?" : "" )} handler, {handler.MessageType} message, {CancellationToken} cancellationToken);"
+                    $"public static extern {handler.SuccessType} {HandlerAnalysis.UnwrapName}([{UnsafeAccessorType}({type})] object? handler, {handler.ResponseType} response);"
                 );
             }
 
@@ -1161,35 +1161,33 @@ internal static partial class HostEmitter
         EquatableArray<ContextServiceModel> services,
         string context,
         string field,
-        string message,
-        bool result = false
+        string message
     )
     {
-        var invoker = result ? HandlerAnalysis.ResultInvokerName : HandlerAnalysis.InvokerName;
         if (handler.AccessorType is not null)
         {
             // A handler class generated code cannot name: its InvokeAsync is called through its accessor, with the instance (or null for a
             // static invoker) first.
             var instance = handler.StaticInvoker ? "null" : handler.Shared ? $"{SharedHandlerName(handler.SharedIndex)}.{SharedInstanceField}" : context + field;
-            return $"{HandlerAccessName(handler.AccessorIndex)}.{invoker}({instance}, {message}, cancellationToken)";
+            return $"{HandlerAccessName(handler.AccessorIndex)}.{HandlerAnalysis.InvokerName}({instance}, {message}, cancellationToken)";
         }
 
         if (handler.StaticInvoker)
         {
-            return $"{handler.HandlerClass}.{invoker}({message}, cancellationToken)";
+            return $"{handler.HandlerClass}.{HandlerAnalysis.InvokerName}({message}, cancellationToken)";
         }
 
         if (handler.Shared)
         {
-            return $"{SharedHandlerName(handler.SharedIndex)}.{SharedInstanceField}.{invoker}({message}, cancellationToken)";
+            return $"{SharedHandlerName(handler.SharedIndex)}.{SharedInstanceField}.{HandlerAnalysis.InvokerName}({message}, cancellationToken)";
         }
 
         if (!handler.StaticEntry)
         {
-            return $"{context}{field}.{invoker}({message}, cancellationToken)";
+            return $"{context}{field}.{HandlerAnalysis.InvokerName}({message}, cancellationToken)";
         }
 
-        var call = new StringBuilder(128).Append(handler.HandlerClass).Append('.').Append(result ? HandlerAnalysis.ResultStaticEntryName : HandlerAnalysis.StaticEntryName).Append('(').Append(message);
+        var call = new StringBuilder(128).Append(handler.HandlerClass).Append('.').Append(HandlerAnalysis.StaticEntryName).Append('(').Append(message);
         for (var j = 0; j < handler.Services.Count; j++)
         {
             call.Append(", ").Append(SlotArgument(services, slots[j], handler.Services[j], context));
@@ -1274,12 +1272,16 @@ internal static partial class HostEmitter
         string returnType,
         string body,
         bool obliviousFit,
-        string summary,
-        string? sourceType = null
+        string summary
     )
     {
-        var parameters = LinkList(captures, $"{contextName} {PipelineName}", $"{messageType} {messageName}", $"{sourceType} {SourceName}");
-        parameters = parameters.Length == 0 ? "" : $"({parameters})";
+        var parameters = ( captures & ( Captures.Pipeline | Captures.Message ) ) switch
+        {
+            Captures.Pipeline | Captures.Message => $"({contextName} {PipelineName}, {messageType} {messageName})",
+            Captures.Pipeline => $"({contextName} {PipelineName})",
+            Captures.Message => $"({messageType} {messageName})",
+            _ => "",
+        };
 
         writer.Member();
         writer.Documentation(summary);
@@ -1299,27 +1301,6 @@ internal static partial class HostEmitter
 
         writer.Close();
     }
-
-    /// <summary>The parameters or arguments of a link that takes <paramref name="captures" />, in order.</summary>
-    private static string LinkList(Captures captures, string pipeline, string message, string source)
-    {
-        var list = new StringBuilder(64);
-        Add(Captures.Pipeline, pipeline);
-        Add(Captures.Message, message);
-        Add(Captures.Source, source);
-        return list.ToString();
-
-        void Add(Captures capture, string text)
-        {
-            if (( captures & capture ) != 0)
-            {
-                list.Append(list.Length == 0 ? "" : ", ").Append(text);
-            }
-        }
-    }
-
-    /// <summary>The name of the stream a <c>Kesult</c> stream pipeline already has.</summary>
-    private const string SourceName = "source";
 
     /// <summary>The one-line summary of link <paramref name="position" />: whose <c>next</c> it is, and where it goes.</summary>
     private static string NextSummary(ImmutableArray<PipelineBehaviorModel> behaviors, int position, string end) =>
@@ -1371,7 +1352,15 @@ internal static partial class HostEmitter
                     call.Append(message);
                     break;
                 case BehaviorParameterRole.Next:
-                    call.Append("new(").Append(LinkList(linkCaptures, PipelineName, message, SourceName)).Append(')');
+                    call.Append(
+                        ( linkCaptures & ( Captures.Pipeline | Captures.Message ) ) switch
+                        {
+                            Captures.Pipeline | Captures.Message => $"new({PipelineName}, {message})",
+                            Captures.Pipeline => $"new({PipelineName})",
+                            Captures.Message => $"new({message})",
+                            _ => "new()",
+                        }
+                    );
                     break;
                 case BehaviorParameterRole.CancellationToken:
                     call.Append("cancellationToken");

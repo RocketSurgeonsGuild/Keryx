@@ -7,17 +7,17 @@ namespace Keryx.Analyzers.Handlers;
 /// <summary>
 ///     One exception mapping: the failure type and the exception thrown for it, with the attribute that declares it.
 /// </summary>
-internal sealed record StreamExceptionMapping(ITypeSymbol? Case, ITypeSymbol? Exception, AttributeData Attribute);
+internal sealed record KesultExceptionMapping(ITypeSymbol? Case, ITypeSymbol? Exception, AttributeData Attribute);
 
 /// <summary>
-///     What the handler generator and <c>StreamExceptionAnalyzer</c> share (ADR 0001, Streaming): the failure types of a <c>Kesult</c>
-///     stream request and the exceptions they map to.
+///     What the handler generator and <c>KesultExceptionAnalyzer</c> share (ADR 0001, Streaming): the failure types of a request that responds with
+///     a <c>Kesult</c> and the exceptions they map to.
 /// </summary>
-internal static class KesultStreams
+internal static class KesultResponses
 {
-    /// <summary>The <c>Kesult</c> a request responds with when it is a stream request, else <see langword="null" />.</summary>
+    /// <summary>The <c>Kesult</c> a request or stream request responds with, else <see langword="null" />.</summary>
     public static INamedTypeSymbol? Response(ITypeSymbol request, KeryxSymbols symbols) =>
-        MessageType.Classify(request, symbols) is { IsStream: true } message ? symbols.AsKesult(message.ResponseType) : null;
+        symbols.AsKesult(MessageType.Classify(request, symbols).ResponseType);
 
     /// <summary>The failure types, each once, without nullable annotations and with <c>Nullable&lt;T&gt;</c> as <c>T</c>.</summary>
     public static ImmutableArray<ITypeSymbol> Failures(INamedTypeSymbol kesult) =>
@@ -28,54 +28,62 @@ internal static class KesultStreams
             ? nullable.TypeArguments[0]
             : type.WithNullableAnnotation(NullableAnnotation.None);
 
-    /// <summary>The <c>[StreamException&lt;TException&gt;(typeof(Case))]</c> mappings on a request, in declared order.</summary>
-    public static IEnumerable<StreamExceptionMapping> RequestMappings(ITypeSymbol request, KeryxSymbols symbols) =>
+    /// <summary>The <c>[KesultException&lt;TException&gt;(typeof(Case))]</c> mappings on a request, in declared order.</summary>
+    public static IEnumerable<KesultExceptionMapping> RequestMappings(ITypeSymbol request, KeryxSymbols symbols) =>
         request.GetAttributes()
-               .Where(a => a.AttributeClass is { } type && KeryxSymbols.Is(type, symbols.StreamExceptionAttributeOfT))
-               .Select(static a => new StreamExceptionMapping(
+               .Where(a => a.AttributeClass is { } type && KeryxSymbols.Is(type, symbols.KesultExceptionAttributeOfT))
+               .Select(static a => new KesultExceptionMapping(
                            a.ConstructorArguments is [{ Value: ITypeSymbol caseType }] ? Normalize(caseType) : null,
                            a.AttributeClass!.TypeArguments[0],
                            a
                        )
                 );
 
-    /// <summary>The <c>[StreamException(typeof(TException))]</c> mapping on a failure type, or <see langword="null" />.</summary>
-    public static StreamExceptionMapping? TypeMapping(ITypeSymbol failure, KeryxSymbols symbols) =>
-        failure.OriginalDefinition.GetAttributes().FirstOrDefault(a => KeryxSymbols.IsAttribute(a, symbols.StreamExceptionAttribute)) is { } attribute
+    /// <summary>The <c>[KesultException(typeof(TException))]</c> mapping on a failure type, or <see langword="null" />.</summary>
+    public static KesultExceptionMapping? TypeMapping(ITypeSymbol failure, KeryxSymbols symbols) =>
+        failure.OriginalDefinition.GetAttributes().FirstOrDefault(a => KeryxSymbols.IsAttribute(a, symbols.KesultExceptionAttribute)) is { } attribute
             ? new(failure, attribute.ConstructorArguments is [{ Value: ITypeSymbol exception }] ? exception : null, attribute)
             : null;
 
     /// <summary>The mapping in effect for a request's failure type: the request's own, else the failure type's.</summary>
-    public static StreamExceptionMapping? Mapping(ITypeSymbol request, ITypeSymbol failure, KeryxSymbols symbols) =>
+    public static KesultExceptionMapping? Mapping(ITypeSymbol request, ITypeSymbol failure, KeryxSymbols symbols) =>
         RequestMappings(request, symbols).FirstOrDefault(m => SymbolEqualityComparer.Default.Equals(m.Case, failure)) ?? TypeMapping(failure, symbols);
 
     /// <summary>
-    ///     The switch arms that throw for the failures of a request's <c>Kesult</c>, a more specific type before one it converts to (the
-    ///     compiler rejects the other order): each throws its mapped exception, or <c>KeryxStreamUnavailableException</c> when it needs an
-    ///     arm of its own to stay out of a mapped base type's. A mapping that cannot be thrown (KRX045) is left out.
+    ///     The switch arms over a request's <c>Kesult.Value</c>: one yields the success, the others throw for the failures, a more specific
+    ///     type before one it converts to (the compiler rejects the other order). A failure throws its mapped exception, or
+    ///     <c>KeryxKesultFailureException</c> when it needs an arm of its own to stay out of a mapped or successful base type's. A mapping
+    ///     that cannot be thrown (KRX045) is left out. The discard arm is the caller's.
     /// </summary>
     /// <param name="request">The request type.</param>
     /// <param name="kesult">Its response.</param>
-    /// <param name="unavailable">The expression that throws <c>KeryxStreamUnavailableException</c>.</param>
+    /// <param name="success">The success type, as the success arm matches and yields it.</param>
+    /// <param name="unavailable">The expression that throws <c>KeryxKesultFailureException</c>.</param>
     /// <param name="symbols">The compilation's Keryx symbols.</param>
-    public static ImmutableArray<string> ThrowArms(ITypeSymbol request, INamedTypeSymbol kesult, string unavailable, KeryxSymbols symbols)
+    public static ImmutableArray<string> Arms(ITypeSymbol request, INamedTypeSymbol kesult, ITypeSymbol success, string unavailable, KeryxSymbols symbols)
     {
         var compilation = symbols.Compilation;
-        var remaining = Failures(kesult).ToList();
-        var arms = new List<(ITypeSymbol Case, ITypeSymbol? Exception)>(remaining.Count);
+        var successCase = Normalize(success);
+        // The success first, so it wins over an unrelated failure type.
+        var remaining = new List<ITypeSymbol> { successCase };
+        remaining.AddRange(Failures(kesult).Where(f => !SymbolEqualityComparer.Default.Equals(f, successCase)));
+        var arms = new List<(ITypeSymbol Case, ITypeSymbol? Exception, bool Success)>(remaining.Count);
         while (remaining.Count > 0)
         {
             var at = MostSpecific(remaining, compilation);
             var next = remaining[at];
             remaining.RemoveAt(at);
-            var exception = Mapping(request, next, symbols) is { } mapping && Problem(mapping.Exception, next, request, compilation) is null
-                ? mapping.Exception
-                : null;
-            arms.Add((next, exception));
+            var isSuccess = SymbolEqualityComparer.Default.Equals(next, successCase);
+            var exception = !isSuccess
+                         && Mapping(request, next, symbols) is { } mapping
+                         && Problem(mapping.Exception, next, request, compilation) is null
+                    ? mapping.Exception
+                    : null;
+            arms.Add((next, exception, isSuccess));
         }
 
-        // Unmapped arms after the last mapped one say nothing the discard arm does not.
-        while (arms.Count > 0 && arms[arms.Count - 1].Exception is null)
+        // Unmapped failures after the last arm that says something say nothing the discard arm does not.
+        while (arms.Count > 0 && arms[arms.Count - 1] is { Exception: null, Success: false })
         {
             arms.RemoveAt(arms.Count - 1);
         }
@@ -85,6 +93,11 @@ internal static class KesultStreams
             .. arms.Select((arm, i) =>
                     {
                         var pattern = CSharpText.TypeOf(arm.Case);
+                        if (arm.Success)
+                        {
+                            return $"{pattern} __value => __value";
+                        }
+
                         if (arm.Exception is not { } exception)
                         {
                             return $"{pattern} => {unavailable}";

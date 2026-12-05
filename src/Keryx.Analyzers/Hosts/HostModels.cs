@@ -92,7 +92,8 @@ namespace Keryx.Analyzers.Hosts;
 ///     over those handler classes in ordinal order (<see cref="HostComposition.AccessedHandlers" />); -1 until then and for any other handler.
 /// </param>
 /// <remarks>
-///     <c>ResultType</c> is the <c>Kesult</c> a stream request responds with, fully qualified, else <see langword="null" />.
+///     <c>SuccessType</c> is the success type of a request that is not a stream and responds with a <c>Kesult</c>, fully qualified, else
+///     <see langword="null" />.
 /// </remarks>
 internal sealed record HostHandlerModel(
     string HandlerClass,
@@ -118,7 +119,7 @@ internal sealed record HostHandlerModel(
     bool AsyncDisposable = false,
     string? AccessorType = null,
     int AccessorIndex = -1,
-    string? ResultType = null
+    string? SuccessType = null
 )
 {
     /// <summary>

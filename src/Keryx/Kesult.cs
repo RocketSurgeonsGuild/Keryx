@@ -1,6 +1,4 @@
-#if NET11_0_OR_GREATER
 using System.Runtime.CompilerServices;
-#endif
 
 namespace Keryx;
 
@@ -9,22 +7,19 @@ namespace Keryx;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
 /// <typeparam name="T1">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>
@@ -84,23 +79,20 @@ public readonly record struct Kesult<TResult, T1>
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
 /// <typeparam name="T1">The type of a failure.</typeparam>
 /// <typeparam name="T2">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1, T2> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1, T2>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>
@@ -183,24 +175,21 @@ public readonly record struct Kesult<TResult, T1, T2>
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
 /// <typeparam name="T1">The type of a failure.</typeparam>
 /// <typeparam name="T2">The type of a failure.</typeparam>
 /// <typeparam name="T3">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1, T2, T3> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1, T2, T3>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>
@@ -306,12 +295,13 @@ public readonly record struct Kesult<TResult, T1, T2, T3>
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
@@ -319,12 +309,8 @@ public readonly record struct Kesult<TResult, T1, T2, T3>
 /// <typeparam name="T2">The type of a failure.</typeparam>
 /// <typeparam name="T3">The type of a failure.</typeparam>
 /// <typeparam name="T4">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1, T2, T3, T4> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1, T2, T3, T4>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>
@@ -453,12 +439,13 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4>
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
@@ -467,12 +454,8 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4>
 /// <typeparam name="T3">The type of a failure.</typeparam>
 /// <typeparam name="T4">The type of a failure.</typeparam>
 /// <typeparam name="T5">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>
@@ -624,12 +607,13 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5>
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
@@ -639,12 +623,8 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5>
 /// <typeparam name="T4">The type of a failure.</typeparam>
 /// <typeparam name="T5">The type of a failure.</typeparam>
 /// <typeparam name="T6">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>
@@ -819,12 +799,13 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6>
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
@@ -835,12 +816,8 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6>
 /// <typeparam name="T5">The type of a failure.</typeparam>
 /// <typeparam name="T6">The type of a failure.</typeparam>
 /// <typeparam name="T7">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6, T7> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>
@@ -1038,12 +1015,13 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>
 /// </summary>
 /// <remarks>
 ///     <para>
-///         On .NET 11 it is a C# union, so it supports union conversions and exhaustive pattern matching. Everywhere, create it
-///         with a constructor and read it with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
+///         A C# union, so it supports union conversions and exhaustive pattern matching where the compiler does. It can always be
+///         created with a constructor and read with <c>TryGetValue</c> or <see cref="Value" />. The case types should be distinct.
 ///     </para>
 ///     <para>
-///         A request that responds with a <c>Kesult</c> whose <typeparamref name="TResult" /> is <see cref="IAsyncEnumerable{T}" />
-///         is a stream request: <c>Stream</c> yields the items and throws for a failure, and <c>TryStream</c> returns the result.
+///         For a request that responds with a <c>Kesult</c>, <c>Send</c> returns the <typeparamref name="TResult" /> and throws for a
+///         failure, and <c>SendFull</c> returns the <c>Kesult</c>. When <typeparamref name="TResult" /> is
+///         <see cref="IAsyncEnumerable{T}" /> it is a stream request: <c>Stream</c> yields the items and throws for a failure.
 ///     </para>
 /// </remarks>
 /// <typeparam name="TResult">The type of a success.</typeparam>
@@ -1055,12 +1033,8 @@ public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6, T7>
 /// <typeparam name="T6">The type of a failure.</typeparam>
 /// <typeparam name="T7">The type of a failure.</typeparam>
 /// <typeparam name="T8">The type of a failure.</typeparam>
-#if NET11_0_OR_GREATER
 [Union]
 public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8> : IUnion
-#else
-public readonly record struct Kesult<TResult, T1, T2, T3, T4, T5, T6, T7, T8>
-#endif
 {
     /// <summary>Creates a result that holds a success.</summary>
     /// <param name="value">The success.</param>

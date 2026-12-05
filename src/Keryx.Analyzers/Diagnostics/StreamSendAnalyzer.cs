@@ -7,8 +7,8 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Keryx.Analyzers.Diagnostics;
 
 /// <summary>
-///     KRX044: a stream request passed to <c>Send</c> of an <c>ISender</c>
-///     (also through <c>IMediator</c> or the host's mediator). Reported on the invocation.
+///     KRX044: a stream request passed to a <c>Send</c> of an <c>ISender</c> (also through <c>IMediator</c> or the host's mediator), or to
+///     <c>SendFull</c>. Reported on the invocation.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class StreamSendAnalyzer : DiagnosticAnalyzer
@@ -39,20 +39,37 @@ public sealed class StreamSendAnalyzer : DiagnosticAnalyzer
     {
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
-        if (method is not { Name: "Send", TypeArguments: [var response], Parameters: [{ Type: INamedTypeSymbol parameter }, ..] }
-         || !SymbolEqualityComparer.Default.Equals(parameter.OriginalDefinition, symbols.RequestOfT)
-         || !( SymbolEqualityComparer.Default.Equals(method.ContainingType, sender)
+        int request;
+        if (method.Name == "Send"
+         && ( SymbolEqualityComparer.Default.Equals(method.ContainingType, sender)
             || method.ContainingType.AllInterfaces.Contains(sender, SymbolEqualityComparer.Default) ))
+        {
+            request = 0;
+        }
+        else if (method.Name == "SendFull" && SymbolEqualityComparer.Default.Equals(method.ContainingType, symbols.KesultExtensions))
+        {
+            // The extension in its static form takes the sender first; in its reduced form the sender is the receiver.
+            request = method.ReducedFrom is null ? 1 : 0;
+        }
+        else
         {
             return;
         }
 
+        if (method.Parameters.Length <= request
+         || method.Parameters[request].Type is not INamedTypeSymbol parameter
+         || !SymbolEqualityComparer.Default.Equals(parameter.OriginalDefinition, symbols.RequestOfT))
+        {
+            return;
+        }
+
+        var response = parameter.TypeArguments[0];
         if (MessageType.StreamItem(response, symbols) is null)
         {
             return;
         }
 
-        var argument = invocation.Arguments.FirstOrDefault(static a => a.Parameter?.Ordinal == 0)?.Value;
+        var argument = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == request)?.Value;
         while (argument is IConversionOperation conversion)
         {
             argument = conversion.Operand;

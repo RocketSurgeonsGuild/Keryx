@@ -13,9 +13,9 @@ internal static class KnownTypeNames
     public const string IPublisher = "Keryx.IPublisher";
     public const string IMediator = "Keryx.IMediator";
     public const string KeryxHandlerNotFoundException = "Keryx.KeryxHandlerNotFoundException";
-    public const string KeryxStreamUnavailableException = "Keryx.KeryxStreamUnavailableException";
+    public const string KeryxKesultFailureException = "Keryx.KeryxKesultFailureException";
 
-    public const string KesultStreamExtensions = "Keryx.KesultStreamExtensions";
+    public const string KesultExtensions = "Keryx.KesultExtensions";
     public const string Kesult1 = "Keryx.Kesult`2";
     public const string Kesult2 = "Keryx.Kesult`3";
     public const string Kesult3 = "Keryx.Kesult`4";
@@ -47,8 +47,8 @@ internal static class KnownTypeNames
     public const string ExcludeHandlerAttribute = "Keryx.ExcludeHandlerAttribute";
     public const string PublishStrategyAttribute = "Keryx.PublishStrategyAttribute";
     public const string HandlerOrderAttribute = "Keryx.HandlerOrderAttribute";
-    public const string StreamExceptionAttribute = "Keryx.StreamExceptionAttribute";
-    public const string StreamExceptionAttributeOfT = "Keryx.StreamExceptionAttribute`1";
+    public const string KesultExceptionAttribute = "Keryx.KesultExceptionAttribute";
+    public const string KesultExceptionAttributeOfT = "Keryx.KesultExceptionAttribute`1";
 
     public const string KeryxHandlerAttribute = "Keryx.Internal.KeryxHandlerAttribute";
     public const string KeryxManifestAttribute = "Keryx.Internal.KeryxManifestAttribute";

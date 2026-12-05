@@ -256,29 +256,29 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A request whose response is IAsyncEnumerable<T>, or a Kesult of one, is a stream request. A host dispatches it only from Stream, so Send throws KeryxHandlerNotFoundException.",
+        description: "A request whose response is IAsyncEnumerable<T>, or a Kesult of one, is a stream request. A host dispatches it only from Stream, so Send and SendFull throw KeryxHandlerNotFoundException.",
         helpLinkUri: HelpLinkBase + "krx044"
     );
 
-    public static readonly DiagnosticDescriptor InvalidStreamException = new(
+    public static readonly DiagnosticDescriptor InvalidKesultException = new(
         "KRX045",
-        "Stream exception mapping cannot be thrown",
-        "'{0}' cannot be thrown for the stream case '{1}': {2}",
+        "Kesult exception mapping cannot be thrown",
+        "'{0}' cannot be thrown for the Kesult case '{1}': {2}",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A Kesult stream throws a mapped exception with the failure value, so the exception type is a concrete exception with an accessible constructor that takes that value.",
+        description: "Send and Stream of a Kesult request throw a mapped exception with the failure value, so the exception type is a concrete exception with an accessible constructor that takes that value.",
         helpLinkUri: HelpLinkBase + "krx045"
     );
 
-    public static readonly DiagnosticDescriptor UnusedStreamException = new(
+    public static readonly DiagnosticDescriptor UnusedKesultException = new(
         "KRX046",
-        "Stream exception mapping has no effect",
-        "The stream exception mapping on '{0}' has no effect: {1}",
+        "Kesult exception mapping has no effect",
+        "The Kesult exception mapping on '{0}' has no effect: {1}",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: "A [StreamException<TException>] mapping applies to a failure type of a request that responds with a Kesult stream.",
+        description: "A [KesultException<TException>] mapping applies to a failure type of a request that responds with a Kesult.",
         helpLinkUri: HelpLinkBase + "krx046"
     );
 

@@ -34,10 +34,10 @@ namespace Keryx.Generated
         ///     Sends a <c>Sample.Ping</c> through the typed overload when the receiver is this host's mediator, for
         ///     the 2 calls below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(166,26)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YDwQWAABJbnB1dDAuY3M=")]
-        // Input0.cs(167,28)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YDzIWAABJbnB1dDAuY3M=")]
+        // Input0.cs(187,26)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZdYbAABJbnB1dDAuY3M=")]
+        // Input0.cs(188,28)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZQQcAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Threading.Tasks.ValueTask<string> Send0(this global::Keryx.ISender sender, global::Keryx.IRequest<string> request, global::System.Threading.CancellationToken cancellationToken)
         {
@@ -58,10 +58,10 @@ namespace Keryx.Generated
         ///     Sends a <c>Sample.Tick</c> through the typed overload when the receiver is this host's mediator, for
         ///     the 2 calls below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(168,26)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD14WAABJbnB1dDAuY3M=")]
-        // Input0.cs(169,28)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD4wWAABJbnB1dDAuY3M=")]
+        // Input0.cs(189,26)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZTAcAABJbnB1dDAuY3M=")]
+        // Input0.cs(190,28)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZV4cAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Threading.Tasks.ValueTask<int> Send1(this global::Keryx.ISender sender, global::Keryx.IRequest<int> request, global::System.Threading.CancellationToken cancellationToken)
         {
@@ -82,10 +82,10 @@ namespace Keryx.Generated
         ///     Streams a <c>Sample.Count</c> through the typed overload when the receiver is this host's mediator, for
         ///     the 2 calls below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(170,43)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD8kWAABJbnB1dDAuY3M=")]
-        // Input0.cs(171,45)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YDw8XAABJbnB1dDAuY3M=")]
+        // Input0.cs(191,43)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZZscAABJbnB1dDAuY3M=")]
+        // Input0.cs(192,45)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZeEcAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Collections.Generic.IAsyncEnumerable<int> Stream0(this global::Keryx.ISender sender, global::Keryx.IRequest<global::System.Collections.Generic.IAsyncEnumerable<int>> request, global::System.Threading.CancellationToken cancellationToken)
         {
@@ -106,8 +106,8 @@ namespace Keryx.Generated
         ///     Publishes a <c>Sample.Beeped</c> through the typed overload when the receiver is this host's mediator, for
         ///     the call below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(178,24)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD2wYAABJbnB1dDAuY3M=")]
+        // Input0.cs(199,24)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZT4eAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Threading.Tasks.ValueTask Publish0(this global::Keryx.IPublisher publisher, global::Keryx.INotification notification, global::System.Threading.CancellationToken cancellationToken)
         {
@@ -128,8 +128,8 @@ namespace Keryx.Generated
         ///     Publishes a <c>Sample.Beeped</c> through the typed overload when the receiver is this host's mediator, for
         ///     the call below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(177,25)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YDzwYAABJbnB1dDAuY3M=")]
+        // Input0.cs(198,25)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZQ4eAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Threading.Tasks.ValueTask Publish1(this global::Keryx.IPublisher publisher, global::Sample.Beeped notification, global::System.Threading.CancellationToken cancellationToken)
         {
@@ -150,10 +150,10 @@ namespace Keryx.Generated
         ///     Publishes a <c>Sample.Moved</c> through the typed overload when the receiver is this host's mediator, for
         ///     the 2 calls below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(174,25)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD6AXAABJbnB1dDAuY3M=")]
-        // Input0.cs(175,24)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD84XAABJbnB1dDAuY3M=")]
+        // Input0.cs(195,25)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZXIdAABJbnB1dDAuY3M=")]
+        // Input0.cs(196,24)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZaAdAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Threading.Tasks.ValueTask Publish2(this global::Keryx.IPublisher publisher, global::Sample.Moved notification, global::System.Threading.CancellationToken cancellationToken)
         {
@@ -174,8 +174,8 @@ namespace Keryx.Generated
         ///     Publishes a <c>Sample.Placed</c> through the typed overload when the receiver is this host's mediator, for
         ///     the call below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(176,25)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD/0XAABJbnB1dDAuY3M=")]
+        // Input0.cs(197,25)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZc8dAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Threading.Tasks.ValueTask Publish3(this global::Keryx.IPublisher publisher, global::Keryx.INotification notification, global::System.Threading.CancellationToken cancellationToken)
         {
@@ -196,10 +196,10 @@ namespace Keryx.Generated
         ///     Publishes a <c>Sample.Placed</c> through the typed overload when the receiver is this host's mediator, for
         ///     the 2 calls below; otherwise makes the interface call.
         /// </summary>
-        // Input0.cs(172,25)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD0EXAABJbnB1dDAuY3M=")]
-        // Input0.cs(173,24)
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ngJe/295lGhqh4FFgo+YD3AXAABJbnB1dDAuY3M=")]
+        // Input0.cs(193,25)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZRMdAABJbnB1dDAuY3M=")]
+        // Input0.cs(194,24)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "uMYOHW2MRM4gXv+Ue9WqZUIdAABJbnB1dDAuY3M=")]
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static global::System.Threading.Tasks.ValueTask Publish4(this global::Keryx.IPublisher publisher, global::Sample.Placed notification, global::System.Threading.CancellationToken cancellationToken)
         {

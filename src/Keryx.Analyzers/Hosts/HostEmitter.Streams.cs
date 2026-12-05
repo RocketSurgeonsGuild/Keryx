@@ -29,83 +29,8 @@ internal static partial class HostEmitter
             writer.Line($"{ThrowIfNull}(request);");
         }
 
-        writer.Line($"return {StreamCall(request, index, "request")};");
+        writer.Line($"return {StreamCoreName(index)}(request, cancellationToken);");
         writer.Close();
-        if (request.ResultType is null)
-        {
-            return;
-        }
-
-        writer.Member();
-        writer.Documentation(
-            "<summary>",
-            $"    Streams a <c>{Display(request.MessageType)}</c> to its result, without throwing for a failure and without type dispatch{( request.MessageIsValueType ? " or boxing it" : "" )}.",
-            "</summary>",
-            "<param name=\"request\">The stream request.</param>",
-            "<param name=\"cancellationToken\">The token passed to the handler and every stream behavior.</param>",
-            "<returns>The handler's result; the stream of a success is wrapped in the stream behaviors.</returns>"
-        );
-        writer.Line($"public {ValueTask}<{request.ResultType}> TryStream({request.MessageType} request, {OptionalTokenParameter})");
-        writer.Open();
-        if (!request.MessageIsValueType)
-        {
-            writer.Line($"{ThrowIfNull}(request);");
-        }
-
-        writer.Line($"return {TryStreamCoreName(index)}(request, cancellationToken);");
-        writer.Close();
-    }
-
-    /// <summary>The call of a stream pipeline from <c>Stream</c>: a <c>Kesult</c> pipeline with behaviors has no stream of its own yet.</summary>
-    private static string StreamCall(HostHandlerModel stream, int index, string request) =>
-        $"{StreamCoreName(index)}({request}, {( stream.ResultType is not null && stream.Behaviors.Count > 0 ? "null, " : "" )}cancellationToken)";
-
-    /// <summary>
-    ///     The result pipeline of one <c>Kesult</c> stream request: without behaviors, the handler's result; with behaviors, the handler is
-    ///     awaited first, and only a success goes through the stream pipeline, whose end returns the stream the handler produced.
-    /// </summary>
-    private static void WriteTryStreamCore(CodeWriter writer, HostPipeline pipeline, int index)
-    {
-        var request = pipeline.Handler;
-        var invocation = HandlerInvocation(request, request.ServiceSlots, request.ContextServices, ContextRead(GetStreamContextName(index)) + ".", HandlerFieldName, "request", result: true);
-        var declaration = $"{ValueTask}<{request.ResultType}> {TryStreamCoreName(index)}({request.MessageType} request, {TokenParameter})";
-        writer.Member();
-        if (pipeline.Behaviors.IsEmpty)
-        {
-            writer.Arrow("private " + declaration, invocation);
-            return;
-        }
-
-        writer.Line("private async " + declaration);
-        writer.Open();
-        writer.Line($"var result = await {invocation}.ConfigureAwait(false);");
-        writer.Line($"return result.Value is {AsyncEnumerable}<{request.ResponseType}> {SourceName}");
-        writer.Line($"    ? new {request.ResultType}({StreamCoreName(index)}(request, {SourceName}, cancellationToken))");
-        writer.Line("    : result;");
-        writer.Close();
-    }
-
-    /// <summary>Generic <c>TryStreamResult</c>: dispatches the <c>Kesult</c> stream requests as generic <c>Stream</c> does.</summary>
-    private static void WriteGenericTryStream(CodeWriter writer, ImmutableArray<(HostHandlerModel Handler, int Index)> streams)
-    {
-        writer.Member();
-        writer.Documentation("<inheritdoc />");
-        writer.Line($"public {ValueTask}<TResponse> TryStreamResult<TResponse>(global::Keryx.IRequest<TResponse> request, {OptionalTokenParameter})");
-        writer.Open();
-        WriteRequestNullCheck(writer);
-        WriteRequestDispatch(
-            writer,
-            streams.Select(static s => s.Handler).ToImmutableArray(),
-            "__ResultRequestIndex",
-            (stream, i, request) =>
-                $"({ValueTask}<TResponse>)(object){TryStreamCoreName(streams[i].Index)}({( stream.MessageIsValueType ? Exact(stream.MessageType, true, request) : request )}, cancellationToken)"
-        );
-        writer.Close();
-
-        if (streams.Length > DispatchThreshold)
-        {
-            WriteTypeTable(writer, "result stream request", "__resultRequestTypes", "__ResultRequestIndex", streams.Select(static s => s.Handler.MessageType).ToImmutableArray());
-        }
     }
 
     /// <summary>
@@ -140,7 +65,7 @@ internal static partial class HostEmitter
     ///     <c>request</c> (a struct, unboxed here as the argument, never into a local of the dispatching method; <see cref="WriteRequestDispatch" />).
     /// </summary>
     private static string StreamArm(HostHandlerModel stream, int index, string request) =>
-        $"({AsyncEnumerable}<TItem>)(object){StreamCall(stream, index, stream.MessageIsValueType ? Exact(stream.MessageType, true, request) : request)}";
+        $"({AsyncEnumerable}<TItem>)(object){StreamCoreName(index)}({( stream.MessageIsValueType ? Exact(stream.MessageType, true, request) : request )}, cancellationToken)";
 
     /// <summary>
     ///     The pipeline of one stream request, without checks: the typed overload and generic dispatch both call it. Without behaviors it
@@ -151,7 +76,7 @@ internal static partial class HostEmitter
         WritePipelineCore(
             writer,
             pipeline,
-            $"private {AsyncEnumerable}<{pipeline.Handler.ResponseType}> {StreamCoreName(index)}({pipeline.Handler.MessageType} request, {( pipeline.Handler.ResultType is not null && !pipeline.Behaviors.IsEmpty ? $"{AsyncEnumerable}<{pipeline.Handler.ResponseType}>? {SourceName}, " : "" )}{TokenParameter})",
+            $"private {AsyncEnumerable}<{pipeline.Handler.ResponseType}> {StreamCoreName(index)}({pipeline.Handler.MessageType} request, {TokenParameter})",
             StreamContextName(index),
             StreamContextField(index),
             GetStreamContextName(index),
@@ -187,6 +112,4 @@ internal static partial class HostEmitter
     private static string CreateStreamContextName(int index) => "__CreateStreamPipeline" + Digits(index);
 
     private static string StreamCoreName(int index) => "__Stream" + Digits(index);
-
-    private static string TryStreamCoreName(int index) => "__TryStream" + Digits(index);
 }

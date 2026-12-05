@@ -19,6 +19,10 @@ namespace Keryx;
 ///         stream.
 ///     </para>
 ///     <para>
+///         For a request that responds with any other <c>Kesult</c>, <c>Send</c> returns its success type and throws for a failure, and
+///         <c>SendFull</c> returns the <c>Kesult</c>.
+///     </para>
+///     <para>
 ///         The interface is invariant on purpose: generated dispatch reinterprets the handler's <c>ValueTask&lt;TExact&gt;</c> as
 ///         <c>ValueTask&lt;TResponse&gt;</c>, which is only safe when <typeparamref name="TResponse" /> is exactly the declared type.
 ///     </para>

@@ -224,6 +224,7 @@ internal static class HandlerEmitter
             Invocation(model, ""),
             marker
         );
+        WriteUnwrap(writer, model, memberAccess, marker);
     }
 
     /// <summary>
@@ -265,6 +266,7 @@ internal static class HandlerEmitter
             Invocation(model, "this."),
             marker
         );
+        WriteUnwrap(writer, model, memberAccess, marker);
         writer.Close();
     }
 
@@ -320,6 +322,12 @@ internal static class HandlerEmitter
             Invocation(model, ""),
             marker
         );
+
+        // The host's own pipelines name the container, not its Invoker.
+        if (model.HasInvokerClass)
+        {
+            WriteUnwrap(writer, model, "internal", marker);
+        }
     }
 
     /// <summary>
@@ -392,7 +400,7 @@ internal static class HandlerEmitter
         switch (model.ReturnShape)
         {
             case ReturnShape.StreamResponse or ReturnShape.AwaitedStreamResponse:
-                WriteKesultInvokers(writer, model, declaration, invocation, marker);
+                WriteKesultStreamInvoker(writer, model, declaration, invocation);
                 break;
             case ReturnShape.Void:
                 writer.Line(declaration);
@@ -416,22 +424,20 @@ internal static class HandlerEmitter
         }
     }
 
-    /// <summary>The expression that throws for a response that holds no stream, from the local <c>__response</c>.</summary>
-    public static string Unavailable(string responseType) => $"throw new global::Keryx.KeryxStreamUnavailableException(typeof({responseType}), __response.Value)";
+    /// <summary>The expression that throws for a response that holds no success, from the local or parameter <c>__response</c>.</summary>
+    public static string Failure(string responseType) => $"throw new global::Keryx.KeryxKesultFailureException(typeof({responseType}), __response.Value)";
 
     /// <summary>
-    ///     The two invokers of a stream request that responds with a <c>Kesult</c>. <c>InvokeAsync</c> is an <c>async</c> iterator that calls
-    ///     the handler when the stream is enumerated, yields the items of a success and throws for a failure. <c>InvokeResultAsync</c>
-    ///     returns the <c>Kesult</c> itself.
+    ///     The invoker of a stream request that responds with a <c>Kesult</c>: an <c>async</c> iterator that calls the handler when the stream
+    ///     is enumerated, yields the items of a success and throws for a failure.
     /// </summary>
-    private static void WriteKesultInvokers(CodeWriter writer, HandlerModel model, string declaration, string invocation, string? marker)
+    private static void WriteKesultStreamInvoker(CodeWriter writer, HandlerModel model, string declaration, string invocation)
     {
         const string tokenParameter = CancellationToken + " cancellationToken)";
         var itemsType = InvokerReturnType(model);
         var at = declaration.IndexOf(itemsType, StringComparison.Ordinal);
-        var awaited = model.ReturnShape == ReturnShape.AwaitedStreamResponse;
         var forgiving = model.NullabilityDiffers ? "!" : "";
-        var response = awaited ? $"await {invocation}.ConfigureAwait(false)" : invocation;
+        var response = model.ReturnShape == ReturnShape.AwaitedStreamResponse ? $"await {invocation}.ConfigureAwait(false)" : invocation;
 
         writer.Line(
             declaration.Insert(at, "async ")
@@ -439,31 +445,52 @@ internal static class HandlerEmitter
         );
         writer.Open();
         writer.Line($"var __response = {response}{forgiving};");
-        writer.Line("var __stream = __response.Value switch");
-        writer.Line("{");
-        writer.Line($"    {itemsType} __value => __value,");
-        foreach (var arm in model.ThrowArms)
-        {
-            writer.Line($"    {arm},");
-        }
-
-        writer.Line($"    _ => {Unavailable(TypeOfOperand(model.StreamResponseType!))},");
-        writer.Line("};");
+        WriteKesultSwitch(writer, model, "var __stream =", model.StreamResponseType!);
         writer.Line("await foreach (var __item in global::System.Threading.Tasks.TaskAsyncEnumerableExtensions.ConfigureAwait(__stream, false).WithCancellation(cancellationToken))");
         writer.Open();
         writer.Line("yield return __item;");
         writer.Close();
         writer.Close();
+    }
 
-        var resultType = $"{ValueTask}<{model.StreamResponseType}>";
-        var result = declaration.Remove(at, itemsType.Length)
-                                .Insert(at, ( awaited ? "async " : "" ) + resultType)
-                                .Replace(HandlerAnalysis.InvokerName + "(", HandlerAnalysis.ResultInvokerName + "(");
+    /// <summary>
+    ///     For a request that responds with a <c>Kesult</c>, the static member that returns its success or throws for a failure. The host's
+    ///     <c>Send</c> calls it with the result of the pipeline.
+    /// </summary>
+    private static void WriteUnwrap(CodeWriter writer, HandlerModel model, string access, string? marker)
+    {
+        if (model.SuccessType is not { } success)
+        {
+            return;
+        }
+
         writer.Member();
-        writer.Documentation("<summary>Runs the handler only and returns its result. No behaviors run.</summary>");
+        writer.Documentation("<summary>Returns the success of a result, or throws for a failure.</summary>");
         writer.Line(CodeWriter.GeneratedCodeAttribute);
         Marker(writer, marker);
-        writer.Arrow(result, awaited ? $"( {response} ){forgiving}" : $"new {resultType}({invocation}{forgiving})");
+        writer.Line($"{access} static {success} {HandlerAnalysis.UnwrapName}({model.ResponseType} __response)");
+        writer.Open();
+        WriteKesultSwitch(writer, model, "return", model.ResponseType!);
+        writer.Close();
+    }
+
+    private static void WriteKesultSwitch(CodeWriter writer, HandlerModel model, string head, string responseType)
+    {
+        writer.Line($"{head} __response.Value switch");
+        writer.Line("{");
+        if (model.SuccessType is { } success && success.EndsWith("?", StringComparison.Ordinal))
+        {
+            // A nullable success holds nothing when it is null.
+            writer.Line("    null => default,");
+        }
+
+        foreach (var arm in model.KesultArms)
+        {
+            writer.Line($"    {arm},");
+        }
+
+        writer.Line($"    _ => {Failure(TypeOfOperand(responseType))},");
+        writer.Line("};");
     }
 
     private static string InvokerReturnType(HandlerModel model) =>
