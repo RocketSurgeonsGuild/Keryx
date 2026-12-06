@@ -4,7 +4,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Rocket.Surgery.AssemblyInfo" Version="2026.11.7" />
+    <PackageVersion Include="Rocket.Surgery.AssemblyInfo" Version="2026.12.3" />
     <GlobalPackageReference Include="Microsoft.DotNet.ApiCompat.Task" Version="11.0.100" />
   </ItemGroup>
   <ItemGroup>
