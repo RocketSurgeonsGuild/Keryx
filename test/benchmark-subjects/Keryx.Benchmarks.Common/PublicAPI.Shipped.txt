@@ -1,0 +1,65 @@
+#nullable enable
+const Keryx.Benchmarks.Common.InMemoryLoggerProvider.Capacity = 1024 -> int
+const Keryx.Benchmarks.Common.Numbers.StreamLength = 100 -> int
+const Keryx.Benchmarks.Common.PongCatalog.BenchmarkId = 42 -> int
+const Keryx.Benchmarks.Common.PongCatalog.BenchmarkName = "pong-42" -> string!
+const Keryx.Benchmarks.Common.PongCatalog.Count = 100 -> int
+const Keryx.Benchmarks.Common.PongCatalog.PlainName = "pong" -> string!
+const Keryx.Benchmarks.Common.Probe.MaxHandler = 1000 -> int
+const Keryx.Benchmarks.Common.Probe.SwitchName = "Keryx.Benchmarks.Probe" -> string!
+Keryx.Benchmarks.Common.InMemoryLoggerProvider
+Keryx.Benchmarks.Common.InMemoryLoggerProvider.CreateLogger(string! categoryName) -> Microsoft.Extensions.Logging.ILogger!
+Keryx.Benchmarks.Common.InMemoryLoggerProvider.Dispose() -> void
+Keryx.Benchmarks.Common.InMemoryLoggerProvider.InMemoryLoggerProvider() -> void
+Keryx.Benchmarks.Common.IPongRepository
+Keryx.Benchmarks.Common.IPongRepository.FindName(int id) -> string?
+Keryx.Benchmarks.Common.IValidator<T>
+Keryx.Benchmarks.Common.IValidator<T>.Validate(T instance) -> string?
+Keryx.Benchmarks.Common.MessageName<T>
+Keryx.Benchmarks.Common.Numbers
+Keryx.Benchmarks.Common.PingedWork
+Keryx.Benchmarks.Common.Pong
+Keryx.Benchmarks.Common.Pong.<Clone>$() -> Keryx.Benchmarks.Common.Pong!
+Keryx.Benchmarks.Common.Pong.Deconstruct(out int Id, out string! Name) -> void
+Keryx.Benchmarks.Common.Pong.Equals(Keryx.Benchmarks.Common.Pong? other) -> bool
+Keryx.Benchmarks.Common.Pong.Id.get -> int
+Keryx.Benchmarks.Common.Pong.Id.init -> void
+Keryx.Benchmarks.Common.Pong.Name.get -> string!
+Keryx.Benchmarks.Common.Pong.Name.init -> void
+Keryx.Benchmarks.Common.Pong.Pong(int Id, string! Name) -> void
+Keryx.Benchmarks.Common.PongCatalog
+Keryx.Benchmarks.Common.PongDatabase
+Keryx.Benchmarks.Common.PongRepository
+Keryx.Benchmarks.Common.PongRepository.FindName(int id) -> string?
+Keryx.Benchmarks.Common.PongRepository.PongRepository() -> void
+Keryx.Benchmarks.Common.Probe
+Keryx.Benchmarks.Common.RealWorldServices
+Keryx.Benchmarks.Common.RequestLog
+override Keryx.Benchmarks.Common.Pong.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Common.Pong.GetHashCode() -> int
+override Keryx.Benchmarks.Common.Pong.ToString() -> string!
+static Keryx.Benchmarks.Common.Numbers.Range(int count, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<int>!
+static Keryx.Benchmarks.Common.PingedWork.Lookup(int id, Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger! logger) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Common.PingedWork.QueryAsync(int id, Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger! logger, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Common.Pong.operator !=(Keryx.Benchmarks.Common.Pong? left, Keryx.Benchmarks.Common.Pong? right) -> bool
+static Keryx.Benchmarks.Common.Pong.operator ==(Keryx.Benchmarks.Common.Pong? left, Keryx.Benchmarks.Common.Pong? right) -> bool
+static Keryx.Benchmarks.Common.PongCatalog.CheckId(int id) -> string?
+static Keryx.Benchmarks.Common.PongCatalog.Name(int id) -> string!
+static Keryx.Benchmarks.Common.PongDatabase.FindNameAsync(Microsoft.Data.Sqlite.SqliteConnection! connection, int id, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+static Keryx.Benchmarks.Common.PongDatabase.Open() -> Microsoft.Data.Sqlite.SqliteConnection!
+static Keryx.Benchmarks.Common.Probe.EnsureCounting() -> void
+static Keryx.Benchmarks.Common.Probe.Hit() -> void
+static Keryx.Benchmarks.Common.Probe.Hit(int handler) -> void
+static Keryx.Benchmarks.Common.Probe.IsCompiledOut() -> bool
+static Keryx.Benchmarks.Common.Probe.Take() -> int
+static Keryx.Benchmarks.Common.Probe.TakeHandlers() -> int[]!
+static Keryx.Benchmarks.Common.Probe.TakeLastHandler() -> int
+static Keryx.Benchmarks.Common.RealWorldServices.AddRealWorldServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Keryx.Benchmarks.Common.RealWorldServices.OpenPongDatabase(this System.IServiceProvider! services) -> void
+static Keryx.Benchmarks.Common.RequestLog.Handled(Microsoft.Extensions.Logging.ILogger! logger, string! requestName, object? response) -> void
+static Keryx.Benchmarks.Common.RequestLog.Handling(Microsoft.Extensions.Logging.ILogger! logger, string! requestName) -> void
+static Keryx.Benchmarks.Common.RequestLog.Pinged(Microsoft.Extensions.Logging.ILogger! logger, int id, string! name) -> void
+static Keryx.Benchmarks.Common.RequestLog.Published(Microsoft.Extensions.Logging.ILogger! logger, string! notificationName) -> void
+static Keryx.Benchmarks.Common.RequestLog.Publishing(Microsoft.Extensions.Logging.ILogger! logger, string! notificationName) -> void
+static readonly Keryx.Benchmarks.Common.MessageName<T>.Value -> string!
+static readonly Keryx.Benchmarks.Common.Probe.Enabled -> bool

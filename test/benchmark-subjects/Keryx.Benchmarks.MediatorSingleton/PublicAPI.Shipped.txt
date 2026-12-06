@@ -1,0 +1,366 @@
+#nullable enable
+const Keryx.Benchmarks.MediatorSingleton.Mediator.NotificationPublisherName = "ForeachAwaitPublisher" -> string!
+const Keryx.Benchmarks.MediatorSingleton.Mediator.ServiceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Singleton -> Microsoft.Extensions.DependencyInjection.ServiceLifetime
+const Keryx.Benchmarks.MediatorSingleton.Mediator.TotalMessages = 16 -> int
+Keryx.Benchmarks.MediatorSingleton.Count0
+Keryx.Benchmarks.MediatorSingleton.Count0.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Count0!
+Keryx.Benchmarks.MediatorSingleton.Count0.Count.get -> int
+Keryx.Benchmarks.MediatorSingleton.Count0.Count.init -> void
+Keryx.Benchmarks.MediatorSingleton.Count0.Count0(int Count) -> void
+Keryx.Benchmarks.MediatorSingleton.Count0.Deconstruct(out int Count) -> void
+Keryx.Benchmarks.MediatorSingleton.Count0.Equals(Keryx.Benchmarks.MediatorSingleton.Count0? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Count0Handler
+Keryx.Benchmarks.MediatorSingleton.Count0Handler.Count0Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.Count0Handler.Handle(Keryx.Benchmarks.MediatorSingleton.Count0! request, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<int>!
+Keryx.Benchmarks.MediatorSingleton.Count3
+Keryx.Benchmarks.MediatorSingleton.Count3.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Count3!
+Keryx.Benchmarks.MediatorSingleton.Count3.Count.get -> int
+Keryx.Benchmarks.MediatorSingleton.Count3.Count.init -> void
+Keryx.Benchmarks.MediatorSingleton.Count3.Count3(int Count) -> void
+Keryx.Benchmarks.MediatorSingleton.Count3.Deconstruct(out int Count) -> void
+Keryx.Benchmarks.MediatorSingleton.Count3.Equals(Keryx.Benchmarks.MediatorSingleton.Count3? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Count3Handler
+Keryx.Benchmarks.MediatorSingleton.Count3Handler.Count3Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.Count3Handler.Handle(Keryx.Benchmarks.MediatorSingleton.Count3! request, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<int>!
+Keryx.Benchmarks.MediatorSingleton.IDepth1
+Keryx.Benchmarks.MediatorSingleton.IDepth3
+Keryx.Benchmarks.MediatorSingleton.IDepth8
+Keryx.Benchmarks.MediatorSingleton.IStreamDepth3
+Keryx.Benchmarks.MediatorSingleton.Mediator
+Keryx.Benchmarks.MediatorSingleton.Mediator.CreateStream(Keryx.Benchmarks.MediatorSingleton.Count0! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<int>!
+Keryx.Benchmarks.MediatorSingleton.Mediator.CreateStream(Keryx.Benchmarks.MediatorSingleton.Count3! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<int>!
+Keryx.Benchmarks.MediatorSingleton.Mediator.CreateStream(object! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<object?>!
+Keryx.Benchmarks.MediatorSingleton.Mediator.CreateStream<TResponse>(Mediator.IStreamCommand<TResponse>! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.MediatorSingleton.Mediator.CreateStream<TResponse>(Mediator.IStreamQuery<TResponse>! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.MediatorSingleton.Mediator.CreateStream<TResponse>(Mediator.IStreamRequest<TResponse>! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.MediatorSingleton.Mediator.Mediator(System.IServiceProvider! sp) -> void
+Keryx.Benchmarks.MediatorSingleton.Mediator.Publish(Keryx.Benchmarks.MediatorSingleton.Pinged1! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Mediator.Publish(Keryx.Benchmarks.MediatorSingleton.Pinged5! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Mediator.Publish(Keryx.Benchmarks.MediatorSingleton.QueryPinged1! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Mediator.Publish(Keryx.Benchmarks.MediatorSingleton.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Mediator.Publish(object! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Mediator.Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.Ping! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Keryx.Benchmarks.Common.Pong!>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.Ping0! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.Ping1! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.Ping3! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.Ping8! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.QueryPing! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Keryx.Benchmarks.Common.Pong!>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.YieldPing0! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.YieldPing1! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.YieldPing3! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(Keryx.Benchmarks.MediatorSingleton.YieldPing8! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send(object! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<object?>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send<TResponse>(Mediator.ICommand<TResponse>! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send<TResponse>(Mediator.IQuery<TResponse>! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Mediator.Send<TResponse>(Mediator.IRequest<TResponse>! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.MediatorSingletonSetup
+Keryx.Benchmarks.MediatorSingleton.Pass1<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass1<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass1<TMessage, TResponse>.Pass1() -> void
+Keryx.Benchmarks.MediatorSingleton.Pass2<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass2<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass2<TMessage, TResponse>.Pass2() -> void
+Keryx.Benchmarks.MediatorSingleton.Pass3<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass3<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass3<TMessage, TResponse>.Pass3() -> void
+Keryx.Benchmarks.MediatorSingleton.Pass4<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass4<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass4<TMessage, TResponse>.Pass4() -> void
+Keryx.Benchmarks.MediatorSingleton.Pass5<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass5<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass5<TMessage, TResponse>.Pass5() -> void
+Keryx.Benchmarks.MediatorSingleton.Pass6<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass6<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass6<TMessage, TResponse>.Pass6() -> void
+Keryx.Benchmarks.MediatorSingleton.Pass7<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass7<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass7<TMessage, TResponse>.Pass7() -> void
+Keryx.Benchmarks.MediatorSingleton.Pass8<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass8<TMessage, TResponse>.Handle(TMessage message, Mediator.MessageHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.MediatorSingleton.Pass8<TMessage, TResponse>.Pass8() -> void
+Keryx.Benchmarks.MediatorSingleton.Ping
+Keryx.Benchmarks.MediatorSingleton.Ping.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Ping!
+Keryx.Benchmarks.MediatorSingleton.Ping.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping.Equals(Keryx.Benchmarks.MediatorSingleton.Ping? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Ping.Id.get -> int
+Keryx.Benchmarks.MediatorSingleton.Ping.Id.init -> void
+Keryx.Benchmarks.MediatorSingleton.Ping.Ping(int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping0
+Keryx.Benchmarks.MediatorSingleton.Ping0.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Ping0!
+Keryx.Benchmarks.MediatorSingleton.Ping0.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping0.Equals(Keryx.Benchmarks.MediatorSingleton.Ping0? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Ping0.Ping0(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping0.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.Ping0.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.Ping0Handler
+Keryx.Benchmarks.MediatorSingleton.Ping0Handler.Handle(Keryx.Benchmarks.MediatorSingleton.Ping0! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Ping0Handler.Ping0Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.Ping1
+Keryx.Benchmarks.MediatorSingleton.Ping1.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Ping1!
+Keryx.Benchmarks.MediatorSingleton.Ping1.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping1.Equals(Keryx.Benchmarks.MediatorSingleton.Ping1? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Ping1.Ping1(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping1.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.Ping1.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.Ping1Handler
+Keryx.Benchmarks.MediatorSingleton.Ping1Handler.Handle(Keryx.Benchmarks.MediatorSingleton.Ping1! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Ping1Handler.Ping1Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.Ping3
+Keryx.Benchmarks.MediatorSingleton.Ping3.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Ping3!
+Keryx.Benchmarks.MediatorSingleton.Ping3.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping3.Equals(Keryx.Benchmarks.MediatorSingleton.Ping3? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Ping3.Ping3(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping3.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.Ping3.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.Ping3Handler
+Keryx.Benchmarks.MediatorSingleton.Ping3Handler.Handle(Keryx.Benchmarks.MediatorSingleton.Ping3! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Ping3Handler.Ping3Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.Ping8
+Keryx.Benchmarks.MediatorSingleton.Ping8.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Ping8!
+Keryx.Benchmarks.MediatorSingleton.Ping8.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping8.Equals(Keryx.Benchmarks.MediatorSingleton.Ping8? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Ping8.Ping8(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Ping8.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.Ping8.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.Ping8Handler
+Keryx.Benchmarks.MediatorSingleton.Ping8Handler.Handle(Keryx.Benchmarks.MediatorSingleton.Ping8! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.Ping8Handler.Ping8Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged1
+Keryx.Benchmarks.MediatorSingleton.Pinged1.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Pinged1!
+Keryx.Benchmarks.MediatorSingleton.Pinged1.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged1.Equals(Keryx.Benchmarks.MediatorSingleton.Pinged1? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Pinged1.Pinged1(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged1.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.Pinged1.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged1Handler
+Keryx.Benchmarks.MediatorSingleton.Pinged1Handler.Handle(Keryx.Benchmarks.MediatorSingleton.Pinged1! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Pinged1Handler.Pinged1Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5
+Keryx.Benchmarks.MediatorSingleton.Pinged5.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.Pinged5!
+Keryx.Benchmarks.MediatorSingleton.Pinged5.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5.Equals(Keryx.Benchmarks.MediatorSingleton.Pinged5? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.Pinged5.Pinged5(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.Pinged5.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerA
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerA.Handle(Keryx.Benchmarks.MediatorSingleton.Pinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerA.Pinged5HandlerA() -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerB
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerB.Handle(Keryx.Benchmarks.MediatorSingleton.Pinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerB.Pinged5HandlerB() -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerC
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerC.Handle(Keryx.Benchmarks.MediatorSingleton.Pinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerC.Pinged5HandlerC() -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerD
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerD.Handle(Keryx.Benchmarks.MediatorSingleton.Pinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerD.Pinged5HandlerD() -> void
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerE
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerE.Handle(Keryx.Benchmarks.MediatorSingleton.Pinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.Pinged5HandlerE.Pinged5HandlerE() -> void
+Keryx.Benchmarks.MediatorSingleton.PingHandler
+Keryx.Benchmarks.MediatorSingleton.PingHandler.Handle(Keryx.Benchmarks.MediatorSingleton.Ping! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Keryx.Benchmarks.Common.Pong!>
+Keryx.Benchmarks.MediatorSingleton.PingHandler.PingHandler() -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPing
+Keryx.Benchmarks.MediatorSingleton.QueryPing.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.QueryPing!
+Keryx.Benchmarks.MediatorSingleton.QueryPing.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPing.Equals(Keryx.Benchmarks.MediatorSingleton.QueryPing? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.QueryPing.Id.get -> int
+Keryx.Benchmarks.MediatorSingleton.QueryPing.Id.init -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPing.QueryPing(int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.QueryPinged1!
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1.Equals(Keryx.Benchmarks.MediatorSingleton.QueryPinged1? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1.Id.get -> int
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1.Id.init -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1.QueryPinged1(int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1Handler
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1Handler.Handle(Keryx.Benchmarks.MediatorSingleton.QueryPinged1! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.QueryPinged1Handler.QueryPinged1Handler(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.MediatorSingleton.QueryPinged1!>! logger) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.QueryPinged5!
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5.Equals(Keryx.Benchmarks.MediatorSingleton.QueryPinged5? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5.Id.get -> int
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5.Id.init -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5.QueryPinged5(int Id) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerA
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerA.Handle(Keryx.Benchmarks.MediatorSingleton.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerA.QueryPinged5HandlerA(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.MediatorSingleton.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerB
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerB.Handle(Keryx.Benchmarks.MediatorSingleton.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerB.QueryPinged5HandlerB(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.MediatorSingleton.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerC
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerC.Handle(Keryx.Benchmarks.MediatorSingleton.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerC.QueryPinged5HandlerC(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.MediatorSingleton.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerD
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerD.Handle(Keryx.Benchmarks.MediatorSingleton.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerD.QueryPinged5HandlerD(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.MediatorSingleton.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerE
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerE.Handle(Keryx.Benchmarks.MediatorSingleton.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.MediatorSingleton.QueryPinged5HandlerE.QueryPinged5HandlerE(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.MediatorSingleton.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.MediatorSingleton.QueryPingHandler
+Keryx.Benchmarks.MediatorSingleton.QueryPingHandler.Handle(Keryx.Benchmarks.MediatorSingleton.QueryPing! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Keryx.Benchmarks.Common.Pong!>
+Keryx.Benchmarks.MediatorSingleton.QueryPingHandler.QueryPingHandler(Microsoft.Data.Sqlite.SqliteConnection! connection) -> void
+Keryx.Benchmarks.MediatorSingleton.StreamPass1<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.StreamPass1<TMessage, TResponse>.Handle(TMessage message, Mediator.StreamHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.MediatorSingleton.StreamPass1<TMessage, TResponse>.StreamPass1() -> void
+Keryx.Benchmarks.MediatorSingleton.StreamPass2<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.StreamPass2<TMessage, TResponse>.Handle(TMessage message, Mediator.StreamHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.MediatorSingleton.StreamPass2<TMessage, TResponse>.StreamPass2() -> void
+Keryx.Benchmarks.MediatorSingleton.StreamPass3<TMessage, TResponse>
+Keryx.Benchmarks.MediatorSingleton.StreamPass3<TMessage, TResponse>.Handle(TMessage message, Mediator.StreamHandlerDelegate<TMessage, TResponse>! next, System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.MediatorSingleton.StreamPass3<TMessage, TResponse>.StreamPass3() -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing0
+Keryx.Benchmarks.MediatorSingleton.YieldPing0.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.YieldPing0!
+Keryx.Benchmarks.MediatorSingleton.YieldPing0.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing0.Equals(Keryx.Benchmarks.MediatorSingleton.YieldPing0? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.YieldPing0.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.YieldPing0.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing0.YieldPing0(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing0Handler
+Keryx.Benchmarks.MediatorSingleton.YieldPing0Handler.Handle(Keryx.Benchmarks.MediatorSingleton.YieldPing0! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.YieldPing0Handler.YieldPing0Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing1
+Keryx.Benchmarks.MediatorSingleton.YieldPing1.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.YieldPing1!
+Keryx.Benchmarks.MediatorSingleton.YieldPing1.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing1.Equals(Keryx.Benchmarks.MediatorSingleton.YieldPing1? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.YieldPing1.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.YieldPing1.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing1.YieldPing1(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing1Handler
+Keryx.Benchmarks.MediatorSingleton.YieldPing1Handler.Handle(Keryx.Benchmarks.MediatorSingleton.YieldPing1! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.YieldPing1Handler.YieldPing1Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing3
+Keryx.Benchmarks.MediatorSingleton.YieldPing3.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.YieldPing3!
+Keryx.Benchmarks.MediatorSingleton.YieldPing3.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing3.Equals(Keryx.Benchmarks.MediatorSingleton.YieldPing3? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.YieldPing3.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.YieldPing3.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing3.YieldPing3(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing3Handler
+Keryx.Benchmarks.MediatorSingleton.YieldPing3Handler.Handle(Keryx.Benchmarks.MediatorSingleton.YieldPing3! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.YieldPing3Handler.YieldPing3Handler() -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing8
+Keryx.Benchmarks.MediatorSingleton.YieldPing8.<Clone>$() -> Keryx.Benchmarks.MediatorSingleton.YieldPing8!
+Keryx.Benchmarks.MediatorSingleton.YieldPing8.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing8.Equals(Keryx.Benchmarks.MediatorSingleton.YieldPing8? other) -> bool
+Keryx.Benchmarks.MediatorSingleton.YieldPing8.Value.get -> int
+Keryx.Benchmarks.MediatorSingleton.YieldPing8.Value.init -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing8.YieldPing8(int Value) -> void
+Keryx.Benchmarks.MediatorSingleton.YieldPing8Handler
+Keryx.Benchmarks.MediatorSingleton.YieldPing8Handler.Handle(Keryx.Benchmarks.MediatorSingleton.YieldPing8! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.MediatorSingleton.YieldPing8Handler.YieldPing8Handler() -> void
+Mediator.AssemblyReference
+Mediator.MediatorOptions
+Mediator.MediatorOptions.GenerateTypesAsInternal.get -> bool
+Mediator.MediatorOptions.GenerateTypesAsInternal.set -> void
+Mediator.MediatorOptions.MediatorOptions() -> void
+Mediator.MediatorOptions.ServiceLifetime.get -> Microsoft.Extensions.DependencyInjection.ServiceLifetime
+Mediator.MediatorOptions.ServiceLifetime.set -> void
+Mediator.MediatorOptionsAttribute
+Mediator.MediatorOptionsAttribute.MediatorOptionsAttribute() -> void
+Mediator.MediatorOptionsAttribute.ServiceLifetime.get -> Microsoft.Extensions.DependencyInjection.ServiceLifetime
+Mediator.MediatorOptionsAttribute.ServiceLifetime.set -> void
+Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions
+override Keryx.Benchmarks.MediatorSingleton.Count0.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Count0.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Count0.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Count3.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Count3.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Count3.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Ping.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Ping.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Ping.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Ping0.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Ping0.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Ping0.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Ping1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Ping1.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Ping1.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Ping3.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Ping3.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Ping3.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Ping8.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Ping8.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Ping8.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Pinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Pinged1.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Pinged1.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.Pinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.Pinged5.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.Pinged5.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.QueryPing.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.QueryPing.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.QueryPing.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.QueryPinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.QueryPinged1.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.QueryPinged1.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.QueryPinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.QueryPinged5.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.QueryPinged5.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.YieldPing0.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.YieldPing0.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.YieldPing0.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.YieldPing1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.YieldPing1.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.YieldPing1.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.YieldPing3.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.YieldPing3.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.YieldPing3.ToString() -> string!
+override Keryx.Benchmarks.MediatorSingleton.YieldPing8.Equals(object? obj) -> bool
+override Keryx.Benchmarks.MediatorSingleton.YieldPing8.GetHashCode() -> int
+override Keryx.Benchmarks.MediatorSingleton.YieldPing8.ToString() -> string!
+static Keryx.Benchmarks.MediatorSingleton.Count0.operator !=(Keryx.Benchmarks.MediatorSingleton.Count0? left, Keryx.Benchmarks.MediatorSingleton.Count0? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Count0.operator ==(Keryx.Benchmarks.MediatorSingleton.Count0? left, Keryx.Benchmarks.MediatorSingleton.Count0? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Count3.operator !=(Keryx.Benchmarks.MediatorSingleton.Count3? left, Keryx.Benchmarks.MediatorSingleton.Count3? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Count3.operator ==(Keryx.Benchmarks.MediatorSingleton.Count3? left, Keryx.Benchmarks.MediatorSingleton.Count3? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.MediatorSingletonSetup.AddMediatorSingletonBenchmarks(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Keryx.Benchmarks.MediatorSingleton.Ping.operator !=(Keryx.Benchmarks.MediatorSingleton.Ping? left, Keryx.Benchmarks.MediatorSingleton.Ping? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping.operator ==(Keryx.Benchmarks.MediatorSingleton.Ping? left, Keryx.Benchmarks.MediatorSingleton.Ping? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping0.operator !=(Keryx.Benchmarks.MediatorSingleton.Ping0? left, Keryx.Benchmarks.MediatorSingleton.Ping0? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping0.operator ==(Keryx.Benchmarks.MediatorSingleton.Ping0? left, Keryx.Benchmarks.MediatorSingleton.Ping0? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping1.operator !=(Keryx.Benchmarks.MediatorSingleton.Ping1? left, Keryx.Benchmarks.MediatorSingleton.Ping1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping1.operator ==(Keryx.Benchmarks.MediatorSingleton.Ping1? left, Keryx.Benchmarks.MediatorSingleton.Ping1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping3.operator !=(Keryx.Benchmarks.MediatorSingleton.Ping3? left, Keryx.Benchmarks.MediatorSingleton.Ping3? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping3.operator ==(Keryx.Benchmarks.MediatorSingleton.Ping3? left, Keryx.Benchmarks.MediatorSingleton.Ping3? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping8.operator !=(Keryx.Benchmarks.MediatorSingleton.Ping8? left, Keryx.Benchmarks.MediatorSingleton.Ping8? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Ping8.operator ==(Keryx.Benchmarks.MediatorSingleton.Ping8? left, Keryx.Benchmarks.MediatorSingleton.Ping8? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Pinged1.operator !=(Keryx.Benchmarks.MediatorSingleton.Pinged1? left, Keryx.Benchmarks.MediatorSingleton.Pinged1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Pinged1.operator ==(Keryx.Benchmarks.MediatorSingleton.Pinged1? left, Keryx.Benchmarks.MediatorSingleton.Pinged1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Pinged5.operator !=(Keryx.Benchmarks.MediatorSingleton.Pinged5? left, Keryx.Benchmarks.MediatorSingleton.Pinged5? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.Pinged5.operator ==(Keryx.Benchmarks.MediatorSingleton.Pinged5? left, Keryx.Benchmarks.MediatorSingleton.Pinged5? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.QueryPing.operator !=(Keryx.Benchmarks.MediatorSingleton.QueryPing? left, Keryx.Benchmarks.MediatorSingleton.QueryPing? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.QueryPing.operator ==(Keryx.Benchmarks.MediatorSingleton.QueryPing? left, Keryx.Benchmarks.MediatorSingleton.QueryPing? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.QueryPinged1.operator !=(Keryx.Benchmarks.MediatorSingleton.QueryPinged1? left, Keryx.Benchmarks.MediatorSingleton.QueryPinged1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.QueryPinged1.operator ==(Keryx.Benchmarks.MediatorSingleton.QueryPinged1? left, Keryx.Benchmarks.MediatorSingleton.QueryPinged1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.QueryPinged5.operator !=(Keryx.Benchmarks.MediatorSingleton.QueryPinged5? left, Keryx.Benchmarks.MediatorSingleton.QueryPinged5? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.QueryPinged5.operator ==(Keryx.Benchmarks.MediatorSingleton.QueryPinged5? left, Keryx.Benchmarks.MediatorSingleton.QueryPinged5? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing0.operator !=(Keryx.Benchmarks.MediatorSingleton.YieldPing0? left, Keryx.Benchmarks.MediatorSingleton.YieldPing0? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing0.operator ==(Keryx.Benchmarks.MediatorSingleton.YieldPing0? left, Keryx.Benchmarks.MediatorSingleton.YieldPing0? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing1.operator !=(Keryx.Benchmarks.MediatorSingleton.YieldPing1? left, Keryx.Benchmarks.MediatorSingleton.YieldPing1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing1.operator ==(Keryx.Benchmarks.MediatorSingleton.YieldPing1? left, Keryx.Benchmarks.MediatorSingleton.YieldPing1? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing3.operator !=(Keryx.Benchmarks.MediatorSingleton.YieldPing3? left, Keryx.Benchmarks.MediatorSingleton.YieldPing3? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing3.operator ==(Keryx.Benchmarks.MediatorSingleton.YieldPing3? left, Keryx.Benchmarks.MediatorSingleton.YieldPing3? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing8.operator !=(Keryx.Benchmarks.MediatorSingleton.YieldPing8? left, Keryx.Benchmarks.MediatorSingleton.YieldPing8? right) -> bool
+static Keryx.Benchmarks.MediatorSingleton.YieldPing8.operator ==(Keryx.Benchmarks.MediatorSingleton.YieldPing8? left, Keryx.Benchmarks.MediatorSingleton.YieldPing8? right) -> bool
+static Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.AddMediator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.AddMediator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Mediator.MediatorOptions!>? options) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+~Mediator.AssemblyReference.Assembly.get -> System.Reflection.Assembly
+~Mediator.MediatorOptions.Assemblies.get -> System.Collections.Generic.IReadOnlyList<Mediator.AssemblyReference>
+~Mediator.MediatorOptions.Assemblies.set -> void
+~Mediator.MediatorOptions.Namespace.get -> string
+~Mediator.MediatorOptions.Namespace.set -> void
+~Mediator.MediatorOptions.NotificationPublisherType.get -> System.Type
+~Mediator.MediatorOptions.NotificationPublisherType.set -> void
+~Mediator.MediatorOptions.PipelineBehaviors.get -> System.Collections.Generic.IReadOnlyList<System.Type>
+~Mediator.MediatorOptions.PipelineBehaviors.set -> void
+~Mediator.MediatorOptions.StreamPipelineBehaviors.get -> System.Collections.Generic.IReadOnlyList<System.Type>
+~Mediator.MediatorOptions.StreamPipelineBehaviors.set -> void
+~Mediator.MediatorOptionsAttribute.Namespace.get -> string
+~Mediator.MediatorOptionsAttribute.Namespace.set -> void
+~Mediator.MediatorOptionsAttribute.NotificationPublisherType.get -> System.Type
+~Mediator.MediatorOptionsAttribute.NotificationPublisherType.set -> void
+~static Mediator.AssemblyReference.implicit operator Mediator.AssemblyReference(System.Reflection.Assembly assembly) -> Mediator.AssemblyReference
+~static Mediator.AssemblyReference.implicit operator Mediator.AssemblyReference(System.Type type) -> Mediator.AssemblyReference

@@ -1,0 +1,189 @@
+#nullable enable
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing!
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.TypicalPing(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1!
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.TypicalPinged1(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5!
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.TypicalPinged5(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPingValidator
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPingValidator.TypicalPingValidator() -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPingValidator.Validate(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing! instance) -> string?
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing!
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.TypicalPing(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1!
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.TypicalPinged1(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5!
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.TypicalPinged5(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPingValidator
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPingValidator.TypicalPingValidator() -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPingValidator.Validate(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing! instance) -> string?
+Keryx.Benchmarks.ReferencedShapes.Handlers.LoggingBehavior
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing!
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.TypicalPing(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1!
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.TypicalPinged1(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1Handler
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1Handler.TypicalPinged1Handler(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1!>! logger) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5!
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.TypicalPinged5(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerA
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerA.TypicalPinged5HandlerA(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerB
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerB.TypicalPinged5HandlerB(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerC
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerC.TypicalPinged5HandlerC(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerD
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerD.TypicalPinged5HandlerD(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerE
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5HandlerE.TypicalPinged5HandlerE(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPingHandler
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPingHandler.TypicalPingHandler(Keryx.Benchmarks.Common.IPongRepository! repository) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPingValidator
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPingValidator.TypicalPingValidator() -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPingValidator.Validate(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing! instance) -> string?
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing!
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.TypicalPing(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1!
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.TypicalPinged1(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1Handler
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.<Clone>$() -> Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5!
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.Equals(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5? other) -> bool
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.Id.get -> int
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.Id.init -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.TypicalPinged5(int Id) -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5HandlerA
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5HandlerB
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5HandlerC
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5HandlerD
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5HandlerE
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPingHandler
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPingValidator
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPingValidator.TypicalPingValidator() -> void
+Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPingValidator.Validate(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing! instance) -> string?
+Keryx.Benchmarks.ReferencedShapes.Handlers.ReferencedShapesServices
+Keryx.Benchmarks.ReferencedShapes.Handlers.ValidationBehavior
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.ToString() -> string!
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.GetHashCode() -> int
+override Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.ToString() -> string!
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalInstanceShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.InternalStaticShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.LoggingBehavior.Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Microsoft.Extensions.Logging.ILogger<TRequest>! logger, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicInstanceShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPing? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.operator !=(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5.operator ==(Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5? left, Keryx.Benchmarks.ReferencedShapes.Handlers.PublicStaticShape.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.ReferencedShapes.Handlers.ReferencedShapesServices.AddReferencedShapesServices(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Keryx.Benchmarks.ReferencedShapes.Handlers.ValidationBehavior.Handle<TRequest, TNext>(TRequest request, TNext next, Keryx.Benchmarks.Common.IValidator<TRequest>! validator, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.ReferencedShapes.Handlers.ValidationBehavior.Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, Keryx.Benchmarks.Common.IValidator<TRequest>! validator, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>

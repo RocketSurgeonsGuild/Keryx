@@ -1,0 +1,851 @@
+#nullable enable
+const Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.NotificationPublisherName = "ForeachAwaitPublisher" -> string!
+const Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.ServiceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Scoped -> Microsoft.Extensions.DependencyInjection.ServiceLifetime
+const Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.TotalMessages = 50 -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.CreateStream(object! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<object?>!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.CreateStream<TResponse>(Mediator.IStreamCommand<TResponse>! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.CreateStream<TResponse>(Mediator.IStreamQuery<TResponse>! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.CreateStream<TResponse>(Mediator.IStreamRequest<TResponse>! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TResponse>!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Mediator(System.IServiceProvider! sp) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Publish(object! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send(object! message, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<object?>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send<TResponse>(Mediator.ICommand<TResponse>! command, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send<TResponse>(Mediator.IQuery<TResponse>! query, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Mediator.Send<TResponse>(Mediator.IRequest<TResponse>! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.MediatorScopedDispatchSetup
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.Ping0001(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001Handler.Ping0001Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.Ping0002(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002Handler.Ping0002Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.Ping0003(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003Handler.Ping0003Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.Ping0004(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004Handler.Ping0004Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.Ping0005(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005Handler.Ping0005Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.Ping0006(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006Handler.Ping0006Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.Ping0007(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007Handler.Ping0007Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.Ping0008(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008Handler.Ping0008Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.Ping0009(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009Handler.Ping0009Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.Ping0010(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010Handler.Ping0010Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.Ping0011(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011Handler.Ping0011Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.Ping0012(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012Handler.Ping0012Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.Ping0013(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013Handler.Ping0013Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.Ping0014(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014Handler.Ping0014Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.Ping0015(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015Handler.Ping0015Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.Ping0016(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016Handler.Ping0016Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.Ping0017(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017Handler.Ping0017Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.Ping0018(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018Handler.Ping0018Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.Ping0019(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019Handler.Ping0019Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.Ping0020(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020Handler.Ping0020Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.Ping0021(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021Handler.Ping0021Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.Ping0022(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022Handler.Ping0022Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.Ping0023(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023Handler.Ping0023Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.Ping0024(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024Handler.Ping0024Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.Ping0025(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025Handler.Ping0025Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.Ping0026(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026Handler.Ping0026Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.Ping0027(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027Handler.Ping0027Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.Ping0028(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028Handler.Ping0028Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.Ping0029(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029Handler.Ping0029Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.Ping0030(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030Handler.Ping0030Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.Ping0031(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031Handler.Ping0031Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.Ping0032(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032Handler.Ping0032Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.Ping0033(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033Handler.Ping0033Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.Ping0034(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034Handler.Ping0034Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.Ping0035(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035Handler.Ping0035Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.Ping0036(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036Handler.Ping0036Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.Ping0037(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037Handler.Ping0037Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.Ping0038(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038Handler.Ping0038Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.Ping0039(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039Handler.Ping0039Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.Ping0040(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040Handler.Ping0040Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.Ping0041(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041Handler.Ping0041Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.Ping0042(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042Handler.Ping0042Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.Ping0043(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043Handler.Ping0043Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.Ping0044(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044Handler.Ping0044Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.Ping0045(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045Handler.Ping0045Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.Ping0046(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046Handler.Ping0046Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.Ping0047(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047Handler.Ping0047Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.Ping0048(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048Handler.Ping0048Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.Ping0049(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049Handler.Ping0049Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.<Clone>$() -> Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050!
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.Equals(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050? other) -> bool
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.Ping0050(int Value) -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.Value.get -> int
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.Value.init -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050Handler
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050Handler.Handle(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050Handler.Ping0050Handler() -> void
+Keryx.Benchmarks.Dispatch50.MediatorScoped.Requests
+Mediator.AssemblyReference
+Mediator.MediatorOptions
+Mediator.MediatorOptions.GenerateTypesAsInternal.get -> bool
+Mediator.MediatorOptions.GenerateTypesAsInternal.set -> void
+Mediator.MediatorOptions.MediatorOptions() -> void
+Mediator.MediatorOptions.ServiceLifetime.get -> Microsoft.Extensions.DependencyInjection.ServiceLifetime
+Mediator.MediatorOptions.ServiceLifetime.set -> void
+Mediator.MediatorOptionsAttribute
+Mediator.MediatorOptionsAttribute.MediatorOptionsAttribute() -> void
+Mediator.MediatorOptionsAttribute.ServiceLifetime.get -> Microsoft.Extensions.DependencyInjection.ServiceLifetime
+Mediator.MediatorOptionsAttribute.ServiceLifetime.set -> void
+Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.ToString() -> string!
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.GetHashCode() -> int
+override Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.ToString() -> string!
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.MediatorScopedDispatchSetup.AddMediatorScopedDispatchBenchmarks(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0001? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0002? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0003? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0004? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0005? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0006? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0007? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0008? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0009? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0010? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0011? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0012? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0013? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0014? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0015? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0016? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0017? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0018? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0019? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0020? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0021? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0022? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0023? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0024? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0025? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0026? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0027? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0028? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0029? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0030? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0031? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0032? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0033? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0034? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0035? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0036? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0037? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0038? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0039? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0040? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0041? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0042? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0043? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0044? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0045? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0046? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0047? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0048? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0049? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.operator !=(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050.operator ==(Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050? left, Keryx.Benchmarks.Dispatch50.MediatorScoped.Ping0050? right) -> bool
+static Keryx.Benchmarks.Dispatch50.MediatorScoped.Requests.Create(int handler, int value) -> Mediator.IRequest<int>!
+static Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.AddMediator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.AddMediator(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<Mediator.MediatorOptions!>? options) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+~Mediator.AssemblyReference.Assembly.get -> System.Reflection.Assembly
+~Mediator.MediatorOptions.Assemblies.get -> System.Collections.Generic.IReadOnlyList<Mediator.AssemblyReference>
+~Mediator.MediatorOptions.Assemblies.set -> void
+~Mediator.MediatorOptions.Namespace.get -> string
+~Mediator.MediatorOptions.Namespace.set -> void
+~Mediator.MediatorOptions.NotificationPublisherType.get -> System.Type
+~Mediator.MediatorOptions.NotificationPublisherType.set -> void
+~Mediator.MediatorOptions.PipelineBehaviors.get -> System.Collections.Generic.IReadOnlyList<System.Type>
+~Mediator.MediatorOptions.PipelineBehaviors.set -> void
+~Mediator.MediatorOptions.StreamPipelineBehaviors.get -> System.Collections.Generic.IReadOnlyList<System.Type>
+~Mediator.MediatorOptions.StreamPipelineBehaviors.set -> void
+~Mediator.MediatorOptionsAttribute.Namespace.get -> string
+~Mediator.MediatorOptionsAttribute.Namespace.set -> void
+~Mediator.MediatorOptionsAttribute.NotificationPublisherType.get -> System.Type
+~Mediator.MediatorOptionsAttribute.NotificationPublisherType.set -> void
+~static Mediator.AssemblyReference.implicit operator Mediator.AssemblyReference(System.Reflection.Assembly assembly) -> Mediator.AssemblyReference
+~static Mediator.AssemblyReference.implicit operator Mediator.AssemblyReference(System.Type type) -> Mediator.AssemblyReference

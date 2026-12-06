@@ -1,0 +1,345 @@
+#nullable enable
+Keryx.Benchmarks.Baseline.BaselinePublishSetup
+Keryx.Benchmarks.Baseline.BaselineSetup
+Keryx.Benchmarks.Baseline.Count0
+Keryx.Benchmarks.Baseline.Count0.<Clone>$() -> Keryx.Benchmarks.Baseline.Count0!
+Keryx.Benchmarks.Baseline.Count0.Count.get -> int
+Keryx.Benchmarks.Baseline.Count0.Count.init -> void
+Keryx.Benchmarks.Baseline.Count0.Count0(int Count) -> void
+Keryx.Benchmarks.Baseline.Count0.Deconstruct(out int Count) -> void
+Keryx.Benchmarks.Baseline.Count0.Equals(Keryx.Benchmarks.Baseline.Count0? other) -> bool
+Keryx.Benchmarks.Baseline.Count3
+Keryx.Benchmarks.Baseline.Count3.<Clone>$() -> Keryx.Benchmarks.Baseline.Count3!
+Keryx.Benchmarks.Baseline.Count3.Count.get -> int
+Keryx.Benchmarks.Baseline.Count3.Count.init -> void
+Keryx.Benchmarks.Baseline.Count3.Count3(int Count) -> void
+Keryx.Benchmarks.Baseline.Count3.Deconstruct(out int Count) -> void
+Keryx.Benchmarks.Baseline.Count3.Equals(Keryx.Benchmarks.Baseline.Count3? other) -> bool
+Keryx.Benchmarks.Baseline.Handlers
+Keryx.Benchmarks.Baseline.LoggedPinged1Publisher
+Keryx.Benchmarks.Baseline.LoggedPinged1Publisher.LoggedPinged1Publisher(Keryx.Benchmarks.Baseline.TypicalPinged1Handler! a, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged1!>! logger) -> void
+Keryx.Benchmarks.Baseline.LoggedPinged1Publisher.Publish(Keryx.Benchmarks.Baseline.TypicalPinged1! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.LoggedPinged5Publisher
+Keryx.Benchmarks.Baseline.LoggedPinged5Publisher.LoggedPinged5Publisher(Keryx.Benchmarks.Baseline.TypicalPinged5HandlerA! a, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerB! b, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerC! c, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerD! d, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerE! e, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.LoggedPinged5Publisher.Publish(Keryx.Benchmarks.Baseline.TypicalPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.Ping
+Keryx.Benchmarks.Baseline.Ping.<Clone>$() -> Keryx.Benchmarks.Baseline.Ping!
+Keryx.Benchmarks.Baseline.Ping.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.Baseline.Ping.Equals(Keryx.Benchmarks.Baseline.Ping? other) -> bool
+Keryx.Benchmarks.Baseline.Ping.Id.get -> int
+Keryx.Benchmarks.Baseline.Ping.Id.init -> void
+Keryx.Benchmarks.Baseline.Ping.Ping(int Id) -> void
+Keryx.Benchmarks.Baseline.Ping0
+Keryx.Benchmarks.Baseline.Ping0.<Clone>$() -> Keryx.Benchmarks.Baseline.Ping0!
+Keryx.Benchmarks.Baseline.Ping0.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.Ping0.Equals(Keryx.Benchmarks.Baseline.Ping0? other) -> bool
+Keryx.Benchmarks.Baseline.Ping0.Ping0(int Value) -> void
+Keryx.Benchmarks.Baseline.Ping0.Value.get -> int
+Keryx.Benchmarks.Baseline.Ping0.Value.init -> void
+Keryx.Benchmarks.Baseline.Ping1
+Keryx.Benchmarks.Baseline.Ping1.<Clone>$() -> Keryx.Benchmarks.Baseline.Ping1!
+Keryx.Benchmarks.Baseline.Ping1.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.Ping1.Equals(Keryx.Benchmarks.Baseline.Ping1? other) -> bool
+Keryx.Benchmarks.Baseline.Ping1.Ping1(int Value) -> void
+Keryx.Benchmarks.Baseline.Ping1.Value.get -> int
+Keryx.Benchmarks.Baseline.Ping1.Value.init -> void
+Keryx.Benchmarks.Baseline.Ping3
+Keryx.Benchmarks.Baseline.Ping3.<Clone>$() -> Keryx.Benchmarks.Baseline.Ping3!
+Keryx.Benchmarks.Baseline.Ping3.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.Ping3.Equals(Keryx.Benchmarks.Baseline.Ping3? other) -> bool
+Keryx.Benchmarks.Baseline.Ping3.Ping3(int Value) -> void
+Keryx.Benchmarks.Baseline.Ping3.Value.get -> int
+Keryx.Benchmarks.Baseline.Ping3.Value.init -> void
+Keryx.Benchmarks.Baseline.Ping8
+Keryx.Benchmarks.Baseline.Ping8.<Clone>$() -> Keryx.Benchmarks.Baseline.Ping8!
+Keryx.Benchmarks.Baseline.Ping8.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.Ping8.Equals(Keryx.Benchmarks.Baseline.Ping8? other) -> bool
+Keryx.Benchmarks.Baseline.Ping8.Ping8(int Value) -> void
+Keryx.Benchmarks.Baseline.Ping8.Value.get -> int
+Keryx.Benchmarks.Baseline.Ping8.Value.init -> void
+Keryx.Benchmarks.Baseline.Pinged1
+Keryx.Benchmarks.Baseline.Pinged1.<Clone>$() -> Keryx.Benchmarks.Baseline.Pinged1!
+Keryx.Benchmarks.Baseline.Pinged1.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.Pinged1.Equals(Keryx.Benchmarks.Baseline.Pinged1? other) -> bool
+Keryx.Benchmarks.Baseline.Pinged1.Pinged1(int Value) -> void
+Keryx.Benchmarks.Baseline.Pinged1.Value.get -> int
+Keryx.Benchmarks.Baseline.Pinged1.Value.init -> void
+Keryx.Benchmarks.Baseline.Pinged5
+Keryx.Benchmarks.Baseline.Pinged5.<Clone>$() -> Keryx.Benchmarks.Baseline.Pinged5!
+Keryx.Benchmarks.Baseline.Pinged5.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.Pinged5.Equals(Keryx.Benchmarks.Baseline.Pinged5? other) -> bool
+Keryx.Benchmarks.Baseline.Pinged5.Pinged5(int Value) -> void
+Keryx.Benchmarks.Baseline.Pinged5.Value.get -> int
+Keryx.Benchmarks.Baseline.Pinged5.Value.init -> void
+Keryx.Benchmarks.Baseline.PingHandler
+Keryx.Benchmarks.Baseline.PingHandler.Handle(Keryx.Benchmarks.Baseline.Ping! request) -> System.Threading.Tasks.ValueTask<Keryx.Benchmarks.Common.Pong!>
+Keryx.Benchmarks.Baseline.PingHandler.PingHandler() -> void
+Keryx.Benchmarks.Baseline.QueryPing
+Keryx.Benchmarks.Baseline.QueryPing.<Clone>$() -> Keryx.Benchmarks.Baseline.QueryPing!
+Keryx.Benchmarks.Baseline.QueryPing.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.Baseline.QueryPing.Equals(Keryx.Benchmarks.Baseline.QueryPing? other) -> bool
+Keryx.Benchmarks.Baseline.QueryPing.Id.get -> int
+Keryx.Benchmarks.Baseline.QueryPing.Id.init -> void
+Keryx.Benchmarks.Baseline.QueryPing.QueryPing(int Id) -> void
+Keryx.Benchmarks.Baseline.QueryPinged1
+Keryx.Benchmarks.Baseline.QueryPinged1.<Clone>$() -> Keryx.Benchmarks.Baseline.QueryPinged1!
+Keryx.Benchmarks.Baseline.QueryPinged1.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.Baseline.QueryPinged1.Equals(Keryx.Benchmarks.Baseline.QueryPinged1? other) -> bool
+Keryx.Benchmarks.Baseline.QueryPinged1.Id.get -> int
+Keryx.Benchmarks.Baseline.QueryPinged1.Id.init -> void
+Keryx.Benchmarks.Baseline.QueryPinged1.QueryPinged1(int Id) -> void
+Keryx.Benchmarks.Baseline.QueryPinged1Handler
+Keryx.Benchmarks.Baseline.QueryPinged1Handler.Handle(Keryx.Benchmarks.Baseline.QueryPinged1! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged1Handler.QueryPinged1Handler(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.QueryPinged1!>! logger) -> void
+Keryx.Benchmarks.Baseline.QueryPinged1Publisher
+Keryx.Benchmarks.Baseline.QueryPinged1Publisher.Publish(Keryx.Benchmarks.Baseline.QueryPinged1! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged1Publisher.QueryPinged1Publisher(Keryx.Benchmarks.Baseline.QueryPinged1Handler! a) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5
+Keryx.Benchmarks.Baseline.QueryPinged5.<Clone>$() -> Keryx.Benchmarks.Baseline.QueryPinged5!
+Keryx.Benchmarks.Baseline.QueryPinged5.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5.Equals(Keryx.Benchmarks.Baseline.QueryPinged5? other) -> bool
+Keryx.Benchmarks.Baseline.QueryPinged5.Id.get -> int
+Keryx.Benchmarks.Baseline.QueryPinged5.Id.init -> void
+Keryx.Benchmarks.Baseline.QueryPinged5.QueryPinged5(int Id) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerA
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerA.Handle(Keryx.Benchmarks.Baseline.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerA.QueryPinged5HandlerA(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerB
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerB.Handle(Keryx.Benchmarks.Baseline.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerB.QueryPinged5HandlerB(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerC
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerC.Handle(Keryx.Benchmarks.Baseline.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerC.QueryPinged5HandlerC(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerD
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerD.Handle(Keryx.Benchmarks.Baseline.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerD.QueryPinged5HandlerD(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerE
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerE.Handle(Keryx.Benchmarks.Baseline.QueryPinged5! notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged5HandlerE.QueryPinged5HandlerE(Microsoft.Data.Sqlite.SqliteConnection! connection, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.QueryPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.QueryPinged5Publisher
+Keryx.Benchmarks.Baseline.QueryPinged5Publisher.Publish(Keryx.Benchmarks.Baseline.QueryPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged5Publisher.PublishParallel(Keryx.Benchmarks.Baseline.QueryPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.QueryPinged5Publisher.QueryPinged5Publisher(Keryx.Benchmarks.Baseline.QueryPinged5HandlerA! a, Keryx.Benchmarks.Baseline.QueryPinged5HandlerB! b, Keryx.Benchmarks.Baseline.QueryPinged5HandlerC! c, Keryx.Benchmarks.Baseline.QueryPinged5HandlerD! d, Keryx.Benchmarks.Baseline.QueryPinged5HandlerE! e) -> void
+Keryx.Benchmarks.Baseline.QueryPingHandler
+Keryx.Benchmarks.Baseline.QueryPingHandler.Handle(Keryx.Benchmarks.Baseline.QueryPing! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Keryx.Benchmarks.Common.Pong!>
+Keryx.Benchmarks.Baseline.QueryPingHandler.QueryPingHandler(Microsoft.Data.Sqlite.SqliteConnection! connection) -> void
+Keryx.Benchmarks.Baseline.TypicalPing
+Keryx.Benchmarks.Baseline.TypicalPing.<Clone>$() -> Keryx.Benchmarks.Baseline.TypicalPing!
+Keryx.Benchmarks.Baseline.TypicalPing.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.Baseline.TypicalPing.Equals(Keryx.Benchmarks.Baseline.TypicalPing? other) -> bool
+Keryx.Benchmarks.Baseline.TypicalPing.Id.get -> int
+Keryx.Benchmarks.Baseline.TypicalPing.Id.init -> void
+Keryx.Benchmarks.Baseline.TypicalPing.TypicalPing(int Id) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged1
+Keryx.Benchmarks.Baseline.TypicalPinged1.<Clone>$() -> Keryx.Benchmarks.Baseline.TypicalPinged1!
+Keryx.Benchmarks.Baseline.TypicalPinged1.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged1.Equals(Keryx.Benchmarks.Baseline.TypicalPinged1? other) -> bool
+Keryx.Benchmarks.Baseline.TypicalPinged1.Id.get -> int
+Keryx.Benchmarks.Baseline.TypicalPinged1.Id.init -> void
+Keryx.Benchmarks.Baseline.TypicalPinged1.TypicalPinged1(int Id) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged1Handler
+Keryx.Benchmarks.Baseline.TypicalPinged1Handler.Handle(Keryx.Benchmarks.Baseline.TypicalPinged1! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged1Handler.TypicalPinged1Handler(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged1!>! logger) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged1Publisher
+Keryx.Benchmarks.Baseline.TypicalPinged1Publisher.Publish(Keryx.Benchmarks.Baseline.TypicalPinged1! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged1Publisher.TypicalPinged1Publisher(Keryx.Benchmarks.Baseline.TypicalPinged1Handler! a) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5
+Keryx.Benchmarks.Baseline.TypicalPinged5.<Clone>$() -> Keryx.Benchmarks.Baseline.TypicalPinged5!
+Keryx.Benchmarks.Baseline.TypicalPinged5.Deconstruct(out int Id) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5.Equals(Keryx.Benchmarks.Baseline.TypicalPinged5? other) -> bool
+Keryx.Benchmarks.Baseline.TypicalPinged5.Id.get -> int
+Keryx.Benchmarks.Baseline.TypicalPinged5.Id.init -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5.TypicalPinged5(int Id) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerA
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerA.Handle(Keryx.Benchmarks.Baseline.TypicalPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerA.TypicalPinged5HandlerA(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerB
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerB.Handle(Keryx.Benchmarks.Baseline.TypicalPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerB.TypicalPinged5HandlerB(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerC
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerC.Handle(Keryx.Benchmarks.Baseline.TypicalPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerC.TypicalPinged5HandlerC(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerD
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerD.Handle(Keryx.Benchmarks.Baseline.TypicalPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerD.TypicalPinged5HandlerD(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerE
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerE.Handle(Keryx.Benchmarks.Baseline.TypicalPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged5HandlerE.TypicalPinged5HandlerE(Keryx.Benchmarks.Common.IPongRepository! repository, Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPinged5!>! logger) -> void
+Keryx.Benchmarks.Baseline.TypicalPinged5Publisher
+Keryx.Benchmarks.Baseline.TypicalPinged5Publisher.Publish(Keryx.Benchmarks.Baseline.TypicalPinged5! notification) -> System.Threading.Tasks.ValueTask
+Keryx.Benchmarks.Baseline.TypicalPinged5Publisher.TypicalPinged5Publisher(Keryx.Benchmarks.Baseline.TypicalPinged5HandlerA! a, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerB! b, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerC! c, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerD! d, Keryx.Benchmarks.Baseline.TypicalPinged5HandlerE! e) -> void
+Keryx.Benchmarks.Baseline.TypicalPingHandler
+Keryx.Benchmarks.Baseline.TypicalPingHandler.Handle(Keryx.Benchmarks.Baseline.TypicalPing! request) -> System.Threading.Tasks.ValueTask<Keryx.Benchmarks.Common.Pong!>
+Keryx.Benchmarks.Baseline.TypicalPingHandler.TypicalPingHandler(Microsoft.Extensions.Logging.ILogger<Keryx.Benchmarks.Baseline.TypicalPing!>! logger, Keryx.Benchmarks.Common.IValidator<Keryx.Benchmarks.Baseline.TypicalPing!>! validator, Keryx.Benchmarks.Common.IPongRepository! repository) -> void
+Keryx.Benchmarks.Baseline.TypicalPingValidator
+Keryx.Benchmarks.Baseline.TypicalPingValidator.TypicalPingValidator() -> void
+Keryx.Benchmarks.Baseline.TypicalPingValidator.Validate(Keryx.Benchmarks.Baseline.TypicalPing! instance) -> string?
+Keryx.Benchmarks.Baseline.YieldPing0
+Keryx.Benchmarks.Baseline.YieldPing0.<Clone>$() -> Keryx.Benchmarks.Baseline.YieldPing0!
+Keryx.Benchmarks.Baseline.YieldPing0.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.YieldPing0.Equals(Keryx.Benchmarks.Baseline.YieldPing0? other) -> bool
+Keryx.Benchmarks.Baseline.YieldPing0.Value.get -> int
+Keryx.Benchmarks.Baseline.YieldPing0.Value.init -> void
+Keryx.Benchmarks.Baseline.YieldPing0.YieldPing0(int Value) -> void
+Keryx.Benchmarks.Baseline.YieldPing1
+Keryx.Benchmarks.Baseline.YieldPing1.<Clone>$() -> Keryx.Benchmarks.Baseline.YieldPing1!
+Keryx.Benchmarks.Baseline.YieldPing1.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.YieldPing1.Equals(Keryx.Benchmarks.Baseline.YieldPing1? other) -> bool
+Keryx.Benchmarks.Baseline.YieldPing1.Value.get -> int
+Keryx.Benchmarks.Baseline.YieldPing1.Value.init -> void
+Keryx.Benchmarks.Baseline.YieldPing1.YieldPing1(int Value) -> void
+Keryx.Benchmarks.Baseline.YieldPing3
+Keryx.Benchmarks.Baseline.YieldPing3.<Clone>$() -> Keryx.Benchmarks.Baseline.YieldPing3!
+Keryx.Benchmarks.Baseline.YieldPing3.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.YieldPing3.Equals(Keryx.Benchmarks.Baseline.YieldPing3? other) -> bool
+Keryx.Benchmarks.Baseline.YieldPing3.Value.get -> int
+Keryx.Benchmarks.Baseline.YieldPing3.Value.init -> void
+Keryx.Benchmarks.Baseline.YieldPing3.YieldPing3(int Value) -> void
+Keryx.Benchmarks.Baseline.YieldPing8
+Keryx.Benchmarks.Baseline.YieldPing8.<Clone>$() -> Keryx.Benchmarks.Baseline.YieldPing8!
+Keryx.Benchmarks.Baseline.YieldPing8.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.YieldPing8.Equals(Keryx.Benchmarks.Baseline.YieldPing8? other) -> bool
+Keryx.Benchmarks.Baseline.YieldPing8.Value.get -> int
+Keryx.Benchmarks.Baseline.YieldPing8.Value.init -> void
+Keryx.Benchmarks.Baseline.YieldPing8.YieldPing8(int Value) -> void
+Keryx.Benchmarks.Baseline.YieldUnitTask
+Keryx.Benchmarks.Baseline.YieldUnitTask.<Clone>$() -> Keryx.Benchmarks.Baseline.YieldUnitTask!
+Keryx.Benchmarks.Baseline.YieldUnitTask.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.YieldUnitTask.Equals(Keryx.Benchmarks.Baseline.YieldUnitTask? other) -> bool
+Keryx.Benchmarks.Baseline.YieldUnitTask.Value.get -> int
+Keryx.Benchmarks.Baseline.YieldUnitTask.Value.init -> void
+Keryx.Benchmarks.Baseline.YieldUnitTask.YieldUnitTask(int Value) -> void
+Keryx.Benchmarks.Baseline.YieldUnitValueTask
+Keryx.Benchmarks.Baseline.YieldUnitValueTask.<Clone>$() -> Keryx.Benchmarks.Baseline.YieldUnitValueTask!
+Keryx.Benchmarks.Baseline.YieldUnitValueTask.Deconstruct(out int Value) -> void
+Keryx.Benchmarks.Baseline.YieldUnitValueTask.Equals(Keryx.Benchmarks.Baseline.YieldUnitValueTask? other) -> bool
+Keryx.Benchmarks.Baseline.YieldUnitValueTask.Value.get -> int
+Keryx.Benchmarks.Baseline.YieldUnitValueTask.Value.init -> void
+Keryx.Benchmarks.Baseline.YieldUnitValueTask.YieldUnitValueTask(int Value) -> void
+override Keryx.Benchmarks.Baseline.Count0.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Count0.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Count0.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Count3.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Count3.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Count3.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Ping.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Ping.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Ping.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Ping0.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Ping0.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Ping0.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Ping1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Ping1.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Ping1.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Ping3.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Ping3.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Ping3.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Ping8.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Ping8.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Ping8.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Pinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Pinged1.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Pinged1.ToString() -> string!
+override Keryx.Benchmarks.Baseline.Pinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.Pinged5.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.Pinged5.ToString() -> string!
+override Keryx.Benchmarks.Baseline.QueryPing.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.QueryPing.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.QueryPing.ToString() -> string!
+override Keryx.Benchmarks.Baseline.QueryPinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.QueryPinged1.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.QueryPinged1.ToString() -> string!
+override Keryx.Benchmarks.Baseline.QueryPinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.QueryPinged5.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.QueryPinged5.ToString() -> string!
+override Keryx.Benchmarks.Baseline.TypicalPing.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.TypicalPing.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.TypicalPing.ToString() -> string!
+override Keryx.Benchmarks.Baseline.TypicalPinged1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.TypicalPinged1.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.TypicalPinged1.ToString() -> string!
+override Keryx.Benchmarks.Baseline.TypicalPinged5.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.TypicalPinged5.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.TypicalPinged5.ToString() -> string!
+override Keryx.Benchmarks.Baseline.YieldPing0.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.YieldPing0.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.YieldPing0.ToString() -> string!
+override Keryx.Benchmarks.Baseline.YieldPing1.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.YieldPing1.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.YieldPing1.ToString() -> string!
+override Keryx.Benchmarks.Baseline.YieldPing3.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.YieldPing3.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.YieldPing3.ToString() -> string!
+override Keryx.Benchmarks.Baseline.YieldPing8.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.YieldPing8.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.YieldPing8.ToString() -> string!
+override Keryx.Benchmarks.Baseline.YieldUnitTask.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.YieldUnitTask.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.YieldUnitTask.ToString() -> string!
+override Keryx.Benchmarks.Baseline.YieldUnitValueTask.Equals(object? obj) -> bool
+override Keryx.Benchmarks.Baseline.YieldUnitValueTask.GetHashCode() -> int
+override Keryx.Benchmarks.Baseline.YieldUnitValueTask.ToString() -> string!
+static Keryx.Benchmarks.Baseline.BaselinePublishSetup.AddBaselinePublishBenchmarks(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Keryx.Benchmarks.Baseline.BaselineSetup.AddBaselineBenchmarks(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Keryx.Benchmarks.Baseline.Count0.operator !=(Keryx.Benchmarks.Baseline.Count0? left, Keryx.Benchmarks.Baseline.Count0? right) -> bool
+static Keryx.Benchmarks.Baseline.Count0.operator ==(Keryx.Benchmarks.Baseline.Count0? left, Keryx.Benchmarks.Baseline.Count0? right) -> bool
+static Keryx.Benchmarks.Baseline.Count3.operator !=(Keryx.Benchmarks.Baseline.Count3? left, Keryx.Benchmarks.Baseline.Count3? right) -> bool
+static Keryx.Benchmarks.Baseline.Count3.operator ==(Keryx.Benchmarks.Baseline.Count3? left, Keryx.Benchmarks.Baseline.Count3? right) -> bool
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.Count0! request) -> System.Collections.Generic.IAsyncEnumerable<int>!
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.Count3! request) -> System.Collections.Generic.IAsyncEnumerable<int>!
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.Ping0! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.Ping1! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.Ping3! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.Ping8! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.YieldPing0! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.YieldPing1! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.YieldPing3! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.YieldPing8! request) -> System.Threading.Tasks.ValueTask<int>
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.YieldUnitTask! request) -> System.Threading.Tasks.Task!
+static Keryx.Benchmarks.Baseline.Handlers.Handle(Keryx.Benchmarks.Baseline.YieldUnitValueTask! request) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.HandleA(Keryx.Benchmarks.Baseline.Pinged1! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.HandleA(Keryx.Benchmarks.Baseline.Pinged5! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.HandleB(Keryx.Benchmarks.Baseline.Pinged5! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.HandleC(Keryx.Benchmarks.Baseline.Pinged5! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.HandleD(Keryx.Benchmarks.Baseline.Pinged5! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.HandleE(Keryx.Benchmarks.Baseline.Pinged5! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.Publish(Keryx.Benchmarks.Baseline.Pinged1! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Handlers.Publish(Keryx.Benchmarks.Baseline.Pinged5! notification) -> System.Threading.Tasks.ValueTask
+static Keryx.Benchmarks.Baseline.Ping.operator !=(Keryx.Benchmarks.Baseline.Ping? left, Keryx.Benchmarks.Baseline.Ping? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping.operator ==(Keryx.Benchmarks.Baseline.Ping? left, Keryx.Benchmarks.Baseline.Ping? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping0.operator !=(Keryx.Benchmarks.Baseline.Ping0? left, Keryx.Benchmarks.Baseline.Ping0? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping0.operator ==(Keryx.Benchmarks.Baseline.Ping0? left, Keryx.Benchmarks.Baseline.Ping0? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping1.operator !=(Keryx.Benchmarks.Baseline.Ping1? left, Keryx.Benchmarks.Baseline.Ping1? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping1.operator ==(Keryx.Benchmarks.Baseline.Ping1? left, Keryx.Benchmarks.Baseline.Ping1? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping3.operator !=(Keryx.Benchmarks.Baseline.Ping3? left, Keryx.Benchmarks.Baseline.Ping3? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping3.operator ==(Keryx.Benchmarks.Baseline.Ping3? left, Keryx.Benchmarks.Baseline.Ping3? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping8.operator !=(Keryx.Benchmarks.Baseline.Ping8? left, Keryx.Benchmarks.Baseline.Ping8? right) -> bool
+static Keryx.Benchmarks.Baseline.Ping8.operator ==(Keryx.Benchmarks.Baseline.Ping8? left, Keryx.Benchmarks.Baseline.Ping8? right) -> bool
+static Keryx.Benchmarks.Baseline.Pinged1.operator !=(Keryx.Benchmarks.Baseline.Pinged1? left, Keryx.Benchmarks.Baseline.Pinged1? right) -> bool
+static Keryx.Benchmarks.Baseline.Pinged1.operator ==(Keryx.Benchmarks.Baseline.Pinged1? left, Keryx.Benchmarks.Baseline.Pinged1? right) -> bool
+static Keryx.Benchmarks.Baseline.Pinged5.operator !=(Keryx.Benchmarks.Baseline.Pinged5? left, Keryx.Benchmarks.Baseline.Pinged5? right) -> bool
+static Keryx.Benchmarks.Baseline.Pinged5.operator ==(Keryx.Benchmarks.Baseline.Pinged5? left, Keryx.Benchmarks.Baseline.Pinged5? right) -> bool
+static Keryx.Benchmarks.Baseline.QueryPing.operator !=(Keryx.Benchmarks.Baseline.QueryPing? left, Keryx.Benchmarks.Baseline.QueryPing? right) -> bool
+static Keryx.Benchmarks.Baseline.QueryPing.operator ==(Keryx.Benchmarks.Baseline.QueryPing? left, Keryx.Benchmarks.Baseline.QueryPing? right) -> bool
+static Keryx.Benchmarks.Baseline.QueryPinged1.operator !=(Keryx.Benchmarks.Baseline.QueryPinged1? left, Keryx.Benchmarks.Baseline.QueryPinged1? right) -> bool
+static Keryx.Benchmarks.Baseline.QueryPinged1.operator ==(Keryx.Benchmarks.Baseline.QueryPinged1? left, Keryx.Benchmarks.Baseline.QueryPinged1? right) -> bool
+static Keryx.Benchmarks.Baseline.QueryPinged5.operator !=(Keryx.Benchmarks.Baseline.QueryPinged5? left, Keryx.Benchmarks.Baseline.QueryPinged5? right) -> bool
+static Keryx.Benchmarks.Baseline.QueryPinged5.operator ==(Keryx.Benchmarks.Baseline.QueryPinged5? left, Keryx.Benchmarks.Baseline.QueryPinged5? right) -> bool
+static Keryx.Benchmarks.Baseline.TypicalPing.operator !=(Keryx.Benchmarks.Baseline.TypicalPing? left, Keryx.Benchmarks.Baseline.TypicalPing? right) -> bool
+static Keryx.Benchmarks.Baseline.TypicalPing.operator ==(Keryx.Benchmarks.Baseline.TypicalPing? left, Keryx.Benchmarks.Baseline.TypicalPing? right) -> bool
+static Keryx.Benchmarks.Baseline.TypicalPinged1.operator !=(Keryx.Benchmarks.Baseline.TypicalPinged1? left, Keryx.Benchmarks.Baseline.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.Baseline.TypicalPinged1.operator ==(Keryx.Benchmarks.Baseline.TypicalPinged1? left, Keryx.Benchmarks.Baseline.TypicalPinged1? right) -> bool
+static Keryx.Benchmarks.Baseline.TypicalPinged5.operator !=(Keryx.Benchmarks.Baseline.TypicalPinged5? left, Keryx.Benchmarks.Baseline.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.Baseline.TypicalPinged5.operator ==(Keryx.Benchmarks.Baseline.TypicalPinged5? left, Keryx.Benchmarks.Baseline.TypicalPinged5? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing0.operator !=(Keryx.Benchmarks.Baseline.YieldPing0? left, Keryx.Benchmarks.Baseline.YieldPing0? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing0.operator ==(Keryx.Benchmarks.Baseline.YieldPing0? left, Keryx.Benchmarks.Baseline.YieldPing0? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing1.operator !=(Keryx.Benchmarks.Baseline.YieldPing1? left, Keryx.Benchmarks.Baseline.YieldPing1? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing1.operator ==(Keryx.Benchmarks.Baseline.YieldPing1? left, Keryx.Benchmarks.Baseline.YieldPing1? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing3.operator !=(Keryx.Benchmarks.Baseline.YieldPing3? left, Keryx.Benchmarks.Baseline.YieldPing3? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing3.operator ==(Keryx.Benchmarks.Baseline.YieldPing3? left, Keryx.Benchmarks.Baseline.YieldPing3? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing8.operator !=(Keryx.Benchmarks.Baseline.YieldPing8? left, Keryx.Benchmarks.Baseline.YieldPing8? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldPing8.operator ==(Keryx.Benchmarks.Baseline.YieldPing8? left, Keryx.Benchmarks.Baseline.YieldPing8? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldUnitTask.operator !=(Keryx.Benchmarks.Baseline.YieldUnitTask? left, Keryx.Benchmarks.Baseline.YieldUnitTask? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldUnitTask.operator ==(Keryx.Benchmarks.Baseline.YieldUnitTask? left, Keryx.Benchmarks.Baseline.YieldUnitTask? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldUnitValueTask.operator !=(Keryx.Benchmarks.Baseline.YieldUnitValueTask? left, Keryx.Benchmarks.Baseline.YieldUnitValueTask? right) -> bool
+static Keryx.Benchmarks.Baseline.YieldUnitValueTask.operator ==(Keryx.Benchmarks.Baseline.YieldUnitValueTask? left, Keryx.Benchmarks.Baseline.YieldUnitValueTask? right) -> bool
