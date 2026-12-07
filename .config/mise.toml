@@ -12,7 +12,7 @@ tombi = "1.11.3"
 oxfmt = "0.75.0"
 
 "dotnet:gitversion.tool" = "6.6.0"
-"dotnet:Rocket.Surgery.ApiTracking.Tool" = "2026.12.2"
+"dotnet:Rocket.Surgery.ApiTracking.Tool" = "2026.12.6"
 "dotnet:dotnet-reportgenerator-globaltool" = "5.5.3"
 "dotnet:jetbrains.resharper.globaltools" = "2025.3.3"
 "dotnet:dotnet-coverage" = "18.5.1"

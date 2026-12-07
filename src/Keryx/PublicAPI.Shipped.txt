@@ -1,0 +1,93 @@
+#nullable enable
+Keryx.BehaviorAttribute
+Keryx.BehaviorAttribute.BehaviorAttribute(System.Type! behaviorType) -> void
+Keryx.BehaviorAttribute.BehaviorType.get -> System.Type!
+Keryx.BehaviorOrderAttribute
+Keryx.BehaviorOrderAttribute.BehaviorOrderAttribute(Keryx.Phase phase) -> void
+Keryx.BehaviorOrderAttribute.Order.get -> int
+Keryx.BehaviorOrderAttribute.Order.init -> void
+Keryx.BehaviorOrderAttribute.Phase.get -> Keryx.Phase
+Keryx.ExcludeBehaviorAttribute
+Keryx.ExcludeBehaviorAttribute.BehaviorType.get -> System.Type!
+Keryx.ExcludeBehaviorAttribute.ExcludeBehaviorAttribute(System.Type! behaviorType) -> void
+Keryx.ExcludeHandlerAttribute
+Keryx.ExcludeHandlerAttribute.ExcludeHandlerAttribute(System.Type! handlerType) -> void
+Keryx.ExcludeHandlerAttribute.HandlerType.get -> System.Type!
+Keryx.GlobalBehaviorAttribute
+Keryx.GlobalBehaviorAttribute.GlobalBehaviorAttribute() -> void
+Keryx.HandlerOrderAttribute
+Keryx.HandlerOrderAttribute.HandlerOrderAttribute(int order) -> void
+Keryx.HandlerOrderAttribute.Order.get -> int
+Keryx.IMediator
+Keryx.INext
+Keryx.INext.InvokeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Keryx.INext<TResponse>
+Keryx.INext<TResponse>.InvokeAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.INotification
+Keryx.Internal.HandlerKind
+Keryx.Internal.HandlerKind.Notification = 2 -> Keryx.Internal.HandlerKind
+Keryx.Internal.HandlerKind.Request = 0 -> Keryx.Internal.HandlerKind
+Keryx.Internal.HandlerKind.Stream = 1 -> Keryx.Internal.HandlerKind
+Keryx.Internal.KeryxHandlerAttribute
+Keryx.Internal.KeryxHandlerAttribute.Behaviors.get -> System.Type![]!
+Keryx.Internal.KeryxHandlerAttribute.Behaviors.init -> void
+Keryx.Internal.KeryxHandlerAttribute.Instance.get -> bool
+Keryx.Internal.KeryxHandlerAttribute.Instance.init -> void
+Keryx.Internal.KeryxHandlerAttribute.KeryxHandlerAttribute(System.Type! targetType, Keryx.Internal.HandlerKind kind) -> void
+Keryx.Internal.KeryxHandlerAttribute.Kind.get -> Keryx.Internal.HandlerKind
+Keryx.Internal.KeryxHandlerAttribute.Order.get -> int
+Keryx.Internal.KeryxHandlerAttribute.Order.init -> void
+Keryx.Internal.KeryxHandlerAttribute.ServiceDefaults.get -> string?[]!
+Keryx.Internal.KeryxHandlerAttribute.ServiceDefaults.init -> void
+Keryx.Internal.KeryxHandlerAttribute.ServiceKeys.get -> string?[]!
+Keryx.Internal.KeryxHandlerAttribute.ServiceKeys.init -> void
+Keryx.Internal.KeryxHandlerAttribute.Services.get -> System.Type![]!
+Keryx.Internal.KeryxHandlerAttribute.Services.init -> void
+Keryx.Internal.KeryxHandlerAttribute.StaticInvoker.get -> bool
+Keryx.Internal.KeryxHandlerAttribute.StaticInvoker.init -> void
+Keryx.Internal.KeryxHandlerAttribute.TargetType.get -> System.Type!
+Keryx.Internal.KeryxManifestAttribute
+Keryx.Internal.KeryxManifestAttribute.FormatVersion.get -> int
+Keryx.Internal.KeryxManifestAttribute.FormatVersion.init -> void
+Keryx.Internal.KeryxManifestAttribute.KeryxManifestAttribute() -> void
+Keryx.IPublisher
+Keryx.IPublisher.Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.IRequest
+Keryx.IRequest<TResponse>
+Keryx.ISender
+Keryx.ISender.Send(Keryx.IRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.ISender.Send<TResponse>(Keryx.IRequest<TResponse>! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResponse>
+Keryx.ISender.Stream<TItem>(Keryx.IStreamRequest<TItem>! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TItem>!
+Keryx.IStreamNext<TItem>
+Keryx.IStreamNext<TItem>.InvokeAsync(System.Threading.CancellationToken cancellationToken) -> System.Collections.Generic.IAsyncEnumerable<TItem>!
+Keryx.IStreamRequest<TItem>
+Keryx.KeryxHandlerNotFoundException
+Keryx.KeryxHandlerNotFoundException.KeryxHandlerNotFoundException(System.Type! requestType) -> void
+Keryx.KeryxHandlerNotFoundException.RequestType.get -> System.Type!
+Keryx.NotificationBehaviorAttribute
+Keryx.NotificationBehaviorAttribute.NotificationBehaviorAttribute() -> void
+Keryx.Phase
+Keryx.Phase.Caching = 450 -> Keryx.Phase
+Keryx.Phase.Default = 400 -> Keryx.Phase
+Keryx.Phase.Innermost = 600 -> Keryx.Phase
+Keryx.Phase.Observability = 100 -> Keryx.Phase
+Keryx.Phase.Outermost = 0 -> Keryx.Phase
+Keryx.Phase.Security = 200 -> Keryx.Phase
+Keryx.Phase.Transaction = 500 -> Keryx.Phase
+Keryx.Phase.Validation = 300 -> Keryx.Phase
+Keryx.PublishStrategy
+Keryx.PublishStrategy.Parallel = 1 -> Keryx.PublishStrategy
+Keryx.PublishStrategy.Sequential = 0 -> Keryx.PublishStrategy
+Keryx.PublishStrategyAttribute
+Keryx.PublishStrategyAttribute.PublishStrategyAttribute(Keryx.PublishStrategy strategy) -> void
+Keryx.PublishStrategyAttribute.Strategy.get -> Keryx.PublishStrategy
+Keryx.RequestBehaviorAttribute
+Keryx.RequestBehaviorAttribute.RequestBehaviorAttribute() -> void
+Keryx.RunsAfterAttribute
+Keryx.RunsAfterAttribute.BehaviorType.get -> System.Type!
+Keryx.RunsAfterAttribute.RunsAfterAttribute(System.Type! behaviorType) -> void
+Keryx.RunsBeforeAttribute
+Keryx.RunsBeforeAttribute.BehaviorType.get -> System.Type!
+Keryx.RunsBeforeAttribute.RunsBeforeAttribute(System.Type! behaviorType) -> void
+Keryx.StreamBehaviorAttribute
+Keryx.StreamBehaviorAttribute.StreamBehaviorAttribute() -> void

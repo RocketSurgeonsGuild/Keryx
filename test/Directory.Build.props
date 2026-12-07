@@ -7,6 +7,8 @@
         <IsTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests'))">true</IsTestProject>
         <!-- Nothing under test/ ships. -->
         <IsPackable>false</IsPackable>
+        <!-- Nor is any of it a published API: no PublicAPI/InternalAPI files for the benchmarks and their subjects. -->
+        <RocketSurgeryPublicApiAnalyzers>false</RocketSurgeryPublicApiAnalyzers>
         <!-- The build pipeline passes its own coverage settings; the option takes one value. -->
         <RsgSdk_Testing_CoverageSettings>false</RsgSdk_Testing_CoverageSettings>
     </PropertyGroup>

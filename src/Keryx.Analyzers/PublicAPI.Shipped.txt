@@ -1,0 +1,65 @@
+#nullable enable
+Keryx.Analyzers.CodeFixes.HandlerClassCodeFixProvider
+Keryx.Analyzers.CodeFixes.HandlerClassCodeFixProvider.HandlerClassCodeFixProvider() -> void
+Keryx.Analyzers.CodeFixes.HandlerModifiersCodeFixProvider
+Keryx.Analyzers.CodeFixes.HandlerModifiersCodeFixProvider.HandlerModifiersCodeFixProvider() -> void
+Keryx.Analyzers.CodeFixes.MissingHandlerCodeFixProvider
+Keryx.Analyzers.CodeFixes.MissingHandlerCodeFixProvider.MissingHandlerCodeFixProvider() -> void
+Keryx.Analyzers.CodeFixes.MoveToConstructorCodeFixProvider
+Keryx.Analyzers.CodeFixes.MoveToConstructorCodeFixProvider.MoveToConstructorCodeFixProvider() -> void
+Keryx.Analyzers.CodeFixes.RequestBehaviorCopyCodeFixProvider
+Keryx.Analyzers.CodeFixes.RequestBehaviorCopyCodeFixProvider.RequestBehaviorCopyCodeFixProvider() -> void
+Keryx.Analyzers.CodeFixes.SealRequestCodeFixProvider
+Keryx.Analyzers.CodeFixes.SealRequestCodeFixProvider.SealRequestCodeFixProvider() -> void
+Keryx.Analyzers.Diagnostics.BehaviorAnalyzer
+Keryx.Analyzers.Diagnostics.BehaviorAnalyzer.BehaviorAnalyzer() -> void
+Keryx.Analyzers.Diagnostics.HandlerAnalyzer
+Keryx.Analyzers.Diagnostics.HandlerAnalyzer.HandlerAnalyzer() -> void
+Keryx.Analyzers.Diagnostics.HostOnlyAttributeAnalyzer
+Keryx.Analyzers.Diagnostics.HostOnlyAttributeAnalyzer.HostOnlyAttributeAnalyzer() -> void
+Keryx.Analyzers.Diagnostics.LanguageVersionAnalyzer
+Keryx.Analyzers.Diagnostics.LanguageVersionAnalyzer.LanguageVersionAnalyzer() -> void
+Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer
+Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer.MessageTypeAnalyzer() -> void
+Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer
+Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer.MissingHandlerAnalyzer() -> void
+Keryx.Analyzers.Diagnostics.StructRequestAnalyzer
+Keryx.Analyzers.Diagnostics.StructRequestAnalyzer.StructRequestAnalyzer() -> void
+Keryx.Analyzers.HandlerGenerator
+Keryx.Analyzers.HandlerGenerator.HandlerGenerator() -> void
+Keryx.Analyzers.HandlerGenerator.Initialize(Microsoft.CodeAnalysis.IncrementalGeneratorInitializationContext context) -> void
+Keryx.Analyzers.HostGenerator
+Keryx.Analyzers.HostGenerator.HostGenerator() -> void
+Keryx.Analyzers.HostGenerator.Initialize(Microsoft.CodeAnalysis.IncrementalGeneratorInitializationContext context) -> void
+override Keryx.Analyzers.CodeFixes.HandlerClassCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override Keryx.Analyzers.CodeFixes.HandlerClassCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+override Keryx.Analyzers.CodeFixes.HandlerClassCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+override Keryx.Analyzers.CodeFixes.HandlerModifiersCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override Keryx.Analyzers.CodeFixes.HandlerModifiersCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+override Keryx.Analyzers.CodeFixes.HandlerModifiersCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+override Keryx.Analyzers.CodeFixes.MissingHandlerCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override Keryx.Analyzers.CodeFixes.MissingHandlerCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider?
+override Keryx.Analyzers.CodeFixes.MissingHandlerCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+override Keryx.Analyzers.CodeFixes.MoveToConstructorCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override Keryx.Analyzers.CodeFixes.MoveToConstructorCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider?
+override Keryx.Analyzers.CodeFixes.MoveToConstructorCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+override Keryx.Analyzers.CodeFixes.RequestBehaviorCopyCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override Keryx.Analyzers.CodeFixes.RequestBehaviorCopyCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+override Keryx.Analyzers.CodeFixes.RequestBehaviorCopyCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+override Keryx.Analyzers.CodeFixes.SealRequestCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override Keryx.Analyzers.CodeFixes.SealRequestCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+override Keryx.Analyzers.CodeFixes.SealRequestCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+override Keryx.Analyzers.Diagnostics.BehaviorAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.BehaviorAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Keryx.Analyzers.Diagnostics.HandlerAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.HandlerAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Keryx.Analyzers.Diagnostics.HostOnlyAttributeAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.HostOnlyAttributeAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Keryx.Analyzers.Diagnostics.LanguageVersionAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.LanguageVersionAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Keryx.Analyzers.Diagnostics.StructRequestAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.StructRequestAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
