@@ -42,6 +42,13 @@
       "allowedVersions": "<11.0.0"
     },
     {
+      "description": "The netstandard2.0 assets of the Keryx package depend on 8.0.x, the oldest version with keyed services (the pack checks it)",
+      "matchFileNames": ["Directory.Packages.props"],
+      "matchPackageNames": ["Microsoft.Extensions.DependencyInjection.Abstractions"],
+      "matchCurrentVersion": "/^8\\./",
+      "allowedVersions": "<9.0.0"
+    },
+    {
       "description": "The analyzer's System.Text.Json and System.Collections.Immutable ship beside it and must load in the .NET 10 SDK compiler (Roslyn 5.0) and Visual Studio: stay on 9.0.x",
       "matchFileNames": ["Directory.Packages.props"],
       "matchPackageNames": ["System.Text.Json", "System.Collections.Immutable"],

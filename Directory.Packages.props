@@ -4,14 +4,11 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Rocket.Surgery.AssemblyInfo" Version="2026.12.9" />
     <GlobalPackageReference Include="Microsoft.DotNet.ApiCompat.Task" Version="11.0.100" />
   </ItemGroup>
   <ItemGroup>
     <!-- The build host (build/Build.cs). Dovetail joints and the Specular module scan are generated into the host, so both are direct references there. -->
     <PackageVersion Include="Rocket.Surgery.ModularPipelines.Extensions" Version="0.3.0" />
-    <PackageVersion Include="Joinery.Dovetail.ModularPipelines" Version="0.9.0" />
-    <PackageVersion Include="Specular" Version="0.5.0" />
     <PackageVersion Include="Sourcy.DotNet" Version="1.1.1" />
     <PackageVersion Include="Sourcy.Git" Version="1.1.1" />
   </ItemGroup>
@@ -71,8 +68,16 @@
   <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
   </ItemGroup>
-  <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0')) And !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+  <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0')) And !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0')) And '$(IsTestProject)' != 'true'">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+  <!--
+      The test projects take 11.0.x on net10.0 as well: Rocket.Surgery.Extensions.Testing brings DryIoc.Microsoft.DependencyInjection 8, which
+      needs Microsoft.Extensions.DependencyInjection.Abstractions 11.0 on every target framework, and a lower direct reference is a package
+      downgrade (NU1605). Keryx itself, and so its package, stays on 10.0.x there.
+  -->
+  <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0')) And !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0')) And '$(IsTestProject)' == 'true'">
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
