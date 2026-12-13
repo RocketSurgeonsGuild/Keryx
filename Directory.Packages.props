@@ -39,7 +39,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Tests -->
-    <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="TUnit" Version="1.87.12" />
     <PackageVersion Include="TUnit.Assertions.Should" Version="1.87.12-beta" />
