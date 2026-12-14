@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Rocket.Surgery.AssemblyInfo" Version="2026.12.9" />
-    <GlobalPackageReference Include="Microsoft.DotNet.ApiCompat.Task" Version="11.0.100" />
+    <GlobalPackageReference Include="Microsoft.DotNet.ApiCompat.Task" Version="11.0.101" />
   </ItemGroup>
   <ItemGroup>
     <!-- The build host (build/Build.cs). Dovetail joints and the Specular module scan are generated into the host, so both are direct references there. -->
@@ -60,7 +60,7 @@
     <!-- ZeroAlloc.Mediator's source generator ships as its own package, at the same version. -->
     <PackageVersion Include="ZeroAlloc.Mediator.Generator" Version="7.0.3" />
     <!-- The real-world scenarios' data-access handler: a parameterized query against a shared-cache in-memory database. -->
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
   <!--
       Microsoft.Extensions.DependencyInjection.Abstractions is a dependency of the Keryx package, per target framework (OQ-8): 8.0.x for
@@ -72,19 +72,19 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
   </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0')) And !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <!--
         The benchmark subjects' logging behaviors write through Microsoft.Extensions.Logging to an in-memory provider, and the MediatR subject
         filters MediatR's license log category (ADR 0001, Benchmarks).
     -->
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
   </ItemGroup>
 </Project>
