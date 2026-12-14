@@ -1,8 +1,8 @@
 [tools]
 dotnet = [
-  { version = "11.0.100" },
+  { version = "11.0.101" },
   # The net10.0 test runtime: tests run each target framework on its own major (test/Directory.Build.props).
-  { version = "10.0.15", runtime = "dotnet" },
+  { version = "10.0.16", runtime = "dotnet" },
 ]
 hk = "2.16.0"
 pkl = "0.33.1"
