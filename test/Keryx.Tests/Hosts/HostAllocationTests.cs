@@ -837,6 +837,34 @@ public class HostAllocationTests : HostTest
 
         public static class ShapeProbe
         {
+            // One message of each type for all the scopes, as ScopeProbe has: a message a lambda creates is the JIT's to keep off the heap, and
+            // whether it does depends on how far it inlines the handler (an async Handle holds its request in its state machine). The .NET 11.0.1
+            // runtime no longer did for the async shapes, which counted the message (3 pointers) against them.
+            private static readonly ShapeBoth ShapeBothMessage = new();
+            private static readonly ContainerBoth ContainerBothMessage = new();
+            private static readonly InstanceBoth InstanceBothMessage = new();
+            private static readonly AsyncBoth AsyncBothMessage = new();
+            private static readonly AsyncContainerBoth AsyncContainerBothMessage = new();
+            private static readonly AsyncInstanceBoth AsyncInstanceBothMessage = new();
+            private static readonly ShapeOwn ShapeOwnMessage = new();
+            private static readonly ContainerOwn ContainerOwnMessage = new();
+            private static readonly InstanceOwn InstanceOwnMessage = new();
+            private static readonly AsyncOwn AsyncOwnMessage = new();
+            private static readonly AsyncContainerOwn AsyncContainerOwnMessage = new();
+            private static readonly AsyncInstanceOwn AsyncInstanceOwnMessage = new();
+            private static readonly Paired PairedMessage = new();
+            private static readonly ContainerPaired ContainerPairedMessage = new();
+            private static readonly InstancePaired InstancePairedMessage = new();
+            private static readonly AsyncPaired AsyncPairedMessage = new();
+            private static readonly AsyncContainerPaired AsyncContainerPairedMessage = new();
+            private static readonly AsyncInstancePaired AsyncInstancePairedMessage = new();
+            private static readonly Rings RingsMessage = new();
+            private static readonly ContainerRings ContainerRingsMessage = new();
+            private static readonly InstanceRings InstanceRingsMessage = new();
+            private static readonly AsyncRings AsyncRingsMessage = new();
+            private static readonly AsyncContainerRings AsyncContainerRingsMessage = new();
+            private static readonly AsyncInstanceRings AsyncInstanceRingsMessage = new();
+
             public static global::System.Collections.Generic.Dictionary<string, long[]> Measure(IServiceProvider root)
             {
                 var scopes = root.GetRequiredService<IServiceScopeFactory>();
@@ -848,30 +876,30 @@ public class HostAllocationTests : HostTest
                 void Publishes(string scenario, Func<KeryxMediator, ValueTask> publish) =>
                     results[scenario] = ScopeWindows.Measure(scenario, scopes, services => Published(publish(services.GetRequiredService<KeryxMediator>())));
 
-                Region("static", static mediator => mediator.Send(new ShapeBoth()));
-                Region("container", static mediator => mediator.Send(new ContainerBoth()));
-                Region("instance", static mediator => mediator.Send(new InstanceBoth()));
-                Region("async static", static mediator => mediator.Send(new AsyncBoth()));
-                Region("async container", static mediator => mediator.Send(new AsyncContainerBoth()));
-                Region("async instance", static mediator => mediator.Send(new AsyncInstanceBoth()));
-                Region("static, own service", static mediator => mediator.Send(new ShapeOwn()));
-                Region("container, own service", static mediator => mediator.Send(new ContainerOwn()));
-                Region("instance, own service", static mediator => mediator.Send(new InstanceOwn()));
-                Region("async static, own service", static mediator => mediator.Send(new AsyncOwn()));
-                Region("async container, own service", static mediator => mediator.Send(new AsyncContainerOwn()));
-                Region("async instance, own service", static mediator => mediator.Send(new AsyncInstanceOwn()));
-                Publishes("one static", static mediator => mediator.Publish(new Paired()));
-                Publishes("one container", static mediator => mediator.Publish(new ContainerPaired()));
-                Publishes("one instance", static mediator => mediator.Publish(new InstancePaired()));
-                Publishes("one async static", static mediator => mediator.Publish(new AsyncPaired()));
-                Publishes("one async container", static mediator => mediator.Publish(new AsyncContainerPaired()));
-                Publishes("one async instance", static mediator => mediator.Publish(new AsyncInstancePaired()));
-                Publishes("five static", static mediator => mediator.Publish(new Rings()));
-                Publishes("five containers", static mediator => mediator.Publish(new ContainerRings()));
-                Publishes("five instances", static mediator => mediator.Publish(new InstanceRings()));
-                Publishes("five async statics", static mediator => mediator.Publish(new AsyncRings()));
-                Publishes("five async containers", static mediator => mediator.Publish(new AsyncContainerRings()));
-                Publishes("five async instances", static mediator => mediator.Publish(new AsyncInstanceRings()));
+                Region("static", static mediator => mediator.Send(ShapeBothMessage));
+                Region("container", static mediator => mediator.Send(ContainerBothMessage));
+                Region("instance", static mediator => mediator.Send(InstanceBothMessage));
+                Region("async static", static mediator => mediator.Send(AsyncBothMessage));
+                Region("async container", static mediator => mediator.Send(AsyncContainerBothMessage));
+                Region("async instance", static mediator => mediator.Send(AsyncInstanceBothMessage));
+                Region("static, own service", static mediator => mediator.Send(ShapeOwnMessage));
+                Region("container, own service", static mediator => mediator.Send(ContainerOwnMessage));
+                Region("instance, own service", static mediator => mediator.Send(InstanceOwnMessage));
+                Region("async static, own service", static mediator => mediator.Send(AsyncOwnMessage));
+                Region("async container, own service", static mediator => mediator.Send(AsyncContainerOwnMessage));
+                Region("async instance, own service", static mediator => mediator.Send(AsyncInstanceOwnMessage));
+                Publishes("one static", static mediator => mediator.Publish(PairedMessage));
+                Publishes("one container", static mediator => mediator.Publish(ContainerPairedMessage));
+                Publishes("one instance", static mediator => mediator.Publish(InstancePairedMessage));
+                Publishes("one async static", static mediator => mediator.Publish(AsyncPairedMessage));
+                Publishes("one async container", static mediator => mediator.Publish(AsyncContainerPairedMessage));
+                Publishes("one async instance", static mediator => mediator.Publish(AsyncInstancePairedMessage));
+                Publishes("five static", static mediator => mediator.Publish(RingsMessage));
+                Publishes("five containers", static mediator => mediator.Publish(ContainerRingsMessage));
+                Publishes("five instances", static mediator => mediator.Publish(InstanceRingsMessage));
+                Publishes("five async statics", static mediator => mediator.Publish(AsyncRingsMessage));
+                Publishes("five async containers", static mediator => mediator.Publish(AsyncContainerRingsMessage));
+                Publishes("five async instances", static mediator => mediator.Publish(AsyncInstanceRingsMessage));
                 return results;
             }
 
