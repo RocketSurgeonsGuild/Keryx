@@ -42,9 +42,9 @@
     </ItemGroup>
     <ItemGroup>
         <!-- The source generator testing helpers need Roslyn 5.9 or later; the analyzers themselves build against 5.0. -->
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.12.0" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.13.0" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Features" />
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.12.0" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.13.0" PrivateAssets="all" />
         <PackageReference Include="Rocket.Surgery.Extensions.Testing.SourceGenerators" />
         <PackageReference Include="PublicApiGenerator" />
         <!-- FromKeyedServicesAttribute for the keyed-parameter generator and analyzer tests. -->
