@@ -56,9 +56,9 @@
     <PackageVersion Include="Mediator.Abstractions" Version="3.0.2" />
     <PackageVersion Include="Mediator.SourceGenerator" Version="3.0.2" />
     <PackageVersion Include="Immediate.Handlers" Version="4.4.0" />
-    <PackageVersion Include="ZeroAlloc.Mediator" Version="7.0.3" />
+    <PackageVersion Include="ZeroAlloc.Mediator" Version="7.0.4" />
     <!-- ZeroAlloc.Mediator's source generator ships as its own package, at the same version. -->
-    <PackageVersion Include="ZeroAlloc.Mediator.Generator" Version="7.0.3" />
+    <PackageVersion Include="ZeroAlloc.Mediator.Generator" Version="7.0.4" />
     <!-- The real-world scenarios' data-access handler: a parameterized query against a shared-cache in-memory database. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
