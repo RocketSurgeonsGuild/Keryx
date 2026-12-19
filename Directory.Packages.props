@@ -41,7 +41,7 @@
     <!-- Tests -->
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Bogus" Version="35.6.5" />
-    <PackageVersion Include="TUnit" Version="1.95.4" />
+    <PackageVersion Include="TUnit" Version="1.95.6" />
     <PackageVersion Include="TUnit.Assertions.Should" Version="1.87.12-beta" />
     <PackageVersion Include="Rocket.Surgery.Extensions.Testing.TUnit" Version="11.0.3" />
     <PackageVersion Include="Rocket.Surgery.Extensions.Testing.SourceGenerators" Version="11.0.3" />
