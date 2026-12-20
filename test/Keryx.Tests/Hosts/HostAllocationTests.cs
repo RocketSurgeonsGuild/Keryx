@@ -15,9 +15,10 @@ namespace Keryx.Tests.Hosts;
 ///     <c>GC.GetAllocatedBytesForCurrentThread</c>, several times, keeping the smallest: runtime caches shared with the rest of the process
 ///     (generic virtual method and cast caches) can grow on the measuring thread while other code fills them. For the same reason the class
 ///     runs alone (<c>[NotInParallel]</c> without a key: no other test runs at the same time). The probes that measure what a scope costs
-///     use <see cref="ScopeWindows" /> instead (owner decision 51): windows of 1,000 scopes until two consecutive ones allocate the same,
-///     with a cap that fails with the last two windows' bytes. They return each scenario's window sequence, and the tests that compare
-///     scenarios put the compared sequences in their failure messages (owner decision 56, OQ-85).
+///     use <see cref="ScopeWindows" /> instead (owner decision 51): windows of 1,000 scopes until two consecutive ones allocate the same
+///     and no window before them allocated less, with a cap that fails with the last two windows' bytes and the smallest window's. They
+///     return each scenario's window sequence, and the tests that compare scenarios put the compared sequences in their failure messages
+///     (owner decision 56, OQ-85).
 /// </remarks>
 [Timeout(ModuleInitializer.TestTimeout)]
 [NotInParallel]
@@ -242,24 +243,27 @@ public class HostAllocationTests : HostTest
     /// <summary>
     ///     The scope-window helper every probe that measures what a scope allocates compiles into its host (owner decision 51, OQ-80). A
     ///     window is 1,000 scopes that each run the scenario's work and are disposed. <c>Measure</c> runs windows until two consecutive ones
-    ///     allocate the same and returns every window's bytes in order, so the last two are the settled window and the one that agreed with
-    ///     it (owner decision 56, OQ-85: the tests that compare scenarios put these sequences in their failure messages); after <c>cap</c>
-    ///     windows (100 unless the caller says otherwise) it throws with the last two windows' bytes. The first window of a scenario that
-    ///     resolves a service for the first time carries the container's one-time cost of building that call site (and of queuing its
-    ///     compilation to the thread pool), so it is never the one compared; nor is any other window that allocates differently from the
-    ///     next. The sequence's array is allocated before the first window and only written between windows, and the returned copy is made
-    ///     after the last, so no window counts either.
+    ///     allocate the same and no window before them allocated less, and returns every window's bytes in order, so the last two are the
+    ///     settled window and the one that agreed with it (owner decision 56, OQ-85: the tests that compare scenarios put these sequences in
+    ///     their failure messages); after <c>cap</c> windows (1,000 unless the caller says otherwise) it throws with the last two windows'
+    ///     bytes and the smallest window's. The first window of a scenario that resolves a service for the first time carries the
+    ///     container's one-time cost of building that call site (and of queuing its compilation to the thread pool), so it is never the one
+    ///     compared; nor is any other window that allocates differently from the next. Two windows that agree on more than an earlier window
+    ///     are not settled either: on the Linux x64 build runners a scenario's second and third windows have allocated the same bytes above
+    ///     its first (for example <c>488,632 B, 611,000 B, 611,000 B</c> where the scenario settles on 488,000 B in every other run), and
+    ///     comparing that pair failed the build about one run in ten. The sequence's array is allocated before the first window and only
+    ///     written between windows, and the returned copy is made after the last, so no window counts either.
     /// </summary>
     private const string ScopeWindows = """
 
         public static class ScopeWindows
         {
             public const int Scopes = 1_000;
-            public const int Cap = 100;
+            public const int Cap = 1_000;
 
             /// <summary>
-            ///     Each window's bytes, in order, until two consecutive windows of 1,000 scopes allocate the same: the last element is the
-            ///     settled window.
+            ///     Each window's bytes, in order, until two consecutive windows of 1,000 scopes allocate the same and no window before them
+            ///     allocated less: the last element is the settled window.
             /// </summary>
             public static long[] Measure<T>(string scenario, IServiceScopeFactory scopes, Func<IServiceProvider, T> work, int cap = Cap)
             {
@@ -270,18 +274,20 @@ public class HostAllocationTests : HostTest
 
                 var windows = new long[cap];
                 windows[0] = Window(scopes, work);
+                var smallest = windows[0];
                 for (var window = 1; ; window++)
                 {
                     windows[window] = Window(scopes, work);
-                    if (windows[window] == windows[window - 1])
+                    if (windows[window] == windows[window - 1] && windows[window] <= smallest)
                     {
                         return windows.AsSpan(0, window + 1).ToArray();
                     }
 
+                    smallest = Math.Min(smallest, windows[window]);
                     if (window == cap - 1)
                     {
                         throw new InvalidOperationException(
-                            $"{scenario}: no two consecutive windows of {Scopes} scopes allocated the same in {cap} windows; the last two allocated {windows[window - 1]} B and {windows[window]} B."
+                            $"{scenario}: no two consecutive windows of {Scopes} scopes allocated the same, and no more than every window before them, in {cap} windows; the last two allocated {windows[window - 1]} B and {windows[window]} B, and the smallest {smallest} B."
                         );
                     }
                 }
@@ -1034,14 +1040,54 @@ public class HostAllocationTests : HostTest
 
         var match = System.Text.RegularExpressions.Regex.Match(
             message,
-            @"^growing: no two consecutive windows of 1000 scopes allocated the same in 3 windows; the last two allocated (\d+) B and (\d+) B\.$"
+            @"^growing: no two consecutive windows of 1000 scopes allocated the same, and no more than every window before them, in 3 windows; the last two allocated (\d+) B and (\d+) B, and the smallest (\d+) B\.$"
         );
         await Assert.That(match.Success).IsTrue().Because(message);
         var previous = long.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
         var last = long.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+        var smallest = long.Parse(match.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture);
         await Assert.That(previous).IsGreaterThan(1_500_000L);
         await Assert.That(last - previous).IsEqualTo(1_000L * 1_000);
+        await Assert.That(previous - smallest).IsEqualTo(1_000L * 1_000);
         await Assert.That(scopes).IsEqualTo(3 * 1_000).Because(message);
+    }
+
+    [Test]
+    public async Task A_Scope_Window_Measurement_Does_Not_Settle_On_Two_Equal_Windows_Above_An_Earlier_One(CancellationToken cancellationToken)
+    {
+        // The build runners' failure: a scenario's second and third windows allocated the same bytes above its first. Here every scope of
+        // windows two and three allocates one more object (three pointers on 64-bit, with the object header), and no other scope does, so
+        // those two windows agree on 1,000 objects more than the first. The helper goes on to windows four and five, which agree on the
+        // first window's bytes, and returns all five.
+        var host = await CompileHostAsync(
+            Requests
+          + ScopeWindows
+          + """
+
+            public static class PlateauProbe
+            {
+                private static int Calls;
+
+                public static long[] Measure(IServiceProvider root) =>
+                    ScopeWindows.Measure(
+                        "plateau",
+                        root.GetRequiredService<IServiceScopeFactory>(),
+                        static services => Calls++ / ScopeWindows.Scopes is 1 or 2 ? new object() : services
+                    );
+            }
+            """,
+            cancellationToken
+        );
+        await using var provider = BuildProvider(host, HostRuntimeTests.Registrations(host));
+
+        var windows = Call<long[]>(host, "Sample.PlateauProbe", "Measure", provider);
+
+        var sequence = string.Join(", ", windows);
+        await Assert.That(windows.Length).IsGreaterThanOrEqualTo(5).Because(sequence);
+        await Assert.That(windows[1] - windows[^1]).IsEqualTo(1_000L * 3 * IntPtr.Size).Because(sequence);
+        await Assert.That(windows[2]).IsEqualTo(windows[1]).Because(sequence);
+        await Assert.That(windows[^2]).IsEqualTo(windows[^1]).Because(sequence);
+        await Assert.That(windows[^1]).IsEqualTo(windows.Min()).Because(sequence);
     }
 
     [Test]
