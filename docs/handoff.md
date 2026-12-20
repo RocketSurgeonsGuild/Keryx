@@ -172,8 +172,8 @@ Do not copy Specular's docs site, multi-Roslyn `*.supports` projects, Uno/MAUI/B
 - Warnings are errors everywhere. Fix warnings; suppress only with a justification comment.
 - Performance: meet the **Performance contract** in the ADR. Prove it with allocation tests (`GC.GetAllocatedBytesForCurrentThread` over a
   synchronous region after warm-up; tests of `async` behaviors compile the test host optimized; a test of what a scope costs uses the
-  shared scope-window helper, which measures 1,000-scope windows until two consecutive ones allocate the same and fails with both
-  numbers at its cap, OQ-80; it returns every window's bytes, and a test that compares scenarios puts the compared sequences in its
+  shared scope-window helper, which measures 1,000-scope windows until two consecutive ones allocate the same and no window before
+  them allocated less, and fails with both numbers and the smallest window's at its cap, OQ-80; it returns every window's bytes, and a test that compares scenarios puts the compared sequences in its
   failure message, OQ-85) and BenchmarkDotNet `[MemoryDiagnoser]` numbers.
 - Tests: generator output as Verify snapshots; analyzer and code-fix tests through `Rocket.Surgery.Extensions.Testing.SourceGenerators`;
   runtime behavior tests compile and run generated code. Test compilations use C# 14 or later. Every test compilation goes through the
