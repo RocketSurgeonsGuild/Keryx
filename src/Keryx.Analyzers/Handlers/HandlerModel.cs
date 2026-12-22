@@ -31,7 +31,10 @@ internal sealed record ParameterModel(string Name, string Type, ParameterRole Ro
 /// <param name="Types">The type declarations from the outermost containing type to the handler class.</param>
 /// <param name="HandlerClass">The handler class, fully qualified.</param>
 /// <param name="Kind">What the handler handles.</param>
-/// <param name="MessageType">The request, stream request or notification parameter type, fully qualified.</param>
+/// <param name="MessageType">
+///     The request, stream request or notification type the handler handles, fully qualified: its parameter's type, except that a handler takes
+///     a received event as <c>Received&lt;TEvent&gt;</c> and handles <c>Received&lt;TEvent, TResponse&gt;</c>.
+/// </param>
 /// <param name="ResponseType">
 ///     The request's <c>TResponse</c> or the stream request's <c>TItem</c>; <see langword="null" /> for a notification and for a request
 ///     with no response (<c>IRequest</c>).

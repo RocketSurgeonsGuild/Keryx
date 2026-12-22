@@ -37,13 +37,13 @@ internal static class HandlerModelFactory
 
         var issues = new IssueCollector();
         var signature = HandlerAnalysis.AnalyzeForGeneration(method, symbols, issues);
-        if (issues.HasErrors || signature.MessageParameter is not { } messageParameter)
+        if (issues.HasErrors || signature.MessageType is not { } messageType)
         {
             return null;
         }
 
         var handlerClass = method.ContainingType;
-        var signatureAccess = TypeAccessibility.Min(TypeAccessibility.Of(messageParameter.Type), TypeAccessibility.Of(signature.ResponseType));
+        var signatureAccess = TypeAccessibility.Min(TypeAccessibility.Of(messageType), TypeAccessibility.Of(signature.ResponseType));
         var parameters = ImmutableArray.CreateBuilder<ParameterModel>(signature.Parameters.Count);
         foreach (var (parameter, role) in signature.Parameters)
         {
@@ -99,7 +99,7 @@ internal static class HandlerModelFactory
             types.ToImmutable(),
             CSharpText.Type(handlerClass),
             signature.Kind,
-            CSharpText.Type(messageParameter.Type),
+            CSharpText.Type(messageType),
             signature.ResponseType is { } response ? CSharpText.Type(response) : null,
             signature.ReturnShape,
             signature.NullabilityDiffers,

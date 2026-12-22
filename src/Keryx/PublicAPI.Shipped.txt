@@ -52,6 +52,7 @@ Keryx.Internal.KeryxManifestAttribute.FormatVersion.init -> void
 Keryx.Internal.KeryxManifestAttribute.KeryxManifestAttribute() -> void
 Keryx.IPublisher
 Keryx.IPublisher.Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Keryx.IReceived
 Keryx.IRequest
 Keryx.IRequest<TResponse>
 Keryx.ISender
@@ -81,6 +82,10 @@ Keryx.PublishStrategy.Sequential = 0 -> Keryx.PublishStrategy
 Keryx.PublishStrategyAttribute
 Keryx.PublishStrategyAttribute.PublishStrategyAttribute(Keryx.PublishStrategy strategy) -> void
 Keryx.PublishStrategyAttribute.Strategy.get -> Keryx.PublishStrategy
+Keryx.Received<TEvent, TResponse>
+Keryx.Received<TEvent, TResponse>.Received(TEvent event) -> void
+Keryx.Received<TEvent>
+Keryx.Received<TEvent>.Event.get -> TEvent
 Keryx.RequestBehaviorAttribute
 Keryx.RequestBehaviorAttribute.RequestBehaviorAttribute() -> void
 Keryx.RunsAfterAttribute

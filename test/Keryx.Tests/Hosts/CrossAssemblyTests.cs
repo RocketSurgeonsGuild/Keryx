@@ -368,8 +368,8 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Diagnostics(result).Order(StringComparer.Ordinal))
                     .IsEquivalentTo(
                          [
-                             "KRX039: [assembly: ExcludeHandler(typeof(Get))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
-                             "KRX039: [assembly: ExcludeHandler(typeof(Put.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(Get))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+                             "KRX039: [assembly: ExcludeHandler(typeof(Put.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
                          ],
                          TUnit.Assertions.Enums.CollectionOrdering.Matching
                      );
@@ -419,8 +419,8 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Diagnostics(result).Order(StringComparer.Ordinal))
                     .IsEquivalentTo(
                          [
-                             "KRX039: [assembly: ExcludeHandler(typeof(Own))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
-                             "KRX039: [assembly: ExcludeHandler(typeof(OwnStream.Invoker))] names a stream request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(Own))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+                             "KRX039: [assembly: ExcludeHandler(typeof(OwnStream.Invoker))] names a stream request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
                          ],
                          TUnit.Assertions.Enums.CollectionOrdering.Matching
                      );
@@ -496,10 +496,10 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Diagnostics(result).Order(StringComparer.Ordinal))
                     .IsEquivalentTo(
                          [
-                             "KRX039: [assembly: ExcludeHandler(typeof(Get))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
-                             "KRX039: [assembly: ExcludeHandler(typeof(Get.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
-                             "KRX039: [assembly: ExcludeHandler(typeof(OwnGet))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
-                             "KRX039: [assembly: ExcludeHandler(typeof(OwnGet.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(Get))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+                             "KRX039: [assembly: ExcludeHandler(typeof(Get.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+                             "KRX039: [assembly: ExcludeHandler(typeof(OwnGet))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+                             "KRX039: [assembly: ExcludeHandler(typeof(OwnGet.Invoker))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
                          ],
                          TUnit.Assertions.Enums.CollectionOrdering.Matching
                      );
@@ -576,7 +576,7 @@ public class CrossAssemblyTests : HostTest
     [Test]
     public async Task KRX039_ExcludeHandler_Cannot_Replace_A_Referenced_Request_Handler(CancellationToken cancellationToken)
     {
-        // ExcludeHandler names only notification handlers (OQ-59): naming a referenced request handler is KRX039, on the attribute, and the
+        // ExcludeHandler names only handlers of notifications and received events (OQ-59): naming a referenced request handler is KRX039, on the attribute, and the
         // handler is not excluded, so the referenced handler is dispatched. The host's replacement is still KRX023, and there is no KRX030.
         var result = await GenerateAsync("[assembly: ExcludeHandler(typeof(Orders.GetNameHandler))]\n" + Host + MyGetName, cancellationToken, withHandlerAnalyzer: true);
 
@@ -584,7 +584,7 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Diagnostics(result).Where(static d => !d.StartsWith("KRX035", StringComparison.Ordinal)))
                     .IsEquivalentTo(
                          [
-                             "KRX039: [assembly: ExcludeHandler(typeof(GetNameHandler))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(GetNameHandler))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
                          ]
                      );
         var mediator = Source(result, HostEmitter.MediatorHintName);
@@ -618,8 +618,8 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Diagnostics(result).Where(static d => !d.StartsWith("KRX035", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
                     .IsEquivalentTo(
                          [
-                             "KRX039: [assembly: ExcludeHandler(typeof(CountdownHandler))] names a stream request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
-                             "KRX039: [assembly: ExcludeHandler(typeof(GetNameHandler))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(CountdownHandler))] names a stream request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+                             "KRX039: [assembly: ExcludeHandler(typeof(GetNameHandler))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
                          ],
                          TUnit.Assertions.Enums.CollectionOrdering.Matching
                      );
@@ -650,8 +650,8 @@ public class CrossAssemblyTests : HostTest
         await Assert.That(Diagnostics(result).Where(static d => !d.StartsWith("KRX035", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
                     .IsEquivalentTo(
                          [
-                             "KRX039: [assembly: ExcludeHandler(typeof(PingHandler))] names a request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
-                             "KRX039: [assembly: ExcludeHandler(typeof(TicksHandler))] names a stream request handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+                             "KRX039: [assembly: ExcludeHandler(typeof(PingHandler))] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+                             "KRX039: [assembly: ExcludeHandler(typeof(TicksHandler))] names a stream request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
                          ],
                          TUnit.Assertions.Enums.CollectionOrdering.Matching
                      );

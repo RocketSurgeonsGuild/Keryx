@@ -208,8 +208,8 @@ internal static class BehaviorCopies
     /// <summary>
     ///     The plan for <paramref name="method" />, or <see langword="null" /> when the method is not one Keryx copies: it is not an open
     ///     request behavior method with a response declared in this compilation, or its constraints tie it to requests with a response (a
-    ///     constraint on the response type parameter, or a message constraint other than <c>IRequest&lt;TResponse&gt;</c> itself that
-    ///     carries it).
+    ///     constraint on the response type parameter, a message constraint other than <c>IRequest&lt;TResponse&gt;</c> itself that carries it,
+    ///     or a constraint to received events, which always have one).
     /// </summary>
     public static BehaviorCopyPlan? Plan(BehaviorMethod method, KeryxSymbols symbols, CancellationToken cancellationToken = default)
     {
@@ -232,7 +232,7 @@ internal static class BehaviorCopies
             {
                 direct = true;
             }
-            else if (Mentions(constraint, response))
+            else if (Mentions(constraint, response) || KeryxSymbols.Is(constraint, symbols.ReceivedMarker) || KeryxSymbols.Is(constraint, symbols.Received))
             {
                 return null;
             }

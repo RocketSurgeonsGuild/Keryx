@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Keryx.Analyzers.Behaviors;
 using Keryx.Analyzers.Diagnostics;
+using Keryx.Analyzers.Hosts;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -62,6 +63,13 @@ internal sealed class HandlerSignature(IMethodSymbol method)
 {
     public IMethodSymbol Method { get; } = method;
     public IParameterSymbol? MessageParameter { get; set; }
+
+    /// <summary>
+    ///     The request, stream request or notification type the handler handles: the type of <see cref="MessageParameter" />, except that a
+    ///     handler takes a received event as <c>Received&lt;TEvent&gt;</c> and handles <c>Received&lt;TEvent, TResponse&gt;</c>.
+    /// </summary>
+    public ITypeSymbol? MessageType { get; set; }
+
     public HandlerKind Kind { get; set; }
 
     /// <summary>
@@ -144,7 +152,7 @@ internal static class HandlerAnalysis
         var hasMessageParameter = false;
         foreach (var parameter in method.Parameters)
         {
-            if (!MessageType.Classify(parameter.Type, symbols).IsMessage)
+            if (!MessageType.ClassifyParameter(parameter, symbols).IsMessage)
             {
                 continue;
             }
@@ -189,7 +197,7 @@ internal static class HandlerAnalysis
             return [];
         }
 
-        var messages = handler.Parameters.Select(p => MessageType.Classify(p.Type, symbols)).Where(static m => m.IsMessage).ToArray();
+        var messages = handler.Parameters.Select(p => MessageType.ClassifyParameter(p, symbols)).Where(static m => m.IsMessage).ToArray();
         if (messages is [{ IsNotificationOnly: true }])
         {
             return [];
@@ -203,12 +211,18 @@ internal static class HandlerAnalysis
     ///     <see langword="null" /> when it takes a notification or has no single concrete request parameter. KRX001, KRX005 and KRX030 count
     ///     a malformed handler as handling its request, so the request does not get a second error on top of the handler's.
     /// </summary>
-    public static ITypeSymbol? HandledRequestType(IMethodSymbol handler, KeryxSymbols symbols)
+    public static ITypeSymbol? HandledRequestType(IMethodSymbol handler, KeryxSymbols symbols) => HandledRequest(handler, symbols)?.Type;
+
+    /// <summary>
+    ///     What <see cref="HandledRequestType" /> is to Keryx. A handler of a received event that names no response (KRX002) counts as a handler
+    ///     of <c>Received&lt;TEvent&gt;</c>.
+    /// </summary>
+    public static MessageType? HandledRequest(IMethodSymbol handler, KeryxSymbols symbols)
     {
         MessageType? single = null;
         foreach (var parameter in handler.Parameters)
         {
-            var messageType = MessageType.Classify(parameter.Type, symbols);
+            var messageType = MessageType.ClassifyParameter(parameter, symbols);
             if (!messageType.IsMessage)
             {
                 continue;
@@ -222,7 +236,27 @@ internal static class HandlerAnalysis
             single = messageType;
         }
 
-        return single is { IsConcrete: true } request && ( request.IsRequest || request.IsStream ) ? request.Type : null;
+        return single is { } request && ( request.IsConcrete || request.IsReceived ) && ( request.IsRequest || request.IsStream ) ? request : null;
+    }
+
+    /// <summary>
+    ///     The response a handler method chooses with its return type (ADR 0001, Received events): <c>T</c> of <c>ValueTask&lt;T&gt;</c> or
+    ///     <c>Task&lt;T&gt;</c>, else the return type itself. <see langword="null" /> when it returns nothing (<c>void</c>, <c>ValueTask</c>
+    ///     or <c>Task</c>) or something no request can respond with (a ref struct or a pointer).
+    /// </summary>
+    public static ITypeSymbol? ChosenResponse(IMethodSymbol method, KeryxSymbols symbols)
+    {
+        var returnType = method.ReturnType;
+        if (method.ReturnsVoid
+         || method.RefKind != RefKind.None
+         || SymbolEqualityComparer.Default.Equals(returnType, symbols.ValueTask)
+         || SymbolEqualityComparer.Default.Equals(returnType, symbols.Task))
+        {
+            return null;
+        }
+
+        var response = KeryxSymbols.Is(returnType, symbols.ValueTaskOfT) || KeryxSymbols.Is(returnType, symbols.TaskOfT) ? TypeArgument(returnType) : returnType;
+        return UnstorableKind(response) is null ? response : null;
     }
 
     /// <summary>
@@ -275,7 +309,7 @@ internal static class HandlerAnalysis
             );
         }
 
-        var messageParameters = method.Parameters.Where(p => MessageType.Classify(p.Type, symbols).IsMessage).ToArray();
+        var messageParameters = method.Parameters.Where(p => MessageType.ClassifyParameter(p, symbols).IsMessage).ToArray();
         if (messageParameters.Length == 0)
         {
             issues.Add(Descriptors.InvalidHandlerParameter, methodLocation, methodName, "has no request or notification parameter");
@@ -1387,7 +1421,8 @@ internal static class HandlerAnalysis
     {
         signature.MessageParameter = parameter;
         var method = signature.Method;
-        var messageType = MessageType.Classify(parameter.Type, symbols);
+        var messageType = MessageType.ClassifyParameter(parameter, symbols);
+        signature.MessageType = messageType.Type;
         var parameterLocation = parameter.Locations.FirstOrDefault() ?? method.Locations.FirstOrDefault();
         var parameterTypeName = parameter.Type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
 
@@ -1428,6 +1463,12 @@ internal static class HandlerAnalysis
 
         signature.Kind = messageType.IsStream ? HandlerKind.Stream : HandlerKind.Request;
         signature.ResponseType = messageType.IsStream ? messageType.ItemType : messageType.ResponseType;
+        if (messageType.IsReceived)
+        {
+            AnalyzeReceivedEvent(signature, messageType, parameterLocation, symbols, issues, methodName, parameterTypeName);
+            return;
+        }
+
         if (!messageType.IsConcrete)
         {
             // An abstract or closed request type is a base of sealed request types and is never dispatched: each sealed case has its own
@@ -1463,6 +1504,66 @@ internal static class HandlerAnalysis
         {
             AnalyzeRequestReturn(signature, symbols, issues, methodName, parameterTypeName);
         }
+    }
+
+    /// <summary>
+    ///     The rules of a received event's handler (ADR 0001, Received events). The handler may be in any assembly, so KRX023 does not apply;
+    ///     it chooses the response, so it must have one (KRX002); and since the event and the response are type arguments of the request, no
+    ///     request declaration checks that a referencing host can name them, so the handler does (KRX016).
+    /// </summary>
+    private static void AnalyzeReceivedEvent(
+        HandlerSignature signature,
+        MessageType messageType,
+        Location? parameterLocation,
+        KeryxSymbols symbols,
+        IssueCollector issues,
+        string methodName,
+        string parameterTypeName
+    )
+    {
+        var method = signature.Method;
+        if (signature.ResponseType is not { } response)
+        {
+            AddReturnTypeIssue(
+                signature,
+                issues,
+                methodName,
+                $"returns '{ReturnTypeText(method)}', but a handler of '{parameterTypeName}' chooses the response with its return type: ValueTask<T>, Task<T> or T"
+            );
+            return;
+        }
+
+        if (HostComposer.FirstError(messageType.Type) is not null)
+        {
+            // The compiler reports the unresolved event or response type; the generator skips the handler.
+            issues.Invalidate();
+            return;
+        }
+
+        if (TypeAccessibility.Of(messageType.ReceivedEvent) != AccessLevel.Public)
+        {
+            AddNotPublic(parameterLocation, messageType.ReceivedEvent!, $"the handler '{methodName}' receives it and this assembly is not a host");
+        }
+
+        if (TypeAccessibility.Of(response) != AccessLevel.Public)
+        {
+            AddNotPublic(ReturnTypeLocation(method) ?? method.Locations.FirstOrDefault(), response, $"the handler '{methodName}' responds with it and this assembly is not a host");
+        }
+
+        AnalyzeRequestReturn(signature, symbols, issues, methodName, parameterTypeName);
+
+        void AddNotPublic(Location? location, ITypeSymbol type, string reason) =>
+            issues.Add(
+                new(
+                    Descriptors.NotEffectivelyPublic,
+                    location,
+                    true,
+                    null,
+                    type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat),
+                    Descriptors.Public,
+                    reason
+                )
+            );
     }
 
     private static void AnalyzeRequestReturn(HandlerSignature signature, KeryxSymbols symbols, IssueCollector issues, string methodName, string requestName)

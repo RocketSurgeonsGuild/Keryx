@@ -66,9 +66,9 @@ public sealed class MissingHandlerAnalyzer : DiagnosticAnalyzer
 
         foreach (var candidate in HandlerAnalysis.GetCandidates(type, symbols))
         {
-            if (HandlerAnalysis.HandledRequestType(candidate, symbols) is { } requestType)
+            if (HandlerAnalysis.HandledRequest(candidate, symbols) is { } request)
             {
-                handlers.Add((requestType, candidate));
+                handlers.Add((request.HandledOnce(symbols), candidate));
             }
         }
     }

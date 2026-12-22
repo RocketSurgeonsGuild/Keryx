@@ -10,6 +10,9 @@ internal static class KnownTypeNames
     public const string IRequest = "Keryx.IRequest";
     public const string IStreamRequest = "Keryx.IStreamRequest`1";
     public const string INotification = "Keryx.INotification";
+    public const string IReceived = "Keryx.IReceived";
+    public const string Received = "Keryx.Received`1";
+    public const string ReceivedOfResponse = "Keryx.Received`2";
     public const string ISender = "Keryx.ISender";
     public const string IPublisher = "Keryx.IPublisher";
     public const string IMediator = "Keryx.IMediator";

@@ -80,6 +80,14 @@ public class HostGeneratorIncrementalTests : HostTest
             private ValueTask Handle(OrderPlaced notification) => clock is null ? default : default;
         }
 
+        public sealed record Booked(int Id);
+
+        /// <summary>The handler of a received event, whose request is a constructed type.</summary>
+        public static partial class OnBooked
+        {
+            private static int Handle(Received<Booked> received) => received.Event.Id;
+        }
+
         /// <summary>A call the host intercepts (owner decision 61).</summary>
         public static class Caller
         {

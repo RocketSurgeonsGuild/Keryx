@@ -112,7 +112,7 @@ public sealed class HandlerAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        var messageTypes = method.Parameters.Select(p => MessageType.Classify(p.Type, symbols)).Where(static m => m.IsMessage).ToArray();
+        var messageTypes = method.Parameters.Select(p => MessageType.ClassifyParameter(p, symbols)).Where(static m => m.IsMessage).ToArray();
         return messageTypes is [{ IsNotificationOnly: true }];
     }
 }

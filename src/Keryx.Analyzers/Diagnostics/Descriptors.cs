@@ -46,7 +46,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A handler is a private method, static (its services are its injected parameters) or instance (its services are its class's constructor parameters). A request handler returns ValueTask<T>, Task<T> or T; an IRequest handler may also return ValueTask, Task or void (not async void); a stream request handler returns IAsyncEnumerable<T>; a notification handler returns ValueTask or Task.",
+        description: "A handler is a private method, static (its services are its injected parameters) or instance (its services are its class's constructor parameters). A request handler returns ValueTask<T>, Task<T> or T; an IRequest handler may also return ValueTask, Task or void (not async void); a stream request handler returns IAsyncEnumerable<T>; a notification handler returns ValueTask or Task. A handler of a received event (Received<TEvent>) chooses its response with its return type, so it has one.",
         helpLinkUri: HelpLinkBase + "krx002"
     );
 
@@ -82,6 +82,18 @@ internal static class Descriptors
         description: "A request or stream request has exactly one handler in the application.",
         helpLinkUri: HelpLinkBase + "krx005",
         customTags: WellKnownDiagnosticTags.CompilationEnd
+    );
+
+    /// <summary>KRX005 as a host reports it: handlers of one received event in more than one assembly.</summary>
+    public static readonly DiagnosticDescriptor DuplicateHandlerInHost = new(
+        "KRX005",
+        "Request has more than one handler",
+        "Request type '{0}' has more than one handler in this host: {1}",
+        Category,
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "A received event has exactly one handler in a host, whatever it responds with, but any assembly may declare one. When the host and a library, or two libraries, handle the same event, the host dispatches none of them. Leave a library's handler out with [assembly: ExcludeHandler(typeof(...))]. Without a handler of the host's own it has no source location, so its severity is set for the whole host: a global AnalyzerConfig file (.globalconfig), NoWarn or WarningsAsErrors.",
+        helpLinkUri: HelpLinkBase + "krx005"
     );
 
     public static readonly DiagnosticDescriptor MultipleHandlersInClass = new(
@@ -147,7 +159,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Requests, stream requests, notifications and handler classes have no type parameters and are not nested in generic types. A ref struct cannot be a request or notification. Use a generic abstract base with closed subtypes instead.",
+        description: "Requests, stream requests, notifications and handler classes have no type parameters and are not nested in generic types. A ref struct cannot be a request or notification. Use a generic abstract base with closed subtypes instead. Keryx's own Received<TEvent> is the one generic request.",
         helpLinkUri: HelpLinkBase + "krx012"
     );
 
@@ -268,7 +280,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A request's or stream request's one handler lives in the request's own assembly, so the assembly that declares a request can check it is handled (KRX001) and every host that references it composes the same handler. Move the request into this assembly, or the handler into the request's. Notifications are not affected: they may be handled in any assembly.",
+        description: "A request's or stream request's one handler lives in the request's own assembly, so the assembly that declares a request can check it is handled (KRX001) and every host that references it composes the same handler. Move the request into this assembly, or the handler into the request's. Notifications are not affected: they may be handled in any assembly, and so may an event received from another service (Received<TEvent>).",
         helpLinkUri: HelpLinkBase + "krx023"
     );
 
@@ -334,7 +346,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Every request and stream request type a host references, including those declared in a referenced host, needs exactly one handler in the host's composed set. Each assembly checks its own requests (KRX001), so this is a safety net: it catches a referenced request whose handler the host cannot see (an internal handler of a referenced host), or whose assembly was built with KRX001 suppressed. It has no source location, so its severity is set for the whole host: a global AnalyzerConfig file (.globalconfig), NoWarn or WarningsAsErrors.",
+        description: "Every request and stream request type a host references, including those declared in a referenced host, needs exactly one handler in the host's composed set. Each assembly checks its own requests (KRX001), so this is a safety net: it catches a referenced request whose handler the host cannot see (an internal handler of a referenced host), or whose assembly was built with KRX001 suppressed. It has no source location then, so its severity is set for the whole host: a global AnalyzerConfig file (.globalconfig), NoWarn or WarningsAsErrors. A received event (Received<TEvent, TResponse>) is reported where the host sends it, when neither the host nor a library it references handles that event with that response.",
         helpLinkUri: HelpLinkBase + "krx030"
     );
 
@@ -459,11 +471,11 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor ExcludedRequestHandler = new(
         "KRX039",
         "ExcludeHandler names a request handler",
-        "[assembly: ExcludeHandler(typeof({0}))] names a {1} handler, which a host cannot exclude; ExcludeHandler names only notification handlers",
+        "[assembly: ExcludeHandler(typeof({0}))] names a {1} handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A request or stream request has exactly one handler, in the assembly that declares the request (KRX023), and every host composes that handler, so ExcludeHandler names only notification handlers. The named handler is not excluded. To change what a request handler does in a host or a test, register other implementations of the services it injects.",
+        description: "A request or stream request has exactly one handler, in the assembly that declares the request (KRX023), and every host composes that handler, so ExcludeHandler names only handlers of notifications and of received events (Received<TEvent>), which may be in any assembly. The named handler is not excluded. To change what a request handler does in a host or a test, register other implementations of the services it injects.",
         helpLinkUri: HelpLinkBase + "krx039"
     );
 

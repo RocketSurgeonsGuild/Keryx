@@ -207,7 +207,7 @@ public sealed class BehaviorAnalyzer : DiagnosticAnalyzer
         }
 
         // A handler with no single message parameter is KRX003; its behaviors cannot be matched against anything.
-        var messages = method.Parameters.Select(p => MessageType.Classify(p.Type, symbols)).Where(static m => m.IsMessage).ToArray();
+        var messages = method.Parameters.Select(p => MessageType.ClassifyParameter(p, symbols)).Where(static m => m.IsMessage).ToArray();
         if (messages is not [var message] || message.IsConflicting || message.IsUnsupportedShape)
         {
             return;

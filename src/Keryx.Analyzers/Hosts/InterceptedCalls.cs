@@ -235,7 +235,12 @@ internal static class InterceptedCalls
             }
         }
 
-        if (argument?.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct, IsGenericType: false } argumentType)
+        // A received event is the one generic message, so the generated file names its event and response too.
+        if (argument?.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct } argumentType
+         || ( argumentType.IsGenericType
+             && !( Is(argumentType.OriginalDefinition, compilation, KnownTypeNames.ReceivedOfResponse)
+                 && IsNameable(argumentType)
+                 && compilation.IsSymbolAccessibleWithin(argumentType, compilation.Assembly) ) ))
         {
             return null;
         }

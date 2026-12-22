@@ -51,6 +51,7 @@
         System.Threading.Tasks.ValueTask Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default)
             where TNotification : Keryx.INotification;
     }
+    public interface IReceived { }
     public interface IRequest { }
     public interface IRequest<TResponse> { }
     public interface ISender
@@ -95,6 +96,16 @@
     {
         public PublishStrategyAttribute(Keryx.PublishStrategy strategy) { }
         public Keryx.PublishStrategy Strategy { get; }
+    }
+    public abstract class Received<TEvent> : Keryx.IReceived
+        where TEvent :  notnull
+    {
+        public TEvent Event { get; }
+    }
+    public sealed class Received<TEvent, TResponse> : Keryx.Received<TEvent>, Keryx.IRequest<TResponse>
+        where TEvent :  notnull
+    {
+        public Received(TEvent @event) { }
     }
     [System.AttributeUsage(System.AttributeTargets.Class)]
     public sealed class RequestBehaviorAttribute : System.Attribute

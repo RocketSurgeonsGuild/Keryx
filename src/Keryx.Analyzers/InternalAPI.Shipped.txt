@@ -54,6 +54,7 @@ const Keryx.Analyzers.KnownTypeNames.INext = "Keryx.INext" -> string!
 const Keryx.Analyzers.KnownTypeNames.INextOfT = "Keryx.INext`1" -> string!
 const Keryx.Analyzers.KnownTypeNames.INotification = "Keryx.INotification" -> string!
 const Keryx.Analyzers.KnownTypeNames.IPublisher = "Keryx.IPublisher" -> string!
+const Keryx.Analyzers.KnownTypeNames.IReceived = "Keryx.IReceived" -> string!
 const Keryx.Analyzers.KnownTypeNames.IRequest = "Keryx.IRequest" -> string!
 const Keryx.Analyzers.KnownTypeNames.IRequestOfT = "Keryx.IRequest`1" -> string!
 const Keryx.Analyzers.KnownTypeNames.ISender = "Keryx.ISender" -> string!
@@ -66,6 +67,8 @@ const Keryx.Analyzers.KnownTypeNames.NotificationBehaviorAttribute = "Keryx.Noti
 const Keryx.Analyzers.KnownTypeNames.Phase = "Keryx.Phase" -> string!
 const Keryx.Analyzers.KnownTypeNames.PublishStrategy = "Keryx.PublishStrategy" -> string!
 const Keryx.Analyzers.KnownTypeNames.PublishStrategyAttribute = "Keryx.PublishStrategyAttribute" -> string!
+const Keryx.Analyzers.KnownTypeNames.Received = "Keryx.Received`1" -> string!
+const Keryx.Analyzers.KnownTypeNames.ReceivedOfResponse = "Keryx.Received`2" -> string!
 const Keryx.Analyzers.KnownTypeNames.RequestBehaviorAttribute = "Keryx.RequestBehaviorAttribute" -> string!
 const Keryx.Analyzers.KnownTypeNames.RunsAfterAttribute = "Keryx.RunsAfterAttribute" -> string!
 const Keryx.Analyzers.KnownTypeNames.RunsBeforeAttribute = "Keryx.RunsBeforeAttribute" -> string!
@@ -355,6 +358,8 @@ Keryx.Analyzers.Handlers.HandlerSignature.Kind.get -> Keryx.Analyzers.Handlers.H
 Keryx.Analyzers.Handlers.HandlerSignature.Kind.set -> void
 Keryx.Analyzers.Handlers.HandlerSignature.MessageParameter.get -> Microsoft.CodeAnalysis.IParameterSymbol?
 Keryx.Analyzers.Handlers.HandlerSignature.MessageParameter.set -> void
+Keryx.Analyzers.Handlers.HandlerSignature.MessageType.get -> Microsoft.CodeAnalysis.ITypeSymbol?
+Keryx.Analyzers.Handlers.HandlerSignature.MessageType.set -> void
 Keryx.Analyzers.Handlers.HandlerSignature.Method.get -> Microsoft.CodeAnalysis.IMethodSymbol!
 Keryx.Analyzers.Handlers.HandlerSignature.NullabilityDiffers.get -> bool
 Keryx.Analyzers.Handlers.HandlerSignature.NullabilityDiffers.set -> void
@@ -383,6 +388,7 @@ Keryx.Analyzers.Handlers.IssueCollector.IssueCollector() -> void
 Keryx.Analyzers.Handlers.IssueCollector.Issues.get -> System.Collections.Generic.IReadOnlyList<Keryx.Analyzers.Handlers.Issue!>!
 Keryx.Analyzers.Handlers.IssueCollector.ReportTo(System.Action<Microsoft.CodeAnalysis.Diagnostic!>! report, bool isHost) -> void
 Keryx.Analyzers.Handlers.MessageType
+Keryx.Analyzers.Handlers.MessageType.HandledOnce(Keryx.Analyzers.KeryxSymbols! symbols) -> Microsoft.CodeAnalysis.ITypeSymbol!
 Keryx.Analyzers.Handlers.MessageType.HasNoResponse.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsConcrete.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsConflicting.get -> bool
@@ -390,11 +396,13 @@ Keryx.Analyzers.Handlers.MessageType.IsCoveredRequest.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsMessage.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsNotification.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsNotificationOnly.get -> bool
+Keryx.Analyzers.Handlers.MessageType.IsReceived.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsRequest.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsStream.get -> bool
 Keryx.Analyzers.Handlers.MessageType.IsUnsupportedShape.get -> bool
 Keryx.Analyzers.Handlers.MessageType.ItemType.get -> Microsoft.CodeAnalysis.ITypeSymbol?
 Keryx.Analyzers.Handlers.MessageType.MessageType() -> void
+Keryx.Analyzers.Handlers.MessageType.ReceivedEvent.get -> Microsoft.CodeAnalysis.ITypeSymbol?
 Keryx.Analyzers.Handlers.MessageType.RequestClosings.get -> int
 Keryx.Analyzers.Handlers.MessageType.ResponseType.get -> Microsoft.CodeAnalysis.ITypeSymbol?
 Keryx.Analyzers.Handlers.MessageType.StreamClosings.get -> int
@@ -865,6 +873,7 @@ Keryx.Analyzers.Hosts.KeryxTypeReference.Assembly.init -> void
 Keryx.Analyzers.Hosts.KeryxTypeReference.Deconstruct(out string! Assembly, out string! MetadataName, out bool Unbound, out Specular.Scanning.EquatableArray<Keryx.Analyzers.Hosts.KeryxTypeReference!> Arguments, out Specular.Scanning.EquatableArray<int> ArrayRanks) -> void
 Keryx.Analyzers.Hosts.KeryxTypeReference.Display.get -> string!
 Keryx.Analyzers.Hosts.KeryxTypeReference.Equals(Keryx.Analyzers.Hosts.KeryxTypeReference? other) -> bool
+Keryx.Analyzers.Hosts.KeryxTypeReference.IsReceived.get -> bool
 Keryx.Analyzers.Hosts.KeryxTypeReference.KeryxTypeReference(string! Assembly, string! MetadataName, bool Unbound, Specular.Scanning.EquatableArray<Keryx.Analyzers.Hosts.KeryxTypeReference!> Arguments, Specular.Scanning.EquatableArray<int> ArrayRanks) -> void
 Keryx.Analyzers.Hosts.KeryxTypeReference.MetadataName.get -> string!
 Keryx.Analyzers.Hosts.KeryxTypeReference.MetadataName.init -> void
@@ -1100,6 +1109,9 @@ Keryx.Analyzers.KeryxSymbols.NextOfT.get -> Microsoft.CodeAnalysis.INamedTypeSym
 Keryx.Analyzers.KeryxSymbols.Notification.get -> Microsoft.CodeAnalysis.INamedTypeSymbol!
 Keryx.Analyzers.KeryxSymbols.NotificationBehaviorAttribute.get -> Microsoft.CodeAnalysis.INamedTypeSymbol?
 Keryx.Analyzers.KeryxSymbols.PublishStrategyAttribute.get -> Microsoft.CodeAnalysis.INamedTypeSymbol?
+Keryx.Analyzers.KeryxSymbols.Received.get -> Microsoft.CodeAnalysis.INamedTypeSymbol?
+Keryx.Analyzers.KeryxSymbols.ReceivedMarker.get -> Microsoft.CodeAnalysis.INamedTypeSymbol?
+Keryx.Analyzers.KeryxSymbols.ReceivedOfResponse.get -> Microsoft.CodeAnalysis.INamedTypeSymbol?
 Keryx.Analyzers.KeryxSymbols.Request.get -> Microsoft.CodeAnalysis.INamedTypeSymbol?
 Keryx.Analyzers.KeryxSymbols.RequestBehaviorAttribute.get -> Microsoft.CodeAnalysis.INamedTypeSymbol?
 Keryx.Analyzers.KeryxSymbols.RequestOfT.get -> Microsoft.CodeAnalysis.INamedTypeSymbol!
@@ -1831,10 +1843,12 @@ static Keryx.Analyzers.Handlers.HandlerAnalysis.AnalyzeMethod(Microsoft.CodeAnal
 static Keryx.Analyzers.Handlers.HandlerAnalysis.AnalyzeMutableState(Microsoft.CodeAnalysis.INamedTypeSymbol! type, Keryx.Analyzers.Handlers.IssueCollector! issues) -> void
 static Keryx.Analyzers.Handlers.HandlerAnalysis.AttributeLocation(Microsoft.CodeAnalysis.AttributeData! attribute) -> Microsoft.CodeAnalysis.Location?
 static Keryx.Analyzers.Handlers.HandlerAnalysis.CallableConstructors(Microsoft.CodeAnalysis.INamedTypeSymbol! type) -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.IMethodSymbol!>!
+static Keryx.Analyzers.Handlers.HandlerAnalysis.ChosenResponse(Microsoft.CodeAnalysis.IMethodSymbol! method, Keryx.Analyzers.KeryxSymbols! symbols) -> Microsoft.CodeAnalysis.ITypeSymbol?
 static Keryx.Analyzers.Handlers.HandlerAnalysis.DiffersInNullabilityOnly(Microsoft.CodeAnalysis.ITypeSymbol! actual, Microsoft.CodeAnalysis.ITypeSymbol! expected) -> bool
 static Keryx.Analyzers.Handlers.HandlerAnalysis.Disposability(Microsoft.CodeAnalysis.INamedTypeSymbol! type) -> (bool Disposable, bool AsyncDisposable)
 static Keryx.Analyzers.Handlers.HandlerAnalysis.DisposableInterface(Microsoft.CodeAnalysis.INamedTypeSymbol! type) -> Microsoft.CodeAnalysis.INamedTypeSymbol?
 static Keryx.Analyzers.Handlers.HandlerAnalysis.GetCandidates(Microsoft.CodeAnalysis.INamedTypeSymbol! type, Keryx.Analyzers.KeryxSymbols! symbols) -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.IMethodSymbol!>
+static Keryx.Analyzers.Handlers.HandlerAnalysis.HandledRequest(Microsoft.CodeAnalysis.IMethodSymbol! handler, Keryx.Analyzers.KeryxSymbols! symbols) -> Keryx.Analyzers.Handlers.MessageType?
 static Keryx.Analyzers.Handlers.HandlerAnalysis.HandledRequestType(Microsoft.CodeAnalysis.IMethodSymbol! handler, Keryx.Analyzers.KeryxSymbols! symbols) -> Microsoft.CodeAnalysis.ITypeSymbol?
 static Keryx.Analyzers.Handlers.HandlerAnalysis.InstanceConstructor(Microsoft.CodeAnalysis.INamedTypeSymbol! type) -> Microsoft.CodeAnalysis.IMethodSymbol?
 static Keryx.Analyzers.Handlers.HandlerAnalysis.IsBesideRequest(Microsoft.CodeAnalysis.INamedTypeSymbol! type, Keryx.Analyzers.KeryxSymbols! symbols) -> bool
@@ -1859,7 +1873,9 @@ static Keryx.Analyzers.Handlers.HandlerModelFactory.Declaration(Microsoft.CodeAn
 static Keryx.Analyzers.Handlers.HandlerModelFactory.IsCandidateSyntax(Microsoft.CodeAnalysis.SyntaxNode! node) -> bool
 static Keryx.Analyzers.Handlers.HandlerModelFactory.ServiceKey(Microsoft.CodeAnalysis.IParameterSymbol! parameter) -> string?
 static Keryx.Analyzers.Handlers.MessageType.Classify(Microsoft.CodeAnalysis.ITypeSymbol! type, Keryx.Analyzers.KeryxSymbols! symbols) -> Keryx.Analyzers.Handlers.MessageType
+static Keryx.Analyzers.Handlers.MessageType.ClassifyParameter(Microsoft.CodeAnalysis.IParameterSymbol! parameter, Keryx.Analyzers.KeryxSymbols! symbols) -> Keryx.Analyzers.Handlers.MessageType
 static Keryx.Analyzers.Handlers.MessageType.HasTypeParameters(Microsoft.CodeAnalysis.ITypeSymbol! type) -> bool
+static Keryx.Analyzers.Handlers.MessageType.Identity(Microsoft.CodeAnalysis.ITypeSymbol! type) -> string!
 static Keryx.Analyzers.Handlers.MessageType.IsClosed(Microsoft.CodeAnalysis.INamedTypeSymbol! type) -> bool
 static Keryx.Analyzers.Handlers.ParameterModel.operator !=(Keryx.Analyzers.Handlers.ParameterModel? left, Keryx.Analyzers.Handlers.ParameterModel? right) -> bool
 static Keryx.Analyzers.Handlers.ParameterModel.operator ==(Keryx.Analyzers.Handlers.ParameterModel? left, Keryx.Analyzers.Handlers.ParameterModel? right) -> bool
@@ -2013,6 +2029,7 @@ static readonly Keryx.Analyzers.Diagnostics.Descriptors.BoxedStructRequest -> Mi
 static readonly Keryx.Analyzers.Diagnostics.Descriptors.ConflictingMessageInterfaces -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
 static readonly Keryx.Analyzers.Diagnostics.Descriptors.DisposableHandlerClass -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
 static readonly Keryx.Analyzers.Diagnostics.Descriptors.DuplicateHandler -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
+static readonly Keryx.Analyzers.Diagnostics.Descriptors.DuplicateHandlerInHost -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
 static readonly Keryx.Analyzers.Diagnostics.Descriptors.ExcludedRequestHandler -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
 static readonly Keryx.Analyzers.Diagnostics.Descriptors.ForeignRequestHandler -> Microsoft.CodeAnalysis.DiagnosticDescriptor!
 static readonly Keryx.Analyzers.Diagnostics.Descriptors.GlobalBehaviorApplied -> Microsoft.CodeAnalysis.DiagnosticDescriptor!

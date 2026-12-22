@@ -399,7 +399,7 @@ internal sealed record HostBuildProperties(bool IsHost, string? RootNamespace, s
 /// <param name="Handlers">
 ///     The handlers the host composes: its own, then the referenced ones its <c>ExcludeHandler</c> entries keep (they remove only
 ///     notification handlers; KRX039), each once. A request type handled in more than one assembly cannot come from generated manifests
-///     (KRX023) and is dispatched by neither (OQ-60).
+///     (KRX023) and is dispatched by neither (OQ-60); a received event can, which is KRX005, and is dispatched by none.
 /// </param>
 /// <param name="Notifications">
 ///     The concrete notification types declared in the host's source and in its references, with their notification behaviors, ordered by

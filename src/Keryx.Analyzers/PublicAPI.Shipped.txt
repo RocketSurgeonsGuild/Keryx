@@ -23,6 +23,8 @@ Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer
 Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer.MessageTypeAnalyzer() -> void
 Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer
 Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer.MissingHandlerAnalyzer() -> void
+Keryx.Analyzers.Diagnostics.ReceivedEventAnalyzer
+Keryx.Analyzers.Diagnostics.ReceivedEventAnalyzer.ReceivedEventAnalyzer() -> void
 Keryx.Analyzers.Diagnostics.StructRequestAnalyzer
 Keryx.Analyzers.Diagnostics.StructRequestAnalyzer.StructRequestAnalyzer() -> void
 Keryx.Analyzers.HandlerGenerator
@@ -61,5 +63,7 @@ override Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer.Initialize(Microsoft.Co
 override Keryx.Analyzers.Diagnostics.MessageTypeAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
 override Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
 override Keryx.Analyzers.Diagnostics.MissingHandlerAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override Keryx.Analyzers.Diagnostics.ReceivedEventAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override Keryx.Analyzers.Diagnostics.ReceivedEventAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
 override Keryx.Analyzers.Diagnostics.StructRequestAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
 override Keryx.Analyzers.Diagnostics.StructRequestAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>

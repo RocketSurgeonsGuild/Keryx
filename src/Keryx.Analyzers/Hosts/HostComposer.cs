@@ -36,7 +36,8 @@ internal static class HostComposer
         // name of the class before anything else of the entry is resolved, so an excluded handler whose types the host cannot resolve
         // (typically in a test host without the handler's infrastructure) reports nothing. A request or stream request handler, referenced
         // or the host's own, cannot be excluded (KRX039, OQ-59): its request's one handler lives in the request's assembly (KRX023), and a
-        // test swaps its behavior through the services it injects.
+        // test swaps its behavior through the services it injects. A received event's handler can: it may be in any assembly, so two of them
+        // may handle the event, and the host is where one is chosen (KRX005 otherwise; ADR 0001, Received events).
         var handlerExclusions = HandlerExclusions(compilation, symbols);
         var usedHandlerExclusions = new HashSet<string>(StringComparer.Ordinal);
         var handled = new SortedSet<string>(ownHandlers.Select(static e => e.HandledType).OfType<string>(), StringComparer.Ordinal);
@@ -120,7 +121,7 @@ internal static class HostComposer
             {
                 // A static container's handler is named by the container or by its generated Invoker, which the manifest names (OQ-100).
                 // Every exclusion that names the handler is used, so naming it both ways is not KRX036.
-                var request = handler.Kind is HandlerKind.Request or HandlerKind.Stream;
+                var request = ( handler.Kind is HandlerKind.Request or HandlerKind.Stream ) && handler.TargetType is not { IsReceived: true };
                 var excluded = false;
                 foreach (var (exclusion, excludedClass, _) in handlerExclusions)
                 {
@@ -190,10 +191,11 @@ internal static class HostComposer
         catalog.SetKnownNotifications(known);
 
         // KRX039 for an ExcludeHandler that names one of the host's own request or stream request handlers (OQ-59). The host's own
-        // notification handler is not a referenced handler, so excluding it has no effect (KRX036, OQ-45).
+        // notification handler is not a referenced handler, so excluding it has no effect (KRX036, OQ-45), and neither is its own handler of a
+        // received event.
         foreach (var (entry, method) in ownMethods)
         {
-            if (method is null || entry.HandledType is null)
+            if (method is null || entry.HandledType is null || ReceivedEvent(method, symbols) is not null)
             {
                 continue;
             }
@@ -218,12 +220,16 @@ internal static class HostComposer
         }
 
         // The handlers, own then referenced. A request type with handlers in two assemblies cannot come from generated manifests (KRX023);
-        // the host dispatches neither (OQ-60).
+        // the host dispatches neither (OQ-60). Two assemblies may well handle the same received event: that is KRX005 here, and the host
+        // dispatches none of them.
+        var duplicated = DuplicatedReceivedEvents(ownMethods.Select(static own => own.Method).OfType<IMethodSymbol>(), referencedHandlers, context, symbols);
         var handlers = new List<HostHandlerModel>();
         foreach (var (_, method) in ownMethods)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (method is not null && HostModelFactory.CreateHandler(method, catalog) is { } model)
+            if (method is not null
+             && !( ReceivedEvent(method, symbols) is { } receivedEvent && duplicated.Contains(MessageType.Identity(receivedEvent)) )
+             && HostModelFactory.CreateHandler(method, catalog) is { } model)
             {
                 handlers.Add(model);
             }
@@ -232,6 +238,11 @@ internal static class HostComposer
         foreach (var handler in referencedHandlers)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (MessageType.Classify(handler.Target, symbols).ReceivedEvent is { } receivedEvent && duplicated.Contains(MessageType.Identity(receivedEvent)))
+            {
+                continue;
+            }
+
             var display = handler.Class.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
             if (HostModelFactory.CreateReferencedHandler(handler.Class, handler.Target, handler.Kind, handler.Behaviors, handler.Order, handler.StaticInvoker, handler.Constructor, catalog, out var problem) is not { } model)
             {
@@ -337,6 +348,79 @@ internal static class HostComposer
             context.Diagnostics.ToImmutableArray()
         );
     }
+
+    /// <summary>
+    ///     The events that more than one handler of the host's composed set receives, whatever each responds with, reporting KRX005 for each
+    ///     event with a referenced one among them (the analyzer reports the host's own, which it sees whole). It is reported at the host's own
+    ///     handler, if there is one.
+    /// </summary>
+    private static HashSet<string> DuplicatedReceivedEvents(
+        IEnumerable<IMethodSymbol> ownHandlers,
+        List<ResolvedHandler> referencedHandlers,
+        Context context,
+        KeryxSymbols symbols
+    )
+    {
+        var handlers = new SortedDictionary<string, List<(ITypeSymbol Event, string Handler, string Assembly, LocationInfo? Location, bool Referenced)>>(StringComparer.Ordinal);
+        foreach (var method in ownHandlers)
+        {
+            if (ReceivedEvent(method, symbols) is { } receivedEvent)
+            {
+                Add(receivedEvent, method.ContainingType, method.Name, method.ContainingAssembly.Name, LocationInfo.From(method.Locations.FirstOrDefault()), referenced: false);
+            }
+        }
+
+        foreach (var handler in referencedHandlers)
+        {
+            if (MessageType.Classify(handler.Target, symbols).ReceivedEvent is { } receivedEvent)
+            {
+                Add(
+                    receivedEvent,
+                    HandlerAnalysis.IsStaticContainerInvoker(handler.Class) ? handler.Class.ContainingType : handler.Class,
+                    HandlerAnalysis.HandleName,
+                    handler.Assembly,
+                    null,
+                    referenced: true
+                );
+            }
+        }
+
+        var duplicated = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var pair in handlers)
+        {
+            if (pair.Value.Count < 2)
+            {
+                continue;
+            }
+
+            duplicated.Add(pair.Key);
+            if (pair.Value.Any(static h => h.Referenced))
+            {
+                context.Report(
+                    Descriptors.DuplicateHandlerInHost,
+                    pair.Value.Select(static h => h.Location).FirstOrDefault(static l => l is not null),
+                    symbols.Received!.Construct(pair.Value[0].Event).ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat),
+                    string.Join(", ", pair.Value.Select(static h => $"'{h.Handler}' in '{h.Assembly}'").OrderBy(static n => n, StringComparer.Ordinal))
+                );
+            }
+        }
+
+        return duplicated;
+
+        void Add(ITypeSymbol receivedEvent, INamedTypeSymbol handlerClass, string method, string assembly, LocationInfo? location, bool referenced)
+        {
+            var identity = MessageType.Identity(receivedEvent);
+            if (!handlers.TryGetValue(identity, out var list))
+            {
+                handlers.Add(identity, list = []);
+            }
+
+            list.Add((receivedEvent, handlerClass.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat) + "." + method, assembly, location, referenced));
+        }
+    }
+
+    /// <summary>The event one of the host's own handler candidates receives, or <see langword="null" /> when it handles something else.</summary>
+    private static ITypeSymbol? ReceivedEvent(IMethodSymbol method, KeryxSymbols symbols) => HandlerAnalysis.HandledRequest(method, symbols)?.ReceivedEvent;
 
     /// <summary>
     ///     Whether an <c>ExcludeHandler</c> operand names the generated <c>Invoker</c> of one of the host's own static containers (OQ-100):

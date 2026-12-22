@@ -21,6 +21,9 @@ internal sealed class KeryxSymbols
         StreamRequest = streamRequest;
         Notification = notification;
         Request = compilation.GetTypeByMetadataName(KnownTypeNames.IRequest);
+        ReceivedMarker = compilation.GetTypeByMetadataName(KnownTypeNames.IReceived);
+        Received = compilation.GetTypeByMetadataName(KnownTypeNames.Received);
+        ReceivedOfResponse = compilation.GetTypeByMetadataName(KnownTypeNames.ReceivedOfResponse);
         Sender = compilation.GetTypeByMetadataName(KnownTypeNames.ISender);
         BehaviorAttribute = compilation.GetTypeByMetadataName(KnownTypeNames.BehaviorAttribute);
         GlobalBehaviorAttribute = compilation.GetTypeByMetadataName(KnownTypeNames.GlobalBehaviorAttribute);
@@ -54,6 +57,15 @@ internal sealed class KeryxSymbols
 
     /// <summary>The non-generic <c>IRequest</c>: a request with no response.</summary>
     public INamedTypeSymbol? Request { get; }
+
+    /// <summary><c>IReceived</c>, which every received event implements and a behavior limited to received events is constrained to.</summary>
+    public INamedTypeSymbol? ReceivedMarker { get; }
+
+    /// <summary>The definition of <c>Received&lt;TEvent&gt;</c>, a received event as its handler takes it.</summary>
+    public INamedTypeSymbol? Received { get; }
+
+    /// <summary>The definition of <c>Received&lt;TEvent, TResponse&gt;</c>, the request that carries a received event.</summary>
+    public INamedTypeSymbol? ReceivedOfResponse { get; }
 
     public INamedTypeSymbol? Sender { get; }
     public INamedTypeSymbol? BehaviorAttribute { get; }

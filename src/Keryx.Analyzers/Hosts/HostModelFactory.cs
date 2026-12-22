@@ -185,7 +185,7 @@ internal static class HostModelFactory
             switch (model.Parameters[i].Role)
             {
                 case ParameterRole.Message:
-                    messageType = parameter.Type;
+                    messageType = MessageType.ClassifyParameter(parameter, symbols).Type;
                     break;
                 case ParameterRole.Injected:
                     services.Add(Service(parameter.Type, model.Parameters[i].ServiceKey, model.Parameters[i].DefaultValue));

@@ -97,6 +97,9 @@ internal sealed record KeryxTypeReference(
     EquatableArray<int> ArrayRanks
 )
 {
+    /// <summary>Whether it is <c>Received&lt;TEvent, TResponse&gt;</c>, the request of a received event.</summary>
+    public bool IsReceived => string.Equals(MetadataName, KnownTypeNames.ReceivedOfResponse, StringComparison.Ordinal);
+
     /// <summary>A name for messages: the metadata name, with its arguments.</summary>
     public string Display =>
         ( Arguments.Count == 0 ? MetadataName : $"{MetadataName}[{string.Join(", ", Arguments.Select(static a => a.Display))}]" )

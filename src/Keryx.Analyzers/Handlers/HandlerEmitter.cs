@@ -368,6 +368,8 @@ internal static class HandlerEmitter
                 .Append(
                      parameter.Role switch
                      {
+                         // The request of a received event has no nullable annotations; its handler's parameter may (Received<List<string?>>).
+                         ParameterRole.Message when parameter.Type != model.MessageType && parameter.Type.Contains('?') => MessageName(model) + "!",
                          ParameterRole.Message => MessageName(model),
                          ParameterRole.CancellationToken => "cancellationToken",
                          ParameterRole.Injected or ParameterRole.Invalid => fieldReceiver + FieldName(parameter),

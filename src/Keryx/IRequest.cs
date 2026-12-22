@@ -9,6 +9,7 @@ namespace Keryx;
 ///         A request is a non-abstract, non-generic class, record or struct that implements exactly one closing of
 ///         <see cref="IRequest{TResponse}" /> (or <see cref="IRequest" />, for a request with no response) and no closing of
 ///         <see cref="IStreamRequest{TItem}" />. Dispatch is by exact runtime type.
+///         <see cref="Received{TEvent, TResponse}" />, an event from outside the process, is the one generic request.
 ///     </para>
 ///     <para>
 ///         The interface is invariant on purpose: generated dispatch reinterprets the handler's <c>ValueTask&lt;TExact&gt;</c> as
