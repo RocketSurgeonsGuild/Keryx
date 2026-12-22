@@ -935,6 +935,14 @@ tests pass; `--verify` passes 368 benchmarks under the JIT (net10.0 and net11.0;
 (334 and 39 before); both generators' `--check` pass; a Dry job of `*DispatchScale*` under the JIT ran the 15 benchmarks of the three
 classes.
 
+## Done: received events (Keryx issue 60, 2026-12-22)
+
+`IReceived`, `Received<TEvent>` and `Received<TEvent, TResponse>` (`src/Keryx/Received.cs`): an event whose assembly does not reference
+Keryx has one handler, in the host or a referenced library (ADR, Received events; open-questions, "Received events", and OQ-113 to OQ-116
+for the owner). `MessageType.ClassifyParameter` reads the request a handler implies; the host reports duplicates across assemblies
+(`HostComposer`, KRX005) and `ReceivedEventAnalyzer` a send with no handler (KRX030). Tests: `ReceivedEventTests`; the sample host and the
+order library handle events of `Keryx.Samples.Payments.Contracts`, under the JIT and Native AOT. Left: a release with it.
+
 ## Decisions for the owner
 
 OQ-93 to OQ-105 and OQ-108 to OQ-111 are open ([open-questions.md](adr/open-questions.md)), raised while writing owner decisions 69 to 81
@@ -1083,7 +1091,8 @@ numbering) are decided and applied; decision 22 keeps the generic `Stream` depth
 
 ## Out of scope for v1
 
-From the ADR's non-goals: runtime-registered handlers, generic request types (use a generic abstract base with closed subtypes), and
+From the ADR's non-goals: runtime-registered handlers, generic request types other than Keryx's own `Received<TEvent, TResponse>` (use a
+generic abstract base with closed subtypes), and
 behavior methods other than fully open or fully closed. Full type-parameter unification for behaviors and user-defined phases are
 future work. Requests handled outside their own assembly (`[assembly: KeryxContracts]`, `[assembly: ExternallyHandled]`) are kept as
 designs in [future-requirements.md](future-requirements.md).

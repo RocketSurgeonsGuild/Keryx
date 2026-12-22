@@ -13,6 +13,11 @@ hosts included, and a handler of a request declared in another assembly is KRX02
 anywhere and handled in any assembly. Host KRX030 stays as a safety net for referenced requests (an internal handler of a referenced host,
 or a library built with KRX001 suppressed); a host cannot exclude a request handler (`ExcludeHandler` naming one is KRX039, OQ-59).
 
+One case came back in another form on 2026-12-22 (Keryx issue 60): a **received event**, declared by an assembly that does not reference
+Keryx, is handled in any assembly through Keryx's own `Received<TEvent, TResponse>` (ADR, Received events). It needs neither attribute
+below, since the event is not a request and its assembly has no KRX001 to turn off. What follows is about requests a Keryx assembly
+declares, and is still not implemented.
+
 Two attributes existed to let a request be declared in one assembly and handled in another. Both are removed, with everything tied to
 them: their `KnownTypeNames` and `KeryxSymbols` entries, `KeryxSymbols.IsContracts`, the KRX001 code-fix action "Mark this assembly as a
 contracts assembly", the host's `ExternallyHandled` model and its KRX030 filtering, the `ExternallyHandled` reasons of KRX036 and its
@@ -76,6 +81,6 @@ Contracts assemblies keep a role: they declare notifications, which may be handl
 - KRX001 turned off again in contracts assemblies, and the "mark as contracts assembly" code-fix action restored.
 - The host's handling of a referenced request handled in a third assembly: the handler generator skips a handler that breaks KRX023, so
   today no manifest describes such a handler, and the host no longer checks for a request handled in two assemblies (KRX005 across
-  assemblies was removed, OQ-60); it would need that check back.
+  assemblies was removed, OQ-60, and is back for received events only); it would need that check back.
 - `ExternallyHandled`'s KRX030 filtering, its KRX036 reasons and its KRX043 entry, as described above, and a public API snapshot with
   both attributes.

@@ -18,6 +18,7 @@ OQ-93. They were split on 2026-12-01, when this file outgrew the 500 KB limit of
 
 "Dispatch-scaling sizes" (owner decision 68, 2026-12-01) and "Static containers and instance handler classes" (owner decisions 69 to
 81, 2026-12-01) were decided after v0.1.0; OQ-93 to OQ-104 were raised while writing the latter decisions into the ADR, OQ-105 while implementing static containers,
+OQ-113 to OQ-116 while implementing received events (Keryx issue 60, 2026-12-22),
 OQ-106 to OQ-108 while implementing instance handler classes, and OQ-109 to OQ-111 while implementing disposal, lazy publish
 construction, KRX027 and the code fixes, which also closed OQ-106 and OQ-107 (Decided, below).
 
@@ -445,7 +446,66 @@ classes):
       code. They are what the handler generator already wrote into the generated constructor; an alternative is typed attribute
       arguments (`object[]`) with a marker for "no key".
 
+### OQ-113: What a transport knows about a received event (2026-12-22)
+
+A transport has more than the event: a message ID, a delivery count, headers. An inbox behavior needs the message ID, and
+`Received<TEvent>` carries only the event.
+
+- **Interim:** the request carries the event only. The code that takes the event off the queue puts the rest in a scoped service before it
+  sends, one DI scope per message, and behaviors and handlers inject it. Keryx has no opinion on its shape.
+- **Proposal:** keep it. Every transport has other metadata, and a property on `Received<TEvent>` would put one of their models in Keryx.
+  Alternative: a second, optional constructor parameter `IReadOnlyDictionary<string, object?>`; it can be added later without breaking
+  anything.
+
+### OQ-114: How far the check for an event with no handler reaches (2026-12-22)
+
+KRX001 and KRX030 report a request type's declaration. `Received<TEvent, TResponse>` has none, so the only thing to check is a send.
+
+- **Interim:** an analyzer in a host reports KRX030 where the host's own code, generated code included, passes a closed
+  `Received<TEvent, TResponse>` to `Send` and no composed handler answers it. Not checked: a library's sends (its hosts are unknown), a
+  request held as `IRequest<T>` and a sender that is generic in the event or the response; those throw `KeryxHandlerNotFoundException`. It
+  is an analyzer and not the host generator because one generator does not see another's output; it reads the composed set from the typed
+  overloads of the generated `KeryxMediator`.
+- **Proposal:** keep it. A framework that declares its subscriptions elsewhere (a table of events, attributes) knows events nobody sends in
+  source, and reports those itself. Alternative: record a library's sends in its manifest and let the host check them, which needs a new
+  manifest entry (and format version) for a case a test finds.
+
+### OQ-115: A nullable response of a received event's handler (2026-12-22)
+
+The manifest names a request with `typeof`, which has no nullable reference annotations, so a host cannot know that a referenced handler
+returns `string?`.
+
+- **Interim:** the request a handler implies has no annotations anywhere in the event or response, in the host's own handlers too, so moving
+  a handler between the host and a library changes nothing. A handler that returns `ValueTask<string?>` is warning KRX017 and is
+  dispatched as `Received<TEvent, string>`.
+- **Proposal:** keep it. An outcome that may be absent is better a case of the outcome. Alternative: write the annotations into the
+  manifest (a string beside the `typeof`), which needs a new format version.
+
+### OQ-116: `IReceived` has no members (2026-12-22)
+
+- **Interim:** `IReceived` is a marker, like `IRequest<TResponse>`. A behavior that needs the event constrains `TRequest` to
+  `Received<TEvent>`, or matches `request is Received<X>`; one that needs only its type reads `typeof(TRequest)`.
+- **Proposal:** keep it. Alternative: `object Event { get; }`, which boxes a struct event on each read; adding a member later breaks only a
+  type that implements `IReceived` itself, which nothing outside Keryx has a reason to do.
+
 ## Decided
+
+### Received events (Keryx issue 60, 2026-12-22)
+
+The issue reverses, for one type, the ADR's "generic request types" non-goal and the rule that a request is handled in the assembly that
+declares it: a handler for an event whose assembly does not reference Keryx. The ADR has the design (Requests and notifications, Received
+events) and the shapes considered (Alternatives considered). The questions it settles:
+
+- **How the response is fixed:** by the handler's return type. The generators construct `Received<TEvent, TResponse>` from it, and the
+  handler takes its base `Received<TEvent>`.
+- **How `Send` infers it:** from the request, which implements `IRequest<TResponse>`. `ISender` is unchanged.
+- **Two assemblies that handle one event:** KRX005 from the host, for received events only, whatever each handler responds with; none is
+  dispatched until `[assembly: ExcludeHandler]` leaves one. This brings back, for them, the check open-questions-v1 OQ-60 removed, and
+  makes them an exception to open-questions-v1 OQ-59 (KRX039).
+- **What stays:** KRX012 for every other generic request, KRX023 and KRX001 for every other request.
+
+Tests: `ReceivedEventTests`, and the sample host, which handles one event in `Keryx.Samples.Orders` and one of its own, both declared by
+`Keryx.Samples.Payments.Contracts`, which does not reference Keryx.
 
 ### Dispatch-scaling sizes (2026-12-01)
 

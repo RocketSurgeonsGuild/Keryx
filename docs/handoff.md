@@ -97,7 +97,8 @@ question, the interim behavior you are using and a proposal, continue with the s
 - Cross-assembly: the host reads `[KeryxHandler]` types, global behavior classes and request types from references with
   `Specular.Scanning.Sources`, caching the projected manifest per MVID in Specular's ScanCache. A request's handler lives in the
   request's own assembly (KRX001 everywhere, hosts included; KRX023 for a handler of another assembly's request); notifications may be
-  handled anywhere. The host-only assembly attributes outside a host are KRX043. `KeryxContracts` and `ExternallyHandled` were removed in
+  handled anywhere, and so may an event declared by an assembly that does not reference Keryx, as `Received<TEvent>` (added 2026-12-22,
+  Keryx issue 60). The host-only assembly attributes outside a host are KRX043. `KeryxContracts` and `ExternallyHandled` were removed in
   the second rework; their designs are in `docs/future-requirements.md`.
 
 ## Repository layout
