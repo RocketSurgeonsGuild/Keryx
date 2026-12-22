@@ -30,13 +30,18 @@ internal sealed record KeryxReferenceModel(EquatableArray<ReferencedAssemblyMode
 /// </param>
 /// <param name="Messages">The public, concrete, non-generic request, stream request and notification types, ordered by metadata name.</param>
 /// <param name="AssemblyBehaviors">Its <c>[assembly: Behavior(typeof(X))]</c> types, in declaration order (OQ-3).</param>
+/// <param name="HandlerExclusions">
+///     For a referenced host, the handler classes its <c>[assembly: ExcludeHandler]</c>s name: a host that references it leaves out the same
+///     handlers of received events (OQ-117).
+/// </param>
 internal sealed record ReferencedAssemblyModel(
     string Name,
     int? FormatVersion,
     EquatableArray<ReferencedHandlerModel> Handlers,
     EquatableArray<KeryxTypeReference> GlobalBehaviors,
     EquatableArray<KeryxTypeReference> Messages,
-    EquatableArray<KeryxTypeReference> AssemblyBehaviors
+    EquatableArray<KeryxTypeReference> AssemblyBehaviors,
+    EquatableArray<KeryxTypeReference> HandlerExclusions
 );
 
 /// <summary>
@@ -126,6 +131,7 @@ internal sealed class AssemblyProjection
     public List<TypeReferenceProjection> GlobalBehaviors { get; set; } = [];
     public List<TypeReferenceProjection> Messages { get; set; } = [];
     public List<TypeReferenceProjection> AssemblyBehaviors { get; set; } = [];
+    public List<TypeReferenceProjection> HandlerExclusions { get; set; } = [];
 
     public static AssemblyProjection From(ReferencedAssemblyModel model) =>
         new()
@@ -136,6 +142,7 @@ internal sealed class AssemblyProjection
             GlobalBehaviors = [.. model.GlobalBehaviors.Select(TypeReferenceProjection.From)],
             Messages = [.. model.Messages.Select(TypeReferenceProjection.From)],
             AssemblyBehaviors = [.. model.AssemblyBehaviors.Select(TypeReferenceProjection.From)],
+            HandlerExclusions = [.. model.HandlerExclusions.Select(TypeReferenceProjection.From)],
         };
 
     public ReferencedAssemblyModel ToModel() =>
@@ -145,7 +152,8 @@ internal sealed class AssemblyProjection
             Handlers.Select(static h => h.ToModel()).ToImmutableArray(),
             GlobalBehaviors.Select(static t => t.ToModel()).ToImmutableArray(),
             Messages.Select(static t => t.ToModel()).ToImmutableArray(),
-            AssemblyBehaviors.Select(static t => t.ToModel()).ToImmutableArray()
+            AssemblyBehaviors.Select(static t => t.ToModel()).ToImmutableArray(),
+            HandlerExclusions.Select(static t => t.ToModel()).ToImmutableArray()
         );
 }
 

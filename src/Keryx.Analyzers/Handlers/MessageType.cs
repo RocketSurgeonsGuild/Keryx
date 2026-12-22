@@ -224,15 +224,22 @@ internal readonly struct MessageType
 
     /// <summary>
     ///     The type KRX005 counts handlers of: the request itself, and for a received event <c>Received&lt;TEvent&gt;</c>, since an event has one
-    ///     handler whatever it responds with.
+    ///     handler whatever it responds with. Two are the same when their <see cref="Identity" /> is: an event may be a tuple, whose element
+    ///     names a symbol comparison tells apart.
     /// </summary>
     public ITypeSymbol HandledOnce(KeryxSymbols symbols) => ReceivedEvent is { } receivedEvent && symbols.Received is { } received ? received.Construct(receivedEvent) : Type;
 
     /// <summary>
     ///     The text that identifies a type between the parts of a host that hold no symbols in common (its own source, the manifests, its
-    ///     generated code): fully qualified, without nullable annotations and tuple element names, which do not make another type at run time.
+    ///     generated code): fully qualified, without what does not make another type at run time: nullable annotations, tuple element names,
+    ///     and <c>dynamic</c>, which is <c>object</c>.
     /// </summary>
-    public static string Identity(ITypeSymbol type) => type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(IdentityFormat);
+    public static string Identity(ITypeSymbol type) =>
+        string.Concat(
+            type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)
+                .ToDisplayParts(IdentityFormat)
+                .Select(static part => part.Symbol is IDynamicTypeSymbol ? "object" : part.ToString())
+        );
 
     private static SymbolDisplayFormat IdentityFormat { get; } =
         SymbolDisplayFormat.FullyQualifiedFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.ExpandValueTuple);

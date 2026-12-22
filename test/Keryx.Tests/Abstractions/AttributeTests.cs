@@ -86,6 +86,8 @@ public class AttributeTests
         await Assert.That(new BehaviorAttribute(typeof(Dictionary<,>)).BehaviorType).IsEqualTo(typeof(Dictionary<,>));
         await Assert.That(new ExcludeBehaviorAttribute(typeof(int)).BehaviorType).IsEqualTo(typeof(int));
         await Assert.That(new ExcludeHandlerAttribute(typeof(object)).HandlerType).IsEqualTo(typeof(object));
+        var byName = new ExcludeHandlerAttribute("Orders.OnPaid", "Orders");
+        await Assert.That((byName.HandlerType, byName.HandlerTypeName, byName.AssemblyName)).IsEqualTo((null, "Orders.OnPaid", "Orders"));
         await Assert.That(new PublishStrategyAttribute(PublishStrategy.Parallel).Strategy).IsEqualTo(PublishStrategy.Parallel);
         await Assert.That(new HandlerOrderAttribute(7).Order).IsEqualTo(7);
     }

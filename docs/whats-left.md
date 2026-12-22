@@ -938,9 +938,10 @@ classes.
 ## Done: received events (Keryx issue 60, 2026-12-22)
 
 `IReceived`, `Received<TEvent>` and `Received<TEvent, TResponse>` (`src/Keryx/Received.cs`): an event whose assembly does not reference
-Keryx has one handler, in the host or a referenced library (ADR, Received events; open-questions, "Received events", and OQ-113 to OQ-116
+Keryx has one handler, in the host or a referenced library (ADR, Received events; open-questions, "Received events", and OQ-113 to OQ-117
 for the owner). `MessageType.ClassifyParameter` reads the request a handler implies; the host reports duplicates across assemblies
-(`HostComposer`, KRX005) and `ReceivedEventAnalyzer` a send with no handler (KRX030). Tests: `ReceivedEventTests`; the sample host and the
+(`HostComposer`, KRX005) and `ReceivedEventAnalyzer` a send with no handler (KRX030). `HandlerExclusions` reads `ExcludeHandler`, by type or
+by name, of the host and of the hosts it references. Tests: `ReceivedEventTests`; the sample host and the
 order library handle events of `Keryx.Samples.Payments.Contracts`, under the JIT and Native AOT. Left: a release with it.
 
 ## Decisions for the owner

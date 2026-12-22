@@ -37,8 +37,11 @@ internal static class HostComposer
         // (typically in a test host without the handler's infrastructure) reports nothing. A request or stream request handler, referenced
         // or the host's own, cannot be excluded (KRX039, OQ-59): its request's one handler lives in the request's assembly (KRX023), and a
         // test swaps its behavior through the services it injects. A received event's handler can: it may be in any assembly, so two of them
-        // may handle the event, and the host is where one is chosen (KRX005 otherwise; ADR 0001, Received events).
-        var handlerExclusions = HandlerExclusions(compilation, symbols);
+        // may handle the event, and the host is where one is chosen (KRX005 otherwise; ADR 0001, Received events). A referenced host has
+        // chosen too, so the handlers of received events it excludes are left out here as well (OQ-117): this host would otherwise run the
+        // handler that one replaced, since the replacement is not in its manifest when it is internal.
+        var handlerExclusions = HandlerExclusions.Of(compilation, symbols);
+        var excludedByReferencedHosts = new HashSet<KeryxTypeReference>(references.Assemblies.SelectMany(static a => a.HandlerExclusions));
         var usedHandlerExclusions = new HashSet<string>(StringComparer.Ordinal);
         var handled = new SortedSet<string>(ownHandlers.Select(static e => e.HandledType).OfType<string>(), StringComparer.Ordinal);
 
@@ -135,11 +138,17 @@ internal static class HostComposer
                     excluded = true;
                     if (usedHandlerExclusions.Add(exclusion.Operand) && request)
                     {
-                        context.Report(Descriptors.ExcludedRequestHandler, exclusion.Location, exclusion.Display, handler.Kind == HandlerKind.Request ? "request" : "stream request");
+                        context.Report(Descriptors.ExcludedRequestHandler, exclusion.Location, exclusion.Arguments, handler.Kind == HandlerKind.Request ? "request" : "stream request");
                     }
                 }
 
                 if (excluded && !request)
+                {
+                    continue;
+                }
+
+                if (handler.TargetType is { IsReceived: true }
+                 && ( excludedByReferencedHosts.Contains(handler.HandlerClass) || ( handler.Container is { } container && excludedByReferencedHosts.Contains(container) ) ))
                 {
                     continue;
                 }
@@ -204,7 +213,7 @@ internal static class HostComposer
             {
                 // The class of the handler, or a static container's generated Invoker (OQ-100). The host's compilation does not hold the
                 // generated sources, so the host's own Invoker is still an error type here, named Invoker inside the container.
-                if (!SymbolEqualityComparer.Default.Equals(type, method.ContainingType) && !NamesOwnInvoker(type, method.ContainingType))
+                if (type is null || ( !SymbolEqualityComparer.Default.Equals(type, method.ContainingType) && !NamesOwnInvoker(type, method.ContainingType) ))
                 {
                     continue;
                 }
@@ -214,7 +223,7 @@ internal static class HostComposer
                 if (usedHandlerExclusions.Add(exclusion.Operand))
                 {
                     var stream = method.Parameters.Any(p => MessageType.Classify(p.Type, symbols).IsStream);
-                    context.Report(Descriptors.ExcludedRequestHandler, exclusion.Location, exclusion.Display, stream ? "stream request" : "request");
+                    context.Report(Descriptors.ExcludedRequestHandler, exclusion.Location, exclusion.Arguments, stream ? "stream request" : "request");
                 }
             }
         }
@@ -290,7 +299,7 @@ internal static class HostComposer
         {
             if (!usedHandlerExclusions.Contains(exclusion.Operand))
             {
-                context.Report(Descriptors.UnusedExclusion, exclusion.Location, "ExcludeHandler", exclusion.Display, Descriptors.NotPartOfAnyPipeline(exclusion.Display));
+                context.Report(Descriptors.UnusedExclusion, exclusion.Location, "ExcludeHandler", exclusion.Arguments, Descriptors.NotPartOfAnyPipeline(exclusion.Display));
             }
         }
 
@@ -502,35 +511,6 @@ internal static class HostComposer
                                      )
                     ),
     ];
-
-    /// <summary>
-    ///     The host's <c>[assembly: ExcludeHandler(typeof(X))]</c> entries, each with the type as a manifest names it and the type itself
-    ///     (for the host's own handlers, KRX039).
-    /// </summary>
-    private static ImmutableArray<(ExclusionModel Model, KeryxTypeReference Class, ITypeSymbol Type)> HandlerExclusions(Compilation compilation, KeryxSymbols symbols)
-    {
-        var exclusions = ImmutableArray.CreateBuilder<(ExclusionModel, KeryxTypeReference, ITypeSymbol)>();
-        foreach (var attribute in compilation.Assembly.GetAttributes())
-        {
-            if (KeryxSymbols.IsAttribute(attribute, symbols.ExcludeHandlerAttribute)
-             && attribute.ConstructorArguments is [{ Kind: TypedConstantKind.Type, Value: ITypeSymbol type }])
-            {
-                exclusions.Add(
-                    (
-                        new(
-                            CSharpText.TypeOf(type),
-                            type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat),
-                            LocationInfo.From(HandlerAnalysis.AttributeLocation(attribute))
-                        ),
-                        ReferenceScan.Reference(type),
-                        type
-                    )
-                );
-            }
-        }
-
-        return exclusions.ToImmutable();
-    }
 
     /// <summary>A referenced handler whose manifest entry resolved in the host's compilation.</summary>
     private sealed record ResolvedHandler(

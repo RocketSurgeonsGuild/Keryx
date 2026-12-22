@@ -1925,7 +1925,8 @@ public class CrossAssemblyTests : HostTest
             ),
             Array(audit),
             Array(ping),
-            Array(audit)
+            Array(audit),
+            Array(ping)
         );
 
         var json = JsonSerializer.Serialize(AssemblyProjection.From(model), KeryxProjectionJsonContext.Default.AssemblyProjection);

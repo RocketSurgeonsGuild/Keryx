@@ -109,9 +109,10 @@ public sealed class MissingHandlerAnalyzer : DiagnosticAnalyzer
 
     private static void ReportDuplicates(CompilationAnalysisContext context, ConcurrentBag<(ITypeSymbol Request, IMethodSymbol Handler)> handlers)
     {
-        foreach (var group in handlers.GroupBy(static h => h.Request, SymbolEqualityComparer.Default).Select(static g => g.ToArray()).Where(static g => g.Length > 1))
+        foreach (var group in handlers.GroupBy(static h => MessageType.Identity(h.Request), StringComparer.Ordinal).Select(static g => g.ToArray()).Where(static g => g.Length > 1))
         {
-            var requestName = group[0].Request.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+            // The handlers of one received event may spell it differently (tuple element names), so the name does not depend on their order.
+            var requestName = group.Select(static h => h.Request.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)).OrderBy(static n => n, StringComparer.Ordinal).First();
             var names = HandlerNames(group);
             foreach (var (_, handler) in group)
             {

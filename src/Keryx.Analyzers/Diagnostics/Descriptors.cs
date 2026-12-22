@@ -92,7 +92,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A received event has exactly one handler in a host, whatever it responds with, but any assembly may declare one. When the host and a library, or two libraries, handle the same event, the host dispatches none of them. Leave a library's handler out with [assembly: ExcludeHandler(typeof(...))]. Without a handler of the host's own it has no source location, so its severity is set for the whole host: a global AnalyzerConfig file (.globalconfig), NoWarn or WarningsAsErrors.",
+        description: "A received event has exactly one handler in a host, whatever it responds with, but any assembly may declare one. When the host and a library, or two libraries, handle the same event, the host dispatches none of them. Leave a library's handler out with [assembly: ExcludeHandler(typeof(...))], or with [assembly: ExcludeHandler(\"Namespace.HandlerClass\", \"Assembly\")] when its class is internal. Without a handler of the host's own it has no source location, so its severity is set for the whole host: a global AnalyzerConfig file (.globalconfig), NoWarn or WarningsAsErrors.",
         helpLinkUri: HelpLinkBase + "krx005"
     );
 
@@ -438,7 +438,7 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor UnusedExclusion = new(
         "KRX036",
         "An exclusion has no effect",
-        "[assembly: {0}(typeof({1}))] has no effect, because {2}",
+        "[assembly: {0}({1})] has no effect, because {2}",
         Category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
@@ -471,7 +471,7 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor ExcludedRequestHandler = new(
         "KRX039",
         "ExcludeHandler names a request handler",
-        "[assembly: ExcludeHandler(typeof({0}))] names a {1} handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
+        "[assembly: ExcludeHandler({0})] names a {1} handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events",
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,

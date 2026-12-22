@@ -30,9 +30,9 @@ internal static class ReferenceScan
     ///     referenced-host flag is gone (a host is an MSBuild property, not an assembly attribute). 4: a handler records the static container
     ///     of a generated <c>Invoker</c> (owner decision 70, OQ-100). 5: internal handler classes are kept (a host reaches them through
     ///     unsafe accessors). 6: a handler records the constructor its manifest lists (<c>KeryxHandler.Services</c>) and
-    ///     <c>KeryxHandler.Instance</c> (manifest format 2).
+    ///     <c>KeryxHandler.Instance</c> (manifest format 2). 7: a referenced host's <c>[assembly: ExcludeHandler]</c>s.
     /// </remarks>
-    public const int ProjectionDataVersion = 6;
+    public const int ProjectionDataVersion = 7;
 
     /// <summary>The newest <c>KeryxManifest.FormatVersion</c> this Keryx reads (ADR 0001, Versioning). A newer one is KRX032.</summary>
     public const int CurrentFormatVersion = 2;
@@ -128,7 +128,8 @@ internal static class ReferenceScan
     public static Dictionary<string, IAssemblySymbol> ReferencedAssemblies(Compilation compilation) => ScanAssemblies.ByName(ScanAssemblies.Get(compilation));
 
     /// <summary>
-    ///     Reads one assembly's manifest: <c>[assembly: KeryxManifest]</c>, its <c>[assembly: Behavior]</c>s, and the arguments of the
+    ///     Reads one assembly's manifest: <c>[assembly: KeryxManifest]</c>, its <c>[assembly: Behavior]</c>s, a host's
+    ///     <c>[assembly: ExcludeHandler]</c>s, and the arguments of the
     ///     <c>[KeryxHandler]</c> on each scanned handler class, plus the scanned global behaviors and message types. Only types the host can
     ///     reference are kept.
     /// </summary>
@@ -195,7 +196,8 @@ internal static class ReferenceScan
             handlers.ToImmutable(),
             globals.ToImmutable(),
             messages.ToImmutable(),
-            assemblyBehaviors.ToImmutable()
+            assemblyBehaviors.ToImmutable(),
+            HandlerExclusions.OfReferencedHost(assembly, symbols).ToImmutableArray()
         );
     }
 

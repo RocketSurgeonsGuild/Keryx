@@ -405,6 +405,220 @@ public class ReceivedEventTests : HostTest
     }
 
     [Test]
+    [Arguments("internal static partial class OnLaunched { private static Outcome Handle(Received<Rockets.RocketLaunched> received) => new(\"library\"); }", "Crews.OnLaunched")]
+    [Arguments("internal sealed partial class OnLaunched(Outcome outcome) { private Outcome Handle(Received<Rockets.RocketLaunched> received) => outcome; }", "Crews.OnLaunched")]
+    [Arguments("public static partial class Launches { internal static partial class OnLaunched { private static Outcome Handle(Received<Rockets.RocketLaunched> received, Outcome outcome) => outcome; } }", "Crews.Launches+OnLaunched")]
+    public async Task An_Internal_Handler_Of_A_Library_Is_Excluded_By_Name(string handler, string name, CancellationToken cancellationToken)
+    {
+        var events = await CompileLibraryAsync("Rockets", Events, cancellationToken, kind: LibraryKind.Plain);
+        var library = await CompileLibraryAsync(
+            "Crews",
+            "using Keryx; namespace Crews; public sealed record Outcome(string Text); " + handler,
+            cancellationToken,
+            references: [events]
+        );
+        const string own = """
+            public static partial class Own { private static Crews.Outcome Handle(Received<Rockets.RocketLaunched> received) => new("host"); }
+            public static class Caller { public static async Task<string> Run(ISender sender) => ( await sender.Send(new Received<Rockets.RocketLaunched, Crews.Outcome>(new("r"))) ).Text; }
+            """;
+
+        // The host cannot name the class in a typeof, so without the name it could not choose its own handler.
+        await Assert.That(Problems(await GenerateAsync(own, [events, library], cancellationToken, ownLoadContext: true)).Select(static p => p[..6])).IsEquivalentTo(["KRX005"]);
+
+        var chosen = await GenerateAsync($"[assembly: ExcludeHandler(\"{name}\", \"Crews\")]" + own, [events, library], cancellationToken);
+        await Assert.That(Problems(chosen)).IsEmpty();
+        chosen.AssertCompilationWasSuccessful(DiagnosticSeverity.Warning);
+        await using var provider = BuildProvider(chosen.Assembly!);
+        await using var scope = provider.CreateAsyncScope();
+        await Assert.That(await Call<Task<string>>(chosen.Assembly!, "Caller", "Run", scope.ServiceProvider.GetRequiredService<ISender>())).IsEqualTo("host");
+    }
+
+    [Test]
+    public async Task One_Of_Two_Internal_Handlers_Of_Libraries_Is_Chosen_By_Name(CancellationToken cancellationToken)
+    {
+        var events = await CompileLibraryAsync("Rockets", Events, cancellationToken, kind: LibraryKind.Plain);
+        var first = await CompileLibraryAsync("First", InternalLaunches("First", 1), cancellationToken, references: [events]);
+        var second = await CompileLibraryAsync("Second", InternalLaunches("Second", 2), cancellationToken, references: [events]);
+        const string caller = "public static class Caller { public static async Task<int> Run(ISender sender) => await sender.Send(new Received<Rockets.RocketLaunched, int>(new(\"r\"))); }";
+
+        var both = await GenerateAsync(caller, [events, first, second], cancellationToken, ownLoadContext: true);
+        await Assert.That(Problems(both))
+                    .IsEquivalentTo(["KRX005: Request type 'Received<RocketLaunched>' has more than one handler in this host: 'OnLaunched.Handle' in 'First', 'OnLaunched.Handle' in 'Second'"]);
+
+        var chosen = await GenerateAsync("[assembly: ExcludeHandler(\"First.OnLaunched\", \"First\")]" + caller, [events, first, second], cancellationToken);
+        await Assert.That(Problems(chosen)).IsEmpty();
+        await using var provider = BuildProvider(chosen.Assembly!);
+        await using var scope = provider.CreateAsyncScope();
+        await Assert.That(await Call<Task<int>>(chosen.Assembly!, "Caller", "Run", scope.ServiceProvider.GetRequiredService<ISender>())).IsEqualTo(2);
+
+        // With neither, the send has no handler.
+        var neither = await GenerateAsync(
+            "[assembly: ExcludeHandler(\"First.OnLaunched\", \"First\")] [assembly: ExcludeHandler(\"Second.OnLaunched\", \"Second\")]" + caller,
+            [events, first, second],
+            cancellationToken,
+            ownLoadContext: true
+        );
+        await Assert.That(Problems(neither)).IsEquivalentTo(["KRX030: Request type 'Received<RocketLaunched, int>' has no handler in this host"]);
+    }
+
+    [Test]
+    [Arguments("\"Missions.Nothing\", \"Missions\"", "KRX036: [assembly: ExcludeHandler(\"Missions.Nothing\", \"Missions\")] has no effect, because 'Missions.Nothing' is not part of any pipeline in this host")]
+    [Arguments("\"Missions.OnLaunched\", \"Elsewhere\"", "KRX036: [assembly: ExcludeHandler(\"Missions.OnLaunched\", \"Elsewhere\")] has no effect, because 'Missions.OnLaunched' is not part of any pipeline in this host")]
+    [Arguments("\"Missions.StatusHandler\", \"Missions\"", "KRX039: [assembly: ExcludeHandler(\"Missions.StatusHandler\", \"Missions\")] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events")]
+    [Arguments("\"PingHandler\", \"TestProject\"", "KRX039: [assembly: ExcludeHandler(\"PingHandler\", \"TestProject\")] names a request handler, which a host cannot exclude; ExcludeHandler names only handlers of notifications and received events")]
+    public async Task KRX036_And_KRX039_Cover_A_Handler_Excluded_By_Name(string arguments, string expected, CancellationToken cancellationToken)
+    {
+        var result = await GenerateAsync(
+            $"[assembly: ExcludeHandler({arguments})] public sealed record Ping : IRequest<int>; public static partial class PingHandler {{ private static int Handle(Ping request) => 1; }}",
+            await CompileLibrariesAsync(cancellationToken),
+            cancellationToken
+        );
+
+        await Assert.That(Problems(result)).IsEquivalentTo([expected]);
+    }
+
+    [Test]
+    [Arguments("ExcludeHandler(typeof(Missions.OnLaunched))")]
+    [Arguments("ExcludeHandler(\"Missions.OnLaunched\", \"Missions\")")]
+    public async Task A_Test_Host_Leaves_Out_The_Handlers_Its_App_Excludes(string exclusion, CancellationToken cancellationToken)
+    {
+        var libraries = await CompileLibrariesAsync(cancellationToken);
+        const string caller = "public static class Caller { public static async Task<string> Run(ISender sender) => ( await sender.Send(new Received<Rockets.RocketLaunched, Missions.Outcome>(new(\"r\"))) ).ToString()!; }";
+
+        // The app's public handler is the one the test host runs, with nothing to repeat.
+        var app = await CompileLibraryAsync("App", App("public"), cancellationToken, references: libraries, kind: LibraryKind.Host);
+        var test = await GenerateAsync(caller, [.. libraries, app], cancellationToken);
+        await Assert.That(Problems(test)).IsEmpty();
+        test.AssertCompilationWasSuccessful(DiagnosticSeverity.Error);
+        await using var provider = BuildProvider(test.Assembly!, services => services.AddScoped(libraries[1].Assembly!.GetType("Missions.Log", throwOnError: true)!));
+        await using var scope = provider.CreateAsyncScope();
+        await Assert.That(await Call<Task<string>>(test.Assembly!, "Caller", "Run", scope.ServiceProvider.GetRequiredService<ISender>())).IsEqualTo("Handled { Text = app }");
+
+        // An internal one is not in the app's manifest. The test host says so, instead of running the handler the app excluded.
+        var hidden = await CompileLibraryAsync("Hidden", App("internal"), cancellationToken, references: libraries, kind: LibraryKind.Host);
+        await Assert.That(Problems(await GenerateAsync(caller, [.. libraries, hidden], cancellationToken, ownLoadContext: true)))
+                    .IsEquivalentTo(["KRX030: Request type 'Received<RocketLaunched, Outcome>' has no handler in this host"]);
+
+        // Repeating the app's exclusion is not KRX036.
+        var repeated = await GenerateAsync($"[assembly: {exclusion}]" + caller, [.. libraries, app], cancellationToken, ownLoadContext: true);
+        await Assert.That(Problems(repeated)).IsEmpty();
+
+        string App(string accessibility) =>
+            $"using Keryx; [assembly: {exclusion}] namespace App; {accessibility} static partial class Own {{ private static Missions.Outcome Handle(Received<Rockets.RocketLaunched> received) => new Missions.Handled(\"app\"); }}";
+    }
+
+    [Test]
+    public async Task A_Library_Excludes_Nothing(CancellationToken cancellationToken)
+    {
+        // KRX043 in the library: only a host chooses.
+        var libraries = await CompileLibrariesAsync(cancellationToken);
+        var library = await CompileLibraryAsync("Other", "[assembly: Keryx.ExcludeHandler(typeof(Missions.OnLaunched))]", cancellationToken, references: libraries);
+
+        var result = await GenerateAsync("", [.. libraries, library], cancellationToken);
+
+        await Assert.That(TestSources.HostSource(result, HostEmitter.MediatorHintName)).Contains("Send(global::Keryx.Received<global::Rockets.RocketLaunched, global::Missions.Outcome> request");
+    }
+
+    [Test]
+    [Arguments("(int A, int B)", "(int C, int D)", "Received<(int A, int B)>")]
+    [Arguments("List<dynamic>", "List<object>", "Received<List<dynamic>>")]
+    [Arguments("List<string?>", "List<string>", "Received<List<string>>")]
+    public async Task KRX005_Two_Spellings_Of_One_Event_Type(string first, string second, string request, CancellationToken cancellationToken)
+    {
+        // One type at run time, so one event: the host dispatches neither handler, and says why.
+        var result = await GenerateAsync(
+            $"public static partial class First {{ private static int Handle(Received<{first}> received) => 1; }} public static partial class Second {{ private static int Handle(Received<{second}> received) => 2; }}",
+            [],
+            cancellationToken
+        );
+
+        await Assert.That(Problems(result).Distinct()).IsEquivalentTo([$"KRX005: Request type '{request}' has more than one handler in this assembly: 'First.Handle', 'Second.Handle'"]);
+        await Assert.That(TestSources.HostSource(result, HostEmitter.MediatorHintName)).DoesNotContain("Received<");
+    }
+
+    [Test]
+    [Arguments("(int A, int B)", "(int, int)", "new((1, 2))")]
+    [Arguments("List<dynamic>", "List<object>", "new([1, 2])")]
+    public async Task A_Sender_May_Spell_The_Event_Type_Differently(string handled, string sent, string value, CancellationToken cancellationToken)
+    {
+        var result = await GenerateAsync(
+            $$"""
+              public static partial class OnEvent { private static {{handled}} Handle(Received<{{handled}}> received) => received.Event; }
+              public static class Caller
+              {
+                  public static async Task<string> Run(ISender sender)
+                  {
+                      Received<{{sent}}, {{sent}}> received = {{value}};
+                      return ReferenceEquals(await sender.Send(received), received.Event) || Equals(await sender.Send(received), received.Event) ? "handled" : "";
+                  }
+              }
+              """,
+            [],
+            cancellationToken
+        );
+
+        await Assert.That(Problems(result)).IsEmpty();
+        result.AssertCompilationWasSuccessful(DiagnosticSeverity.Error);
+        await using var provider = BuildProvider(result.Assembly!);
+        await using var scope = provider.CreateAsyncScope();
+        await Assert.That(await Call<Task<string>>(result.Assembly!, "Caller", "Run", scope.ServiceProvider.GetRequiredService<ISender>())).IsEqualTo("handled");
+    }
+
+    [Test]
+    public async Task A_Behavior_For_All_Received_Events_Reads_The_Event(CancellationToken cancellationToken)
+    {
+        var host = await CompileHostAsync(
+            """
+            namespace Sample;
+
+            [RequestBehavior]
+            [GlobalBehavior]
+            public static class Seen
+            {
+                public static ValueTask<TResponse> Handle<TRequest, TResponse, TNext>(TRequest request, TNext next, List<object> seen, CancellationToken cancellationToken)
+                    where TRequest : IRequest<TResponse>, IReceived
+                    where TNext : struct, INext<TResponse>
+                {
+                    seen.Add(request.Event);
+                    return next.InvokeAsync(cancellationToken);
+                }
+            }
+
+            public static partial class OnLanded { private static int Handle(Received<Rockets.RocketLanded> received) => 1; }
+            public static partial class OnFuelLow { private static int Handle(Received<Rockets.FuelLow> received) => 1; }
+
+            public static class Probe
+            {
+                public static async Task<int> Run(ISender sender) =>
+                    await sender.Send(new Received<Rockets.RocketLanded, int>(new("r1"))) + await sender.Send(new Received<Rockets.FuelLow, int>(new(7)));
+            }
+            """,
+            cancellationToken,
+            await CompileLibraryAsync("Rockets", Events, cancellationToken, kind: LibraryKind.Plain)
+        );
+        var seen = new List<object>();
+
+        await using var provider = BuildProvider(host, services => services.AddSingleton(seen));
+        await using var scope = provider.CreateAsyncScope();
+        await Call<Task<int>>(host, "Sample.Probe", "Run", scope.ServiceProvider.GetRequiredService<ISender>());
+
+        await Assert.That(seen.Select(static e => e.ToString()!)).IsEquivalentTo(["RocketLanded { Id = r1 }", "FuelLow { Percent = 7 }"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Only_Keryx_Implements_IReceived(CancellationToken cancellationToken)
+    {
+        // A behavior limited to received events would otherwise match an application's request too.
+        var result = await GenerateAsync(
+            "public sealed record Fake : IReceived, IRequest<int> { public object Event => this; } public static partial class OnFake { private static int Handle(Fake request) => 1; }",
+            [],
+            cancellationToken
+        );
+
+        await Assert.That(result.FinalDiagnostics.Where(static d => d.Severity == DiagnosticSeverity.Error).Select(static d => d.Id)).IsEquivalentTo(["CS0535"]);
+    }
+
+    [Test]
     public async Task KRX036_Excluding_The_Hosts_Own_Handler_Has_No_Effect(CancellationToken cancellationToken)
     {
         var result = await GenerateAsync(
@@ -615,6 +829,10 @@ public class ReceivedEventTests : HostTest
         }
         """;
 
+    /// <summary>A library whose handler of <c>RocketLaunched</c> is internal, the accessibility the ADR recommends.</summary>
+    private static string InternalLaunches(string name, int response) =>
+        $"using Keryx; namespace {name}; internal static partial class OnLaunched {{ private static int Handle(Received<Rockets.RocketLaunched> received) => {response}; }}";
+
     /// <summary>The events and the handler library, compiled.</summary>
     private async Task<GeneratorTestResults[]> CompileLibrariesAsync(CancellationToken cancellationToken)
     {
@@ -624,6 +842,8 @@ public class ReceivedEventTests : HostTest
 
     private async Task<GeneratorTestResults> GenerateAsync(string host, GeneratorTestResults[] libraries, CancellationToken cancellationToken, bool ownLoadContext = false) =>
         await Analyzed(( ownLoadContext ? HostBuilder.WithAssemblyLoadContext(NewLoadContext()) : HostBuilder ).AddCompilationReferences(libraries))
+             // An event type may name 'dynamic'.
+             .AddReferences(typeof(System.Runtime.CompilerServices.DynamicAttribute).Assembly)
              .AddSources(Usings + host)
              .Build()
              .GenerateAsync(cancellationToken);

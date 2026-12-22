@@ -11,8 +11,11 @@ Keryx.ExcludeBehaviorAttribute
 Keryx.ExcludeBehaviorAttribute.BehaviorType.get -> System.Type!
 Keryx.ExcludeBehaviorAttribute.ExcludeBehaviorAttribute(System.Type! behaviorType) -> void
 Keryx.ExcludeHandlerAttribute
+Keryx.ExcludeHandlerAttribute.AssemblyName.get -> string?
+Keryx.ExcludeHandlerAttribute.ExcludeHandlerAttribute(string! handlerTypeName, string! assemblyName) -> void
 Keryx.ExcludeHandlerAttribute.ExcludeHandlerAttribute(System.Type! handlerType) -> void
-Keryx.ExcludeHandlerAttribute.HandlerType.get -> System.Type!
+Keryx.ExcludeHandlerAttribute.HandlerType.get -> System.Type?
+Keryx.ExcludeHandlerAttribute.HandlerTypeName.get -> string?
 Keryx.GlobalBehaviorAttribute
 Keryx.GlobalBehaviorAttribute.GlobalBehaviorAttribute() -> void
 Keryx.HandlerOrderAttribute
@@ -53,6 +56,7 @@ Keryx.Internal.KeryxManifestAttribute.KeryxManifestAttribute() -> void
 Keryx.IPublisher
 Keryx.IPublisher.Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Keryx.IReceived
+Keryx.IReceived.Event.get -> object!
 Keryx.IRequest
 Keryx.IRequest<TResponse>
 Keryx.ISender

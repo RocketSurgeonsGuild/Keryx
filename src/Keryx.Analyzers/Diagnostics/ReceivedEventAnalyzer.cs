@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Keryx.Analyzers.Handlers;
+using Keryx.Analyzers.Hosts;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -15,7 +16,6 @@ namespace Keryx.Analyzers.Diagnostics;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ReceivedEventAnalyzer : DiagnosticAnalyzer
 {
-    private const string MediatorName = "KeryxMediator";
     private const string SendName = "Send";
 
     /// <inheritdoc />
@@ -65,7 +65,7 @@ public sealed class ReceivedEventAnalyzer : DiagnosticAnalyzer
         if (value.Type is not { } type
          || !KeryxSymbols.Is(type, symbols.ReceivedOfResponse)
          || MessageType.Classify(type, symbols) is not { IsReceived: true, IsUnsupportedShape: false } request
-         || Hosts.HostComposer.FirstError(type) is not null
+         || HostComposer.FirstError(type) is not null
          || composed.Value.Contains(MessageType.Identity(type))
          || IsHandledWithAnError(request, symbols, context.CancellationToken))
         {
@@ -83,7 +83,7 @@ public sealed class ReceivedEventAnalyzer : DiagnosticAnalyzer
 
     /// <summary>The mediator the host generator wrote into the compilation.</summary>
     private static INamedTypeSymbol? Mediator(KeryxSymbols symbols, INamedTypeSymbol sender, CancellationToken cancellationToken) =>
-        symbols.Compilation.GetSymbolsWithName(MediatorName, SymbolFilter.Type, cancellationToken)
+        symbols.Compilation.GetSymbolsWithName(HandlerExclusions.MediatorName, SymbolFilter.Type, cancellationToken)
                .OfType<INamedTypeSymbol>()
                .FirstOrDefault(t => t.AllInterfaces.Contains(sender, SymbolEqualityComparer.Default));
 
@@ -116,12 +116,13 @@ public sealed class ReceivedEventAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        var excluded = new HashSet<ISymbol?>(
-            symbols.Compilation.Assembly.GetAttributes()
-                   .Where(a => KeryxSymbols.IsAttribute(a, symbols.ExcludeHandlerAttribute))
-                   .Select(static a => a.ConstructorArguments is [{ Value: ITypeSymbol type }] ? type : null),
-            SymbolEqualityComparer.Default
-        );
+        // The handlers this host excludes, and those a referenced host does.
+        var excluded = new HashSet<KeryxTypeReference>(HandlerExclusions.Of(symbols.Compilation, symbols).Select(static e => e.Class));
+        foreach (var assembly in symbols.Compilation.SourceModule.ReferencedAssemblySymbols)
+        {
+            excluded.UnionWith(HandlerExclusions.OfReferencedHost(assembly, symbols));
+        }
+
         foreach (var assembly in symbols.Compilation.SourceModule.ReferencedAssemblySymbols)
         {
             if (assembly.GetAttributes().Any(a => KeryxSymbols.IsAttribute(a, symbols.KeryxManifestAttribute)) && Handles(assembly.GlobalNamespace))
@@ -145,8 +146,8 @@ public sealed class ReceivedEventAnalyzer : DiagnosticAnalyzer
                 if (nested is INamedTypeSymbol type
                  && type.GetAttributes().FirstOrDefault(a => KeryxSymbols.IsAttribute(a, symbols.KeryxHandlerAttribute)) is { ConstructorArguments: [{ Value: ITypeSymbol target }, ..] }
                  && MessageType.Identity(target) == MessageType.Identity(request.Type)
-                 && !excluded.Contains(type)
-                 && !( HandlerAnalysis.IsStaticContainerInvoker(type) && excluded.Contains(type.ContainingType) ))
+                 && !excluded.Contains(ReferenceScan.Reference(type))
+                 && !( HandlerAnalysis.IsStaticContainerInvoker(type) && excluded.Contains(ReferenceScan.Reference(type.ContainingType)) ))
                 {
                     return true;
                 }

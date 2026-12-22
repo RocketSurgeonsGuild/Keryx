@@ -235,7 +235,7 @@ public sealed class HostGenerator : IIncrementalGenerator
                     new(
                         Descriptors.UnusedExclusion,
                         exclusion.Location,
-                        ImmutableArray.Create("ExcludeBehavior", exclusion.Display, Descriptors.NotPartOfAnyPipeline(exclusion.Display))
+                        ImmutableArray.Create("ExcludeBehavior", exclusion.Arguments, Descriptors.NotPartOfAnyPipeline(exclusion.Display))
                     )
                 );
             }

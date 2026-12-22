@@ -253,7 +253,12 @@ internal sealed record GlobalBehaviorModel(string Name, BehaviorKind Kind, strin
 /// <param name="Operand">The excluded type's <c>typeof</c> operand, as <see cref="HostHandlerModel.UsedExclusions" /> lists it.</param>
 /// <param name="Display">The excluded type's display name.</param>
 /// <param name="Location">The attribute.</param>
-internal sealed record ExclusionModel(string Operand, string Display, LocationInfo? Location);
+/// <param name="Name">The attribute's arguments, for a handler class excluded by name; otherwise <see langword="null" />.</param>
+internal sealed record ExclusionModel(string Operand, string Display, LocationInfo? Location, string? Name = null)
+{
+    /// <summary>The attribute's arguments, for messages.</summary>
+    public string Arguments => Name ?? $"typeof({Display})";
+}
 
 /// <summary>
 ///     One injected parameter of a handler's generated constructor or of a behavior method, resolved by a pipeline context (ADR 0001,

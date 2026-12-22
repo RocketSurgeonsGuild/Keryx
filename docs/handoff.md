@@ -242,8 +242,8 @@ every public member.
   not inlined, and a delegate bound to a pipeline context is allocated per scope. `GlobalBehavior`, `BehaviorOrder`, `RunsAfter` and
   `RunsBefore` target classes and methods; `RunsAfter`/`RunsBefore` have only the `typeof` form (a static class cannot be a type
   argument).
-- **Host attributes.** `ExcludeBehavior` and `ExcludeHandler` (notification handlers only; a request or stream request handler is KRX039,
-  owner decision 23, Phase 7). There is no `KeryxContracts` or `ExternallyHandled`
+- **Host attributes.** `ExcludeBehavior` and `ExcludeHandler` (handlers of notifications and received events only, by type or, for an
+  internal class, by name and assembly (OQ-117); a request or stream request handler is KRX039, owner decision 23, Phase 7). There is no `KeryxContracts` or `ExternallyHandled`
   (removed in the second rework, 2026-11-26; see `docs/future-requirements.md`), and no `KeryxHost` attribute: a host is the `KeryxHost`
   MSBuild property (Phase 3).
 - **Package.** `Keryx.csproj` references `Microsoft.Extensions.DependencyInjection.Abstractions` per TFM (10.0.x for `net10.0`, 11.0.x

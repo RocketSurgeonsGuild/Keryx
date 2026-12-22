@@ -1,2 +1,3 @@
 #nullable enable
+Keryx.IReceived.ImplementedByKeryxOnly() -> void
 Keryx.Received<TEvent>.Received(TEvent event) -> void

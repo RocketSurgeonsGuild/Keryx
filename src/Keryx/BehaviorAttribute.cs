@@ -106,17 +106,56 @@ public sealed class ExcludeBehaviorAttribute(Type behaviorType) : Attribute
 ///     replace it in a test host.
 /// </summary>
 /// <remarks>
-///     Only handlers that may be in any assembly can be excluded, those of notifications and of received events
-///     (<see cref="Received{TEvent}" />): any other request or stream request handler is KRX039 and stays in the host (a test swaps what it
-///     does through the services it injects). A type that is not part of any pipeline is KRX036. Outside a host the attribute has no effect
-///     and is KRX043.
+///     <para>
+///         A handler class the host can name is excluded by its type, and one that is <see langword="internal" /> to its library by its name:
+///         <c>[assembly: ExcludeHandler("Orders.OnPaymentReceived", "Orders")]</c>.
+///     </para>
+///     <para>
+///         Only handlers that may be in any assembly can be excluded, those of notifications and of received events
+///         (<see cref="Received{TEvent}" />): any other request or stream request handler is KRX039 and stays in the host (a test swaps what
+///         it does through the services it injects). A type that is not part of any pipeline is KRX036. Outside a host the attribute has no
+///         effect and is KRX043.
+///     </para>
+///     <para>
+///         A host that references this one (a test project, typically) leaves out the same handlers of received events, so it does not run a
+///         handler this host chose against. It repeats the attribute for a notification handler.
+///     </para>
 /// </remarks>
-/// <param name="handlerType">The handler class to ignore.</param>
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
-public sealed class ExcludeHandlerAttribute(Type handlerType) : Attribute
+public sealed class ExcludeHandlerAttribute : Attribute
 {
     /// <summary>
-    ///     The handler class to ignore.
+    ///     Ignores a handler class the host can name.
     /// </summary>
-    public Type HandlerType { get; } = handlerType;
+    /// <param name="handlerType">The handler class to ignore.</param>
+    public ExcludeHandlerAttribute(Type handlerType) => HandlerType = handlerType;
+
+    /// <summary>
+    ///     Ignores a handler class by name, for one that is <see langword="internal" /> to its library.
+    /// </summary>
+    /// <param name="handlerTypeName">
+    ///     The full metadata name of the handler class to ignore, with <c>+</c> before a nested class: <c>Orders.OnPaymentReceived</c>,
+    ///     <c>Orders.Payments+OnReceived</c>.
+    /// </param>
+    /// <param name="assemblyName">The simple name of the assembly that declares it.</param>
+    public ExcludeHandlerAttribute(string handlerTypeName, string assemblyName)
+    {
+        HandlerTypeName = handlerTypeName;
+        AssemblyName = assemblyName;
+    }
+
+    /// <summary>
+    ///     The handler class to ignore; <see langword="null" /> when it is named by <see cref="HandlerTypeName" />.
+    /// </summary>
+    public Type? HandlerType { get; }
+
+    /// <summary>
+    ///     The full metadata name of the handler class to ignore, when it is excluded by name.
+    /// </summary>
+    public string? HandlerTypeName { get; }
+
+    /// <summary>
+    ///     The simple name of the assembly that declares <see cref="HandlerTypeName" />.
+    /// </summary>
+    public string? AssemblyName { get; }
 }

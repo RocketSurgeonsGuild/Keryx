@@ -23,7 +23,10 @@
     public sealed class ExcludeHandlerAttribute : System.Attribute
     {
         public ExcludeHandlerAttribute(System.Type handlerType) { }
-        public System.Type HandlerType { get; }
+        public ExcludeHandlerAttribute(string handlerTypeName, string assemblyName) { }
+        public string? AssemblyName { get; }
+        public System.Type? HandlerType { get; }
+        public string? HandlerTypeName { get; }
     }
     [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
     public sealed class GlobalBehaviorAttribute : System.Attribute
@@ -51,7 +54,10 @@
         System.Threading.Tasks.ValueTask Publish<TNotification>(TNotification notification, System.Threading.CancellationToken cancellationToken = default)
             where TNotification : Keryx.INotification;
     }
-    public interface IReceived { }
+    public interface IReceived
+    {
+        object Event { get; }
+    }
     public interface IRequest { }
     public interface IRequest<TResponse> { }
     public interface ISender

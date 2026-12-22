@@ -241,7 +241,7 @@ Outcome outcome = await sender.Send(new Received<RocketLaunched, Outcome>(launch
 ```
 
 It is a request like any other from there: the same pipeline, typed `Send` overload and behaviors. A behavior limits itself to received
-events with `IReceived`, or to one event with `Received<TEvent>`:
+events with `IReceived`, whose `Event` is the event as an `object`, or to one event with `Received<TEvent>`:
 
 ```csharp
 [RequestBehavior]
@@ -256,7 +256,10 @@ public static class Inbox
 ```
 
 - An event has **one handler** in the application, whatever it responds with. Two are [KRX005](#krx005), also when they are in two libraries
-  or in a library and the host; the host then dispatches none of them, and `[assembly: ExcludeHandler(typeof(TheOther))]` picks one.
+  or in a library and the host; the host then dispatches none of them, and `[assembly: ExcludeHandler(typeof(TheOther))]` picks one. A
+  library's `internal` handler class is excluded by name: `[assembly: ExcludeHandler("Orders.OnRocketLaunched", "Orders")]`.
+- A test host that references your app leaves out the handlers of received events the app excludes. If the app's own handler is `internal`
+  it is not in the app's manifest, so the event has no handler there; make it `public`, or let the test handle the event.
 - An event the host sends with **no handler** of that event and response is [KRX030](#krx030), on the call. A library cannot know what its
   hosts handle, and a sender that is generic in the event is not checked: those throw `KeryxHandlerNotFoundException`.
 - The handler has a response ([KRX002](#krx002)). In a library, the event and the response are public ([KRX016](#krx016)).
@@ -303,8 +306,9 @@ services.AddSingleton<IOrderRepository, FakeOrderRepository>();
 
 A request handler cannot be excluded or replaced: it lives in its request's assembly, a host's handler of a referenced request is
 [KRX023](#krx023), and `ExcludeHandler` naming one is [KRX039](#krx039). A **notification handler** or the handler of a
-[received event](#received-events) can be dropped with `[assembly: ExcludeHandler(typeof(TheHandler))]`, and the test host may handle the
-notification or the event with its own.
+[received event](#received-events) can be dropped with `[assembly: ExcludeHandler(typeof(TheHandler))]` (by name when the class is
+`internal`), and the test host may handle the notification or the event with its own. The handlers of received events the app excludes are
+left out of the test host too.
 
 ## Behaviors
 
@@ -699,7 +703,8 @@ the same way: it holds the handler as `object` and constructs and calls it throu
   against and the member is gone, that use throws `MissingMethodException`.
 - A library that gives the host `[InternalsVisibleTo]` gets no accessors: the host constructs and calls its handlers directly.
 - `[assembly: ExcludeHandler(typeof(X))]` names a referenced static container by the container; its `Invoker` is internal, so only a
-  host the library names in `[InternalsVisibleTo]` can name it.
+  host the library names in `[InternalsVisibleTo]` can name it. An internal handler class or container is excluded by its metadata name
+  and assembly: `[assembly: ExcludeHandler("Orders.CreateOrder+Audit", "Orders")]`.
 - A library built with a Keryx that wrote manifest format 1 (public generated members, no constructor in the manifest) is still read:
   the host calls its public handler classes directly and its internal ones through accessors.
 

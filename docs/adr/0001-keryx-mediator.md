@@ -237,7 +237,8 @@ outside the process to its one handler, which may live in the host or in any lib
 the event does not reference Keryx. This reverses, for that type only, the "generic request types" non-goal and the rule that a request is
 handled in its own assembly; every other generic request is still KRX012 and every other request handled elsewhere is still KRX023. The host
 reports two handlers of one event across its assemblies (KRX005) and an event it sends without a handler (KRX030), and `ExcludeHandler` may
-name such a handler (Received events; open-questions OQ-113 to OQ-116).
+name such a handler, or any handler class that is internal to its library, by its metadata name (Received events; open-questions OQ-113 to
+OQ-117).
 The replaced designs are listed under Alternatives considered. This replaces the draft "Source-generated mediator library" ADR (working
 title "Mediator"). Every placeholder name is replaced with the Keryx name, and every open question in the draft is answered below.
 
@@ -453,7 +454,10 @@ of it. Its type is declared by another service's contracts, which do not referen
 its handler cannot live in its assembly. Keryx wraps it in the one generic request it supports (Keryx issue 60):
 
 ```csharp
-public interface IReceived;                                        // marker, for behavior constraints
+public interface IReceived                                         // for behavior constraints; only Keryx implements it
+{
+    object Event { get; }
+}
 
 public abstract class Received<TEvent> : IReceived                 // what the handler takes
     where TEvent : notnull
@@ -492,15 +496,21 @@ Outcome outcome = await sender.Send(new Received<RocketLaunched, Outcome>(launch
   their response. Two in one assembly are KRX005 from the analyzer. Two in the host's composed set (the host and a library, or two
   libraries) are KRX005 from the host, which names every handler and its assembly, at the host's own handler if it has one; the host
   dispatches none of them. `[assembly: ExcludeHandler(typeof(X))]` chooses: it may name a referenced handler of a received event, as it may
-  name a notification handler, and unlike any other request handler (KRX039).
+  name a notification handler, and unlike any other request handler (KRX039). A handler class that is internal to its library, the default
+  to write, has no `typeof` in the host and is excluded by name, `[assembly: ExcludeHandler("Orders.OnPaid", "Orders")]`. Two events are the
+  same when their types are at run time: tuple element names, `dynamic` for `object` and nullable annotations make no other event.
+- **A host that references a host** leaves out the handlers of received events the referenced host excludes (OQ-117). Otherwise a test host
+  would run the library handler its app replaced whenever the app's own handler is internal, since that one is not in the app's manifest.
+  Now the event has no handler there (KRX030 on a send).
 - **No handler.** There is no declaration to report and a library cannot know its hosts, so the host reports KRX030 where it sends
   `Received<TEvent, TResponse>` through `ISender` (or `IMediator`, or its own mediator type) with no composed handler of that event and
   response. The check is an analyzer that compares the static type of the argument with the typed overloads of the generated mediator, so it
   also sees a sender another generator wrote. It does not see a library's sends, a request held as `IRequest<T>` or a sender that is generic
   in the event or the response; those throw `KeryxHandlerNotFoundException` when they are sent.
 - **Behaviors** apply as to any request: global and assembly behaviors match through their constraints, and `[Behavior]` attaches to the
-  handler method. `IReceived` limits an open behavior to received events (`where TRequest : IRequest<TResponse>, IReceived`), and
-  `Received<TEvent>` limits it to one event. A behavior limited so never fits a request with no response, so Keryx writes no copy of it for
+  handler method. `IReceived` limits an open behavior to received events (`where TRequest : IRequest<TResponse>, IReceived`) and gives it
+  the event as an `object` (a struct event is boxed on each read), and `Received<TEvent>` limits it to one event. `IReceived` has an
+  internal member, so no type outside Keryx implements it (CS0535) and nothing else can pass for a received event. A behavior limited so never fits a request with no response, so Keryx writes no copy of it for
   one and reports no KRX028.
 - **Dispatch is by exact type**, as for every request: `Received<TEvent, TResponse>` is sealed, and a sender names the event's own type, not
   a base type of it.
@@ -2158,7 +2168,9 @@ disposable class in the first two groups is still KRX034, as today.
   KRX036. A referenced static container's handler is named by the container or by its generated `Invoker`, whose name the manifest carries;
   either removes it, and neither is KRX036, also when both name it (open-questions OQ-100). The exclusion is matched against the manifest's
   name of the handler class (assembly and metadata name, or the container's for an `Invoker`) before anything else of the entry is resolved,
-  so an excluded handler whose types the host cannot resolve reports no KRX034, and the exclusion counts as used (no KRX036).
+  so an excluded handler whose types the host cannot resolve reports no KRX034, and the exclusion counts as used (no KRX036). A handler
+  class the host cannot name in C#, because it is internal to its library, is excluded by that metadata name and assembly:
+  `[assembly: ExcludeHandler("Orders.Payments+OnPaid", "Orders")]`. KRX036 and KRX039 cover a name as they cover a type.
 - `ExcludeHandler` never names a request or stream request handler (open-questions-v1 OQ-59): naming one, referenced or the host's own, is
   error KRX039, and the handler stays in the host. Each attribute that names it gets KRX039 (a static container's handler named by both the
   container and its `Invoker` gets two; open-questions OQ-105). A request's one handler lives in its request's assembly, and a host's
@@ -2167,7 +2179,8 @@ disposable class in the first two groups is still KRX034, as today.
   from (with Microsoft's container the last registration of a service wins), so the handler's pipeline context resolves the test's. A test
   host that cannot resolve a referenced request handler's types references the assembly that declares them, as the application does. The
   handler of a received event is not tied to an assembly, so `ExcludeHandler` removes a referenced one like a notification handler's, and the
-  host or another library may handle the event instead (Received events).
+  host or another library may handle the event instead (Received events). A host that references this one leaves the same handlers of
+  received events out; it repeats the exclusion of a notification handler.
 - The host does not check that a request has one handler across assemblies (open-questions-v1 OQ-60). Since KRX023 a request's handler lives
   in the request's assembly, so generated manifests cannot make two assemblies handle one request and the host check (KRX005 across
   assemblies) was removed; KRX005 is the analyzer's rule within one assembly. A received event is the exception: any assembly may handle it,
@@ -2205,18 +2218,18 @@ disposable class in the first two groups is still KRX034, as today.
 
 ## Attribute reference
 
-| Attribute                                                         | Targets                                                                             | Purpose                                                                                                                                                                                                                                      |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[RequestBehavior]`, `[StreamBehavior]`, `[NotificationBehavior]` | class (static behavior class)                                                       | Behavior kind: the class declares one behavior method of each kind it carries. Shape errors are KRX019.                                                                                                                                      |
-| `[Behavior(Type)]`                                                | method (request or stream handler), class/struct (notification), assembly; multiple | Attaches the named behavior class's behavior of the target's kind. Elsewhere, including on a notification handler method, it is KRX042.                                                                                                      |
-| `[GlobalBehavior]`                                                | class (behavior), method (behavior method)                                          | Applies the class's behaviors (on a method: that kind only) to every matching target in every host that references it. On a non-behavior it is KRX042.                                                                                       |
-| `[BehaviorOrder(Phase) { Order }]`                                | class (behavior), method (behavior method)                                          | Behavior position. On a method it overrides the class's for that kind.                                                                                                                                                                       |
-| `[RunsAfter(Type)]`, `[RunsBefore(Type)]`                         | class (behavior), method (behavior method); multiple                                | Relative order inside a (phase, order) bucket, naming a behavior class. On a method the list overrides the class's for that kind.                                                                                                            |
-| `[assembly: ExcludeBehavior(Type)]`                               | assembly; multiple                                                                  | Host removes a behavior class from all pipelines of every kind. Outside a host: no effect (KRX043).                                                                                                                                          |
-| `[assembly: ExcludeHandler(Type)]`                                | assembly; multiple                                                                  | Host ignores a referenced notification handler class (for a static container's handler, the container or its `Invoker`; open-questions OQ-100). A request or stream request handler is KRX039 and stays. Outside a host: no effect (KRX043). |
-| `[PublishStrategy(PublishStrategy)]`                              | class/struct (notification)                                                         | Sequential (default) or parallel publish.                                                                                                                                                                                                    |
-| `[HandlerOrder(int)]`                                             | method                                                                              | Notification handler order.                                                                                                                                                                                                                  |
-| `[KeryxHandler(...)]`, `[assembly: KeryxManifest]`                | generated only                                                                      | Manifest, in `Keryx.Internal`.                                                                                                                                                                                                               |
+| Attribute                                                         | Targets                                                                             | Purpose                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[RequestBehavior]`, `[StreamBehavior]`, `[NotificationBehavior]` | class (static behavior class)                                                       | Behavior kind: the class declares one behavior method of each kind it carries. Shape errors are KRX019.                                                                                                                                                                                                                       |
+| `[Behavior(Type)]`                                                | method (request or stream handler), class/struct (notification), assembly; multiple | Attaches the named behavior class's behavior of the target's kind. Elsewhere, including on a notification handler method, it is KRX042.                                                                                                                                                                                       |
+| `[GlobalBehavior]`                                                | class (behavior), method (behavior method)                                          | Applies the class's behaviors (on a method: that kind only) to every matching target in every host that references it. On a non-behavior it is KRX042.                                                                                                                                                                        |
+| `[BehaviorOrder(Phase) { Order }]`                                | class (behavior), method (behavior method)                                          | Behavior position. On a method it overrides the class's for that kind.                                                                                                                                                                                                                                                        |
+| `[RunsAfter(Type)]`, `[RunsBefore(Type)]`                         | class (behavior), method (behavior method); multiple                                | Relative order inside a (phase, order) bucket, naming a behavior class. On a method the list overrides the class's for that kind.                                                                                                                                                                                             |
+| `[assembly: ExcludeBehavior(Type)]`                               | assembly; multiple                                                                  | Host removes a behavior class from all pipelines of every kind. Outside a host: no effect (KRX043).                                                                                                                                                                                                                           |
+| `[assembly: ExcludeHandler(Type)]`, `(string, string)`            | assembly; multiple                                                                  | Host ignores a referenced handler class of a notification or a received event, named by its type or by its metadata name and assembly (for a static container's handler, the container or its `Invoker`; open-questions OQ-100). A request or stream request handler is KRX039 and stays. Outside a host: no effect (KRX043). |
+| `[PublishStrategy(PublishStrategy)]`                              | class/struct (notification)                                                         | Sequential (default) or parallel publish.                                                                                                                                                                                                                                                                                     |
+| `[HandlerOrder(int)]`                                             | method                                                                              | Notification handler order.                                                                                                                                                                                                                                                                                                   |
+| `[KeryxHandler(...)]`, `[assembly: KeryxManifest]`                | generated only                                                                      | Manifest, in `Keryx.Internal`.                                                                                                                                                                                                                                                                                                |
 
 The attributes not declared in an earlier section:
 
@@ -2231,7 +2244,15 @@ public sealed class GlobalBehaviorAttribute : Attribute;
 public sealed class ExcludeBehaviorAttribute(Type behaviorType) : Attribute { public Type BehaviorType { get; } = behaviorType; }
 
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
-public sealed class ExcludeHandlerAttribute(Type handlerType) : Attribute { public Type HandlerType { get; } = handlerType; }
+public sealed class ExcludeHandlerAttribute : Attribute
+{
+    public ExcludeHandlerAttribute(Type handlerType);
+    public ExcludeHandlerAttribute(string handlerTypeName, string assemblyName);   // an internal class: "Orders.Payments+OnPaid", "Orders"
+
+    public Type? HandlerType { get; }
+    public string? HandlerTypeName { get; }
+    public string? AssemblyName { get; }
+}
 ```
 
 Every public attribute is sealed. `AllowMultiple` follows the table ("multiple"); `Inherited` keeps its default (`true`) everywhere. The

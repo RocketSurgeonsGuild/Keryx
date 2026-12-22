@@ -2,10 +2,20 @@ namespace Keryx;
 
 /// <summary>
 ///     Marks a received event: <see cref="Received{TEvent, TResponse}" />, whatever its event and response. A behavior limits itself to
-///     received events with it: <c>where TRequest : IRequest&lt;TResponse&gt;, IReceived</c>.
+///     received events with it, and reads the event whatever its type is: <c>where TRequest : IRequest&lt;TResponse&gt;, IReceived</c>.
 /// </summary>
-[SuppressMessage("Design", "CA1040:Avoid empty interfaces", Justification = "Marker interface: behaviors are constrained to it.")]
-public interface IReceived;
+/// <remarks>Only Keryx implements it: a member that other assemblies cannot see keeps their types from being taken for a received event.</remarks>
+public interface IReceived
+{
+    /// <summary>
+    ///     The event that arrived. Reading a <see langword="struct" /> event through the interface boxes it;
+    ///     <see cref="Received{TEvent}.Event" /> does not.
+    /// </summary>
+    object Event { get; }
+
+    /// <summary>Not visible outside Keryx, so no other assembly can implement the interface (CS0535).</summary>
+    internal void ImplementedByKeryxOnly();
+}
 
 /// <summary>
 ///     An event that arrived from outside the process (a queue, a subscription, a webhook), as its one handler takes it:
@@ -32,6 +42,10 @@ public abstract class Received<TEvent> : IReceived
     ///     The event that arrived.
     /// </summary>
     public TEvent Event { get; }
+
+    object IReceived.Event => Event;
+
+    void IReceived.ImplementedByKeryxOnly() { }
 }
 
 /// <summary>

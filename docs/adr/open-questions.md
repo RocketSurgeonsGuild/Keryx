@@ -18,7 +18,7 @@ OQ-93. They were split on 2026-12-01, when this file outgrew the 500 KB limit of
 
 "Dispatch-scaling sizes" (owner decision 68, 2026-12-01) and "Static containers and instance handler classes" (owner decisions 69 to
 81, 2026-12-01) were decided after v0.1.0; OQ-93 to OQ-104 were raised while writing the latter decisions into the ADR, OQ-105 while implementing static containers,
-OQ-113 to OQ-116 while implementing received events (Keryx issue 60, 2026-12-22),
+OQ-113 to OQ-117 while implementing received events (Keryx issue 60, 2026-12-22),
 OQ-106 to OQ-108 while implementing instance handler classes, and OQ-109 to OQ-111 while implementing disposal, lazy publish
 construction, KRX027 and the code fixes, which also closed OQ-106 and OQ-107 (Decided, below).
 
@@ -481,12 +481,31 @@ returns `string?`.
 - **Proposal:** keep it. An outcome that may be absent is better a case of the outcome. Alternative: write the annotations into the
   manifest (a string beside the `typeof`), which needs a new format version.
 
-### OQ-116: `IReceived` has no members (2026-12-22)
+### OQ-116: What `IReceived` gives a behavior (2026-12-22)
 
-- **Interim:** `IReceived` is a marker, like `IRequest<TResponse>`. A behavior that needs the event constrains `TRequest` to
-  `Received<TEvent>`, or matches `request is Received<X>`; one that needs only its type reads `typeof(TRequest)`.
-- **Proposal:** keep it. Alternative: `object Event { get; }`, which boxes a struct event on each read; adding a member later breaks only a
-  type that implements `IReceived` itself, which nothing outside Keryx has a reason to do.
+A behavior for every received event (an inbox, a validator) is constrained to `IReceived`, and cannot name the event's type: a method with a
+`TEvent` type parameter is KRX019. The interface shipped to review as an empty marker. Adding a member after a release would break any type
+that implements it, and an application's own request could implement it and pass for a received event.
+
+- **Interim:** `object Event { get; }`, and an internal member, so only Keryx implements the interface. Reading a struct event through it
+  boxes the event; `Received<TEvent>.Event` does not.
+- **Proposal:** keep it. Alternative: an open behavior shape that names the event
+  (`Handle<TEvent, TResponse, TNext>(Received<TEvent, TResponse> request, ...)`), which boxes nothing and needs a new KRX019 shape; it can
+  be added later without breaking anything.
+
+### OQ-117: Which handlers `ExcludeHandler` can name, and in which hosts (2026-12-22)
+
+A host chooses between two handlers of one event with `ExcludeHandler`. `typeof` cannot name a library's internal handler class, the
+accessibility the ADR recommends, and a test host that references the app did not see what the app had chosen: with an internal handler in the
+app it ran the library's handler, which the app excludes.
+
+- **Interim:** `ExcludeHandler(string handlerTypeName, string assemblyName)` names a class by its metadata name, for notification handlers
+  too, with KRX036 for a name that matches nothing. `HandlerType` is therefore nullable. A host leaves out the handlers of received events
+  that a host it references excludes; it tells a host from a library by the generated `KeryxMediator`. It does not do so for notification
+  handlers, whose exclusions a test host has always repeated.
+- **Proposal:** keep both. Alternatives: the host's own handler wins without an attribute (a duplicate would no longer be reported, and two
+  libraries would still need a choice); exclude by event and assembly (`typeof(Received<X>), "Orders"`), which does not name an internal class
+  but does nothing for notifications.
 
 ## Decided
 
@@ -500,7 +519,7 @@ events) and the shapes considered (Alternatives considered). The questions it se
   handler takes its base `Received<TEvent>`.
 - **How `Send` infers it:** from the request, which implements `IRequest<TResponse>`. `ISender` is unchanged.
 - **Two assemblies that handle one event:** KRX005 from the host, for received events only, whatever each handler responds with; none is
-  dispatched until `[assembly: ExcludeHandler]` leaves one. This brings back, for them, the check open-questions-v1 OQ-60 removed, and
+  dispatched until `[assembly: ExcludeHandler]` leaves one (by name for an internal handler class, OQ-117). This brings back, for them, the check open-questions-v1 OQ-60 removed, and
   makes them an exception to open-questions-v1 OQ-59 (KRX039).
 - **What stays:** KRX012 for every other generic request, KRX023 and KRX001 for every other request.
 
