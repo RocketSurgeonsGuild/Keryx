@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Keryx;
 using Keryx.Samples.Host;
 using Keryx.Samples.Orders;
+using Keryx.Samples.Payments.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 var log = new ActivityLog();
@@ -121,6 +122,39 @@ await using (var shipping = provider.CreateAsyncScope())
 string[] shipped = ["audit OrderShipped #7", "audit OrderShipped #8", "shipped in this scope: #7, #8"];
 Check(log.Entries.Skip(logged).SequenceEqual(shipped), "shipping scope's log:" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", log.Entries.Skip(logged)));
 
+// Events of the payment service, whose contracts do not reference Keryx: one handled in the library, one in this host. Every global
+// behavior runs, and Inbox runs for these only (the log above has no "inbox"). The request is sent through the intercepted call, the
+// typed overload and generic dispatch.
+logged = log.Entries.Count;
+Check(await mediator.Send(new Received<PaymentReceived, Receipt>(new(apples, 3.5m))) == Receipt.Handled, "a payment for an open order");
+Check(await typed.Send(new Received<PaymentReceived, Receipt>(new(pears, 1m))) == Receipt.Rejected, "a payment for a cancelled order");
+Check(await mediator.Send((IRequest<string>)new Received<PaymentRefused, string>(new(apples, "no funds"))) == "no funds", "a refused payment");
+string[] received =
+[
+    "-> Received<PaymentReceived>",
+    "inbox",
+    $"paid #{apples}",
+    "<- Received<PaymentReceived>",
+    "-> Received<PaymentReceived>",
+    "inbox",
+    "<- Received<PaymentReceived>",
+    "-> Received<PaymentRefused>",
+    "inbox",
+    $"held #{apples}",
+    "<- Received<PaymentRefused>",
+];
+Check(log.Entries.Skip(logged).SequenceEqual(received), "received events' log:" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", log.Entries.Skip(logged)));
+
+// Nothing in this process handles an event sent with another response; the build reports it for a sender that names both types (KRX030).
+try
+{
+    _ = await SendReceived<PaymentRefused, int>(mediator, new(apples, "no funds"));
+    failures.Add("an event with no handler of its response was accepted");
+}
+catch (KeryxHandlerNotFoundException)
+{
+}
+
 foreach (var entry in log.Entries)
 {
     Console.WriteLine(entry);
@@ -138,6 +172,10 @@ if (failures.Count > 0)
 
 Console.WriteLine("Keryx sample host: every check passed.");
 return 0;
+
+static ValueTask<TResponse> SendReceived<TEvent, TResponse>(ISender sender, TEvent received)
+    where TEvent : notnull =>
+    sender.Send(new Received<TEvent, TResponse>(received));
 
 void Check(bool condition, string what)
 {

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Keryx.Samples.Orders;
+using Keryx.Samples.Payments.Contracts;
 
 namespace Keryx.Samples.Host;
 
@@ -51,5 +52,17 @@ internal sealed partial class SummarizeShipments(IActivityLog log) : IDisposable
     {
         _shipped.Enqueue(notification.Number);
         return default;
+    }
+}
+
+/// <summary>The host's own handler of an event of the payment service: an instance handler class, with a response of its own choice.</summary>
+public sealed partial class HoldOrder(IActivityLog log)
+{
+    private async Task<string> Handle(Received<PaymentRefused> received, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        cancellationToken.ThrowIfCancellationRequested();
+        log.Write($"held #{received.Event.OrderNumber}");
+        return received.Event.Reason;
     }
 }

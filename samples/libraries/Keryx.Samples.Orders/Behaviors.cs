@@ -26,8 +26,14 @@ public static partial class Logging
         return response;
     }
 
-    /// <summary><c>PlaceOrder.Command</c> rather than <c>Command</c> for a request nested in its handler class.</summary>
-    private static string Name(Type type) => type.DeclaringType is { } outer ? Name(outer) + "." + type.Name : type.Name;
+    /// <summary>
+    ///     <c>PlaceOrder.Command</c> rather than <c>Command</c> for a request nested in its handler class, and the event's name for a received
+    ///     event.
+    /// </summary>
+    private static string Name(Type type) =>
+        type.IsGenericType ? $"Received<{Name(type.GenericTypeArguments[0])}>"
+        : type.DeclaringType is { } outer ? Name(outer) + "." + type.Name
+        : type.Name;
 }
 
 /// <summary>

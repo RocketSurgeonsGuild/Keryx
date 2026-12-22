@@ -63,6 +63,7 @@
   <Folder Name="/samples/libraries/">
     <File Path="samples/libraries/README.md" />
     <Project Path="samples/libraries/Keryx.Samples.Orders/Keryx.Samples.Orders.csproj" />
+    <Project Path="samples/libraries/Keryx.Samples.Payments.Contracts/Keryx.Samples.Payments.Contracts.csproj" />
   </Folder>
   <Folder Name="/test/">
     <File Path="test/.editorconfig" />

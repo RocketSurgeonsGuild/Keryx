@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <!--
         A handler library: the order requests, each nested in the class of its handler, the order notifications and their handlers (one of
-        them polymorphic), a global behavior every host that references this library applies, and a behavior attached to one handler. Not a
+        them polymorphic), the handler of an event received from the payment service, whose contracts do not reference Keryx, a global behavior every host that references this library applies, and a behavior attached to one handler. Not a
         host: its handlers reach a host through their manifest (ADR 0001, Cross-assembly discovery).
     -->
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <IsAotCompatible>true</IsAotCompatible>
     </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../Keryx.Samples.Payments.Contracts/Keryx.Samples.Payments.Contracts.csproj" />
+    </ItemGroup>
 </Project>
