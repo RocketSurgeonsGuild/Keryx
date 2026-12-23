@@ -32,7 +32,7 @@
     -->
     <PackageVersion Include="System.Collections.Immutable" Version="9.0.23" />
     <PackageVersion Include="System.Text.Json" Version="9.0.23" />
-    <PackageVersion Include="Polyfill" Version="12.0.0" />
+    <PackageVersion Include="Polyfill" Version="12.1.0" />
     <!-- netstandard2.0 support for Keryx: ValueTask and IAsyncEnumerable. -->
     <PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
