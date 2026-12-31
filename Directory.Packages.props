@@ -14,6 +14,8 @@
     <PackageVersion Include="Specular" Version="0.5.1" />
     <PackageVersion Include="Sourcy.DotNet" Version="1.1.1" />
     <PackageVersion Include="Sourcy.Git" Version="1.1.1" />
+    <!-- Only build/Build.cs references it: ModularPipelines brings 18.1.1, which has a known vulnerability (GHSA-r5w3-c3gf-w53h), and warnings are errors here. Remove it once ModularPipelines brings 18.1.2 or later. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <!--
