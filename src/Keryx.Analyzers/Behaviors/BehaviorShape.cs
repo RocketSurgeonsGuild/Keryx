@@ -39,7 +39,7 @@ internal enum BehaviorParameterRole
 
 /// <summary>
 ///     One behavior method Keryx can call (ADR 0001, Behavior methods): a <see langword="static" /> <c>Handle</c>/<c>HandleAsync</c> of a kind
-///     its class carries, fully open or fully closed. Holds symbols, so it never reaches an incremental model.
+///     its class carries, open or fully closed. Holds symbols, so it never reaches an incremental model.
 /// </summary>
 /// <param name="Method">The method.</param>
 /// <param name="Kind">Its kind.</param>
@@ -48,12 +48,12 @@ internal enum BehaviorParameterRole
 /// <param name="Response">
 ///     The response (request) or item (stream) type as its <c>next</c> carries it: for an open method, its response type parameter, bare
 ///     (<c>TResponse</c>), annotated (<c>TResponse?</c>, OQ-58) or, when it is constrained to <c>struct</c>, <c>Nullable&lt;TResponse&gt;</c>;
-///     the concrete type of a closed one; <see langword="null" /> for a notification behavior method and for a request behavior method
+///     the concrete type of an open method with a fixed response and of a closed one; <see langword="null" /> for a notification behavior method and for a request behavior method
 ///     for requests with no response (<c>IRequest</c>).
 /// </param>
 /// <param name="ResponseParameter">
-///     The response (or item) type parameter of an open request or stream method, which <paramref name="Response" /> carries; otherwise
-///     <see langword="null" />.
+///     The response (or item) type parameter of a fully open request or stream method, which <paramref name="Response" /> carries; otherwise
+///     <see langword="null" />, also for an open method with a fixed response (<c>where TRequest : IRequest&lt;Outcome&gt;</c>).
 /// </param>
 /// <param name="Roles">What each parameter receives, in declared order.</param>
 internal sealed record BehaviorMethod(
@@ -66,8 +66,14 @@ internal sealed record BehaviorMethod(
     ImmutableArray<BehaviorParameterRole> Roles
 )
 {
-    /// <summary>Whether the method is fully open (its message type is a type parameter).</summary>
+    /// <summary>Whether the method is open (its message type is a type parameter), with a response type parameter or a fixed response.</summary>
     public bool IsOpen => Message is ITypeParameterSymbol;
+
+    /// <summary>
+    ///     Whether the method is open with a fixed response (or item) type: generic in the message and <c>next</c> only, for every message
+    ///     that responds with exactly <see cref="Response" />.
+    /// </summary>
+    public bool HasFixedResponse => IsOpen && Response is not null && ResponseParameter is null;
 
     /// <summary>Whether this is a request behavior method for requests with no response (<c>IRequest</c>): its <c>next</c> is <c>INext</c>.</summary>
     public bool NoResponse => Kind == BehaviorKind.Request && Response is null;
@@ -541,22 +547,25 @@ internal static class BehaviorShapes
         ITypeParameterSymbol? openResponse = null;
         if (message.Type is ITypeParameterSymbol messageParameter)
         {
-            // Fully open: the message and the response (or item) are type parameters of the method, and nothing else is. 'next' may carry
-            // the response type parameter annotated, 'TResponse?' (OQ-58), which is Nullable<TResponse> when it is constrained to struct.
+            // Open: the message is a type parameter of the method, the response (or item) is one too or a fixed type, and nothing else is a
+            // type parameter. 'next' may carry the response type parameter annotated, 'TResponse?' (OQ-58), which is Nullable<TResponse>
+            // when it is constrained to struct.
             others.Remove(messageParameter);
             if (response is not null)
             {
-                if (ResponseParameterOf(response) is not { } responseParameter
-                 || SymbolEqualityComparer.Default.Equals(responseParameter, messageParameter))
+                openResponse = ResponseParameterOf(response);
+                if (openResponse is null ? ContainsMethodTypeParameter(response) : SymbolEqualityComparer.Default.Equals(openResponse, messageParameter))
                 {
                     problems.Add(
-                        $"is partially open: its message is the type parameter '{messageParameter.Name}', but its 'next' carries '{Display(response)}'; an open behavior method's 'next' carries the response (or item) type parameter, as in {NextName(methodKind)}"
+                        $"is partially open: its message is the type parameter '{messageParameter.Name}', but its 'next' carries '{Display(response)}'; an open behavior method's 'next' carries the response (or item) type parameter, as in {NextName(methodKind)}, or a type without type parameters"
                     );
                     return null;
                 }
 
-                others.Remove(responseParameter);
-                openResponse = responseParameter;
+                if (openResponse is not null)
+                {
+                    others.Remove(openResponse);
+                }
             }
 
             if (others.Count > 0)

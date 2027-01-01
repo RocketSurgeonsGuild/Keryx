@@ -36,7 +36,8 @@ internal static class BehaviorMatching
 {
     /// <summary>
     ///     Matches the behavior method of <paramref name="shape" /> whose kind fits <paramref name="target" />: an open method has its message
-    ///     and response (or item) type parameters substituted with the target's types and every constraint checked; a closed method's message
+    ///     and response (or item) type parameters substituted with the target's types and every constraint checked, and one with a fixed
+    ///     response (or item) type needs the target's to be identical; a closed method's message
     ///     and response (or item) types must be identical to the target's, and its <c>next</c> and return type must carry the target's response
     ///     (or item) type with its nullability, as an open method's do after substitution.
     /// </summary>
@@ -53,6 +54,8 @@ internal static class BehaviorMatching
         {
             reason = shape.Method(target.Kind, !noResponse) is null
                 ? $"it has no {BehaviorShapes.KindName(target.Kind)} behavior method (the class does not carry {BehaviorShapes.AttributeName(target.Kind)})"
+                : noResponse && shape.Method(target.Kind) is { HasFixedResponse: true, Response: { } fixedResponse }
+                    ? $"its request behavior method is for requests that respond with '{Display(fixedResponse)}', but '{Display(target.Message)}' is a request with no response"
                 : noResponse
                     ? $"it has no request behavior method for a request with no response: '{Display(target.Message)}' is an IRequest, which takes a method whose 'next' is the non-generic INext (Keryx generates one from an open method with a response, see KRX028)"
                     : $"its request behavior method is for requests with no response (its 'next' is the non-generic INext), but '{Display(target.Message)}' responds with '{Display(target.Response)}'";
@@ -110,7 +113,8 @@ internal static class BehaviorMatching
     ///     Matches an open method (ADR 0001, Matching): substitutes its message type parameter with the target's message and its response (or
     ///     item) type parameter with the type that makes its <c>next</c> carry exactly the target's response (OQ-58): the response itself for
     ///     a bare <c>TResponse</c>; for <c>TResponse?</c>, the response without its annotation (as C# infers it), else the response itself;
-    ///     for <c>Nullable&lt;TResponse&gt;</c>, the underlying type of a nullable value type response. Then every constraint must hold, and
+    ///     for <c>Nullable&lt;TResponse&gt;</c>, the underlying type of a nullable value type response. A method with a fixed response has only
+    ///     its message substituted, and its response must be the target's. Then every constraint must hold, and
     ///     <c>next</c> and the return type, substituted with their annotations, must be the target's response with the same nullability.
     /// </summary>
     private static bool TryMatchOpen(
@@ -124,7 +128,7 @@ internal static class BehaviorMatching
     {
         var messageParameter = (ITypeParameterSymbol)method.Message;
         oblivious = false;
-        if (method.ResponseParameter is not { } responseParameter || target.Response is not { } targetResponse || method.Response is not { } carried)
+        if (target.Response is not { } targetResponse || method.Response is not { } carried)
         {
             // A generated method for requests with no response is checked against its source's constraints, whose
             // 'IRequest<TResponse>' it writes as 'IRequest'.
@@ -136,6 +140,21 @@ internal static class BehaviorMatching
                 out reason,
                 method.Copy is null ? null : compilation.GetTypeByMetadataName(KnownTypeNames.IRequest)
             );
+        }
+
+        var what = target.Kind == BehaviorKind.Stream ? "item" : "response";
+        if (method.ResponseParameter is not { } responseParameter)
+        {
+            // A fixed response: identical types, as for a closed method; the message only has to satisfy its constraints.
+            if (!SymbolEqualityComparer.Default.Equals(carried, targetResponse))
+            {
+                reason = $"its {BehaviorShapes.KindName(target.Kind)} behavior method is for the {what} type '{Display(carried)}', but the target's is '{Display(targetResponse)}'";
+                return false;
+            }
+
+            map[messageParameter] = target.Message;
+            return ConstraintsHold([messageParameter], [target.Message], compilation, out reason)
+                && PositionsFit(method, targetResponse, map, compilation, what, out oblivious, out reason);
         }
 
         var candidates = new List<ITypeSymbol>(2);
@@ -156,7 +175,6 @@ internal static class BehaviorMatching
             candidates.Add(targetResponse);
         }
 
-        var what = target.Kind == BehaviorKind.Stream ? "item" : "response";
         if (candidates.Count == 0)
         {
             reason = $"its {BehaviorShapes.KindName(target.Kind)} behavior method's 'next' carries '{Display(carried)}', which is never the {what} type '{Display(targetResponse)}'";
@@ -184,7 +202,7 @@ internal static class BehaviorMatching
     }
 
     /// <summary>
-    ///     Whether the method's <c>next</c> and return type, substituted (unchanged for a closed method, whose map is empty), carry exactly
+    ///     Whether the method's <c>next</c> and return type, substituted (unchanged where the method has no response type parameter), carry exactly
     ///     <paramref name="response" />, nullability included (the generated link implements <c>INext&lt;TResponse&gt;</c> over it, and the
     ///     pipeline returns it). An annotated position over an oblivious response fits with <paramref name="oblivious" /> set.
     /// </summary>
@@ -217,7 +235,7 @@ internal static class BehaviorMatching
                     continue;
                 case NullabilityFit.Mismatch:
                 default:
-                    reason = map.Count == 0
+                    reason = method.ResponseParameter is null
                         ? $"its {BehaviorShapes.KindName(method.Kind)} behavior method's {position} '{Display(type)}', but the target's {what} type is '{Display(response)}'"
                         : $"its {BehaviorShapes.KindName(method.Kind)} behavior method's {position} '{Display(type)}', which is '{Display(substituted)}' for this target, but the target's {what} type is '{Display(response)}'";
                     return false;

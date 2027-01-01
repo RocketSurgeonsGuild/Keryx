@@ -358,7 +358,7 @@ pipeline as designed. Do not switch to the hook fallback on your own.
 Then request behaviors, as the ADR's Behaviors, Ordering and Performance contract sections describe them:
 
 - **Discovery and shapes.** A behavior is a non-generic `static` class with kind attributes, declaring one `static` `Handle`/`HandleAsync`
-  behavior method per kind, fully open or fully closed, with the message, `next` and an optional `CancellationToken` found by type and every
+  behavior method per kind, open (fully, or with a fixed response or item type) or fully closed, with the message, `next` and an optional `CancellationToken` found by type and every
   other parameter injected. A method's kind follows from its signature (`next` constraint and message type). An open method's message
   type parameter must be constrained to the kind's message interface (`TRequest : IRequest<TResponse>`, `TRequest : IStreamRequest<TItem>`,
   `TNotification : INotification`), directly or through an interface that derives from it (`TRequest : ICommand<TResponse>`,
@@ -426,7 +426,8 @@ Then request behaviors, as the ADR's Behaviors, Ordering and Performance contrac
   each kind is accepted, matched to the targets of that interface only, and its generated code compiles and runs (OQ-57); an open method
   that writes `TResponse?` (`TItem?`) is not KRX019 and has snapshot and compile-and-run tests for `string?`, an oblivious `string`, `int`
   and `int?`, with the non-annotated `string` case skipped as a global behavior and KRX009 as an attached one, for requests and streams
-  (OQ-58), and partially annotated methods (only the message constraint, only `next` and the return type, `class`-constrained) and
+  (OQ-58); an open method with a fixed response or item type is not KRX019, matches exactly that type and runs for a behavior of the host
+  and of a library (`FixedResponseTests`); and partially annotated methods (only the message constraint, only `next` and the return type, `class`-constrained) and
   closed methods with an annotated `next` or return type compile without warnings for every fit; KRX013, KRX016 and KRX018 have positive and negative tests on behavior methods; KRX020 is not reported
   anywhere;
 - KRX009, KRX035 (including a global behavior marked only on a method, and one class global for three kinds listed once per kind), KRX036 for `ExcludeBehavior` and KRX042 (the `[GlobalBehavior]`

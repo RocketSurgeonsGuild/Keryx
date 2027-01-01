@@ -447,6 +447,21 @@ classes):
 
 ## Decided
 
+### An open behavior method with a fixed response (2027-01-01)
+
+A behavior that answers some requests itself knows their response: an inbox answers a repeated delivery with `Outcome`. It had to take a
+`TResponse` all the same, and convert its answer to it at run time, because `where TRequest : IRequest<Outcome>` with `INext<Outcome>` was
+"partially open" and KRX019.
+
+- **Decision:** accept an open request or stream behavior method whose `next` carries one type without type parameters. It matches the
+  messages whose response (or item) is identical to that type, with nullability, and that satisfy the message type parameter's
+  constraints. A global or assembly behavior is skipped for the others; an attached one is KRX009, which names both types.
+- **Requests with no response:** no method is generated from it, and KRX028 is not reported, as it says itself which response it is for.
+- **Still KRX019:** an open position inside a constructed type (`INext<List<TResponse>>`) and a closed message with an open response. A
+  class still has one behavior method of each kind and shape, so a fixed response and a `TResponse` need two classes.
+- **Folded** into the ADR (status; Behavior methods, Generic shape; Matching; the KRX019 row), the README and handoff.md. No generated code
+  changes for existing behaviors.
+
 ### Dispatch-scaling sizes (2026-12-01)
 
 Owner decision 68 (2026-12-01: "Drop 100, keep 1,000"): the dispatch-scaling benchmarks measure hosts with 20, 50 and 1,000 request

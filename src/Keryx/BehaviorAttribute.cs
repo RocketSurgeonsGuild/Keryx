@@ -8,7 +8,9 @@ namespace Keryx;
 ///     The method takes the request, a <c>next</c> parameter whose type is a method type parameter constrained
 ///     <c>struct, INext&lt;TResponse&gt;</c>, an optional <see cref="CancellationToken" /> and injected services, and returns
 ///     <c>ValueTask&lt;TResponse&gt;</c>. It is fully open (<c>Handle&lt;TRequest, TResponse, TNext&gt;</c> with
-///     <c>where TRequest : IRequest&lt;TResponse&gt;</c>) or fully closed (generic only in <c>TNext</c>). Any other shape is KRX019.
+///     <c>where TRequest : IRequest&lt;TResponse&gt;</c>), open with a fixed response (<c>Handle&lt;TRequest, TNext&gt;</c> with
+///     <c>where TRequest : IRequest&lt;Outcome&gt;</c>, for every request that responds with exactly that type) or fully closed (generic only
+///     in <c>TNext</c>). Any other shape is KRX019.
 ///     <para>
 ///         A request with no response (<see cref="IRequest" />) has its own method shape: <c>next</c> constrained <c>struct, INext</c> and a
 ///         <see cref="ValueTask" /> return type, open (<c>Handle&lt;TRequest, TNext&gt;</c> with <c>where TRequest : IRequest</c>) or closed.
@@ -30,8 +32,8 @@ public sealed class RequestBehaviorAttribute : Attribute;
 ///     <c>struct, IStreamNext&lt;TItem&gt;</c>, an optional <see cref="CancellationToken" /> and injected services, and returns
 ///     <c>IAsyncEnumerable&lt;TItem&gt;</c>. Written as an <see langword="async" /> iterator, it puts <c>[EnumeratorCancellation]</c> on its
 ///     token and passes that token to <see cref="IStreamNext{TItem}.InvokeAsync" />. It is fully open
-///     (<c>Handle&lt;TRequest, TItem, TNext&gt;</c> with <c>where TRequest : IStreamRequest&lt;TItem&gt;</c>) or fully closed. Any other
-///     shape is KRX019.
+///     (<c>Handle&lt;TRequest, TItem, TNext&gt;</c> with <c>where TRequest : IStreamRequest&lt;TItem&gt;</c>), open with a fixed item
+///     type (<c>where TRequest : IStreamRequest&lt;Item&gt;</c>) or fully closed. Any other shape is KRX019.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class StreamBehaviorAttribute : Attribute;
