@@ -13,7 +13,8 @@ namespace Keryx.Tests.Behaviors;
 ///     not), constraint types nested in generic types, a constraint that mentions another type parameter, all checked on the type parameters
 ///     of an open behavior method; and closed behavior methods, which must be closed over exactly the target's types. Open methods that write
 ///     the response or item type parameter annotated (<c>TResponse?</c>, OQ-58) fit annotated, oblivious and value type responses, with the
-///     substituted nullability checked against the target, and not a non-annotated reference response.
+///     substituted nullability checked against the target, and not a non-annotated reference response. Open methods with a fixed response
+///     or item type (<c>where TRequest : IRequest&lt;Outcome&gt;</c>) fit the messages with exactly that type that satisfy their constraints.
 /// </summary>
 public class BehaviorMatchingTests
 {
@@ -90,6 +91,14 @@ public class BehaviorMatchingTests
         [RequestBehavior] public static partial class MaybeClassB { public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse?> where TResponse : class where TNext : struct, INext<TResponse?> => n.InvokeAsync(c); }
         [RequestBehavior] public static partial class MaybeStructB { public static ValueTask<TResponse?> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<TResponse?> where TResponse : struct where TNext : struct, INext<TResponse?> => n.InvokeAsync(c); }
         [StreamBehavior] public static class MaybeStreamB { public static System.Collections.Generic.IAsyncEnumerable<TItem?> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TItem?> where TNext : struct, IStreamNext<TItem?> => n.InvokeAsync(c); }
+        [RequestBehavior] public static class FixedB { public static ValueTask<string> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string> where TNext : struct, INext<string> => n.InvokeAsync(c); }
+        [RequestBehavior] public static class FixedKeyedB { public static ValueTask<string> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string>, IHasKey<string> where TNext : struct, INext<string> => n.InvokeAsync(c); }
+        [RequestBehavior] public static class FixedBaseB { public static ValueTask<BaseThing> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<BaseThing> where TNext : struct, INext<BaseThing> => n.InvokeAsync(c); }
+        [RequestBehavior] public static class FixedNullableB { public static ValueTask<string?> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string?> where TNext : struct, INext<string?> => n.InvokeAsync(c); }
+        [RequestBehavior] public static class FixedNullableIntB { public static ValueTask<int?> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<int?> where TNext : struct, INext<int?> => n.InvokeAsync(c); }
+        [RequestBehavior] public static class FixedReturnB { public static async ValueTask<string?> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string> where TNext : struct, INext<string> => await n.InvokeAsync(c); }
+        [StreamBehavior] public static class FixedStreamB { public static System.Collections.Generic.IAsyncEnumerable<string> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<string> where TNext : struct, IStreamNext<string> => n.InvokeAsync(c); }
+        public sealed record RNothing : IRequest;
         public sealed record SString : IStreamRequest<string>;
         public sealed record SNullableString : IStreamRequest<string?>;
         public sealed record SInt : IStreamRequest<int>;
@@ -283,6 +292,44 @@ public class BehaviorMatchingTests
         (fitted, reason, _, _) = await MatchWithFlags("MaybeStructB", "RInt");
         await Assert.That(fitted).IsFalse();
         await Assert.That(reason).IsEqualTo("its request behavior method's 'next' carries 'TResponse?', which is never the response type 'int'");
+    }
+
+    [Test]
+    [Arguments("FixedB", "RString", false)]
+    [Arguments("FixedB", "ROblivious", false)]
+    [Arguments("FixedKeyedB", "KeyedRequest", false)]
+    [Arguments("FixedNullableB", "RNullableString", false)]
+    [Arguments("FixedNullableB", "ROblivious", true)]
+    [Arguments("FixedNullableIntB", "RNullableInt", false)]
+    [Arguments("FixedStreamB", "SString", false)]
+    public async Task An_Open_Method_With_A_Fixed_Response_Fits_Every_Message_With_That_Response(string behavior, string request, bool oblivious)
+    {
+        var (fitted, reason, typeArguments, obliviousFit) = await MatchWithFlags(behavior, request);
+
+        await Assert.That(fitted).IsTrue().Because(reason);
+        // TRequest and, in place of TNext, nothing: the generated link. The response is no type argument.
+        await Assert.That(typeArguments).IsEqualTo($"global::Sample.{request}, ");
+        await Assert.That(obliviousFit).IsEqualTo(oblivious);
+    }
+
+    [Test]
+    [Arguments("FixedB", "RInt", "its request behavior method is for the response type 'string', but the target's is 'int'")]
+    [Arguments("FixedB", "RNullableString", "'RNullableString' does not satisfy the constraint 'TRequest : IRequest<string>'")]
+    // Assignable is not enough, as for a closed method: Derived derives from BaseThing.
+    [Arguments("FixedBaseB", "RDerived", "its request behavior method is for the response type 'BaseThing', but the target's is 'Derived'")]
+    [Arguments("FixedKeyedB", "RString", "'RString' does not satisfy the constraint 'TRequest : IHasKey<string>'")]
+    [Arguments("FixedKeyedB", "WrongKey", "'WrongKey' does not satisfy the constraint 'TRequest : IHasKey<string>'")]
+    [Arguments("FixedNullableB", "RString", "'RString' does not satisfy the constraint 'TRequest : IRequest<string?>'")]
+    [Arguments("FixedNullableIntB", "RInt", "its request behavior method is for the response type 'int?', but the target's is 'int'")]
+    [Arguments("FixedReturnB", "RString", "its request behavior method's return type carries 'string?', but the target's response type is 'string'")]
+    [Arguments("FixedStreamB", "SInt", "its stream behavior method is for the item type 'string', but the target's is 'int'")]
+    [Arguments("FixedB", "RNothing", "its request behavior method is for requests that respond with 'string', but 'RNothing' is a request with no response")]
+    public async Task An_Open_Method_With_A_Fixed_Response_Fits_No_Other_Message(string behavior, string request, string expected)
+    {
+        var (fitted, reason, _, _) = await MatchWithFlags(behavior, request);
+
+        await Assert.That(fitted).IsFalse();
+        await Assert.That(reason).IsEqualTo(expected);
     }
 
     [Test]

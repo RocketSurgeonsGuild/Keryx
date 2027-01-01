@@ -234,7 +234,7 @@ internal static class Descriptors
         Category,
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "A behavior is a non-generic static class with one or more kind attributes ([RequestBehavior], [StreamBehavior], [NotificationBehavior]) that declares exactly one static Handle or HandleAsync behavior method per kind it carries. The method takes the message, a 'next' method type parameter constrained 'struct' and the kind's next interface, an optional CancellationToken and injected services, returns the kind's type, and is fully open (with the message type parameter constrained to the kind's message interface) or fully closed (generic only in 'next', with 'next' carrying exactly the message's response or item type).",
+        description: "A behavior is a non-generic static class with one or more kind attributes ([RequestBehavior], [StreamBehavior], [NotificationBehavior]) that declares exactly one static Handle or HandleAsync behavior method per kind it carries. The method takes the message, a 'next' method type parameter constrained 'struct' and the kind's next interface, an optional CancellationToken and injected services, returns the kind's type, and is open (with the message type parameter constrained to the kind's message interface, and the response or item a type parameter or one fixed type) or fully closed (generic only in 'next', with 'next' carrying exactly the message's response or item type).",
         helpLinkUri: HelpLinkBase + "krx019"
     );
 

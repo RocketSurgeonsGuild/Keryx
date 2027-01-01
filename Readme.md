@@ -361,7 +361,22 @@ does not rename them. A method is either:
   behavior to domain events. Further constraints narrow where it applies. The response (or item) type parameter may be written
   annotated, `TResponse?`, in `next`, the return type and the message constraint: the method then fits responses that are annotated
   (`string?`), declared nullable-oblivious, or value types (`int`; with `where TResponse : struct`, `TResponse?` is `Nullable<TResponse>`
-  and fits only `int?`), but not a non-annotated `string`; or
+  and fits only `int?`), but not a non-annotated `string`;
+- **open with a fixed response:** generic in the message and `TNext` only, with one concrete response (or item) type. It applies to every
+  message that responds with exactly that type and can answer with a value of it, which a method with a `TResponse` can't:
+
+  ```csharp
+  [RequestBehavior]
+  public static class Once
+  {
+      public static async ValueTask<Outcome> Handle<TRequest, TNext>(TRequest request, TNext next, IInbox inbox, CancellationToken cancellationToken)
+          where TRequest : IRequest<Outcome>, IDelivery
+          where TNext : struct, INext<Outcome>
+          => await inbox.IsNewAsync(request.Id) ? await next.InvokeAsync(cancellationToken) : Outcome.Done;
+  }
+  ```
+
+  or
 - **closed:** generic only in `TNext`, over one concrete message type, with `next` carrying exactly that message's response or item
   type (the non-generic `INext`, and a `ValueTask` return type, for an `IRequest`).
 

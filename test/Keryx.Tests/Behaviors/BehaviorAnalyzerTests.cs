@@ -585,8 +585,25 @@ public class BehaviorAnalyzerTests : AnalyzerTest
         "declares more than one request behavior method of one shape; a behavior class declares at most one for requests with a response ('next' is INext<TResponse>) and one for requests with none ('next' is INext)"
     )]
     [Arguments(
-        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string> where TNext : struct, INext<string> => n.InvokeAsync(c); }",
-        "is partially open: its message is the type parameter 'TRequest', but its 'next' carries 'string'; an open behavior method's 'next' carries the response (or item) type parameter, as in INext<TResponse>"
+        "[RequestBehavior] public static partial class X { public static ValueTask<List<TResponse>> Handle<TRequest, TResponse, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<List<TResponse>> where TNext : struct, INext<List<TResponse>> => n.InvokeAsync(c); }",
+        "is partially open: its message is the type parameter 'TRequest', but its 'next' carries 'List<TResponse>'; an open behavior method's 'next' carries the response (or item) type parameter, as in INext<TResponse>, or a type without type parameters"
+    )]
+    [Arguments(
+        "[StreamBehavior] public static class X { public static IAsyncEnumerable<TItem[]> Handle<TRequest, TItem, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IStreamRequest<TItem[]> where TNext : struct, IStreamNext<TItem[]> => n.InvokeAsync(c); }",
+        "is partially open: its message is the type parameter 'TRequest', but its 'next' carries 'TItem[]'; an open behavior method's 'next' carries the response (or item) type parameter, as in IStreamNext<TItem>, or a type without type parameters"
+    )]
+    // A fixed response is held to the same rules: no other type parameters, the message constraint over that response, and its return type.
+    [Arguments(
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TRequest, T, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string> where TNext : struct, INext<string> => n.InvokeAsync(c); }",
+        "has type parameters other than its message, response and 'next' ones ('T'); an open behavior method is generic only in those"
+    )]
+    [Arguments(
+        "[RequestBehavior] public static partial class X { public static ValueTask<string> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<int> where TNext : struct, INext<string> => n.InvokeAsync(c); }",
+        "has an open message type parameter 'TRequest' without the request message constraint; add 'where TRequest : IRequest<string>'"
+    )]
+    [Arguments(
+        "[RequestBehavior] public static partial class X { public static ValueTask<int> Handle<TRequest, TNext>(TRequest r, TNext n, CancellationToken c) where TRequest : IRequest<string> where TNext : struct, INext<string> => default; }",
+        "returns 'ValueTask<int>'; a request behavior method returns ValueTask<string>"
     )]
     [Arguments(
         "[RequestBehavior] public static partial class X { public static ValueTask<TResponse> Handle<TResponse, TNext>(Ping r, TNext n, CancellationToken c) where TNext : struct, INext<TResponse> => n.InvokeAsync(c); }",
@@ -725,6 +742,23 @@ public class BehaviorAnalyzerTests : AnalyzerTest
                     where TRequest : IStreamRequest<TItem>, ICommand
                     where TItem : struct
                     where TNext : struct, IStreamNext<TItem> =>
+                    next.InvokeAsync(default);
+            }
+
+            // Open methods with a fixed response or item, also through a derived interface. The class need not be partial: Keryx generates no
+            // method for requests with no response from them (KRX028).
+            public interface ITextCommand : IRequest<string> { }
+
+            [RequestBehavior]
+            [StreamBehavior]
+            public static class Texts
+            {
+                public static ValueTask<string> Handle<TRequest, TNext>(TRequest request, TNext next) where TRequest : ITextCommand where TNext : struct, INext<string> =>
+                    next.InvokeAsync(default);
+
+                public static IAsyncEnumerable<string> HandleAsync<TRequest, TNext>(TRequest request, TNext next)
+                    where TRequest : IStreamRequest<string>
+                    where TNext : struct, IStreamNext<string> =>
                     next.InvokeAsync(default);
             }
 

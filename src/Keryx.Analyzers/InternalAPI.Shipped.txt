@@ -188,6 +188,7 @@ Keryx.Analyzers.Behaviors.BehaviorMethod.Copy.get -> Keryx.Analyzers.Behaviors.B
 Keryx.Analyzers.Behaviors.BehaviorMethod.Copy.init -> void
 Keryx.Analyzers.Behaviors.BehaviorMethod.Deconstruct(out Microsoft.CodeAnalysis.IMethodSymbol! Method, out Keryx.Analyzers.Behaviors.BehaviorKind Kind, out Microsoft.CodeAnalysis.ITypeParameterSymbol! Next, out Microsoft.CodeAnalysis.ITypeSymbol! Message, out Microsoft.CodeAnalysis.ITypeSymbol? Response, out Microsoft.CodeAnalysis.ITypeParameterSymbol? ResponseParameter, out System.Collections.Immutable.ImmutableArray<Keryx.Analyzers.Behaviors.BehaviorParameterRole> Roles) -> void
 Keryx.Analyzers.Behaviors.BehaviorMethod.Equals(Keryx.Analyzers.Behaviors.BehaviorMethod? other) -> bool
+Keryx.Analyzers.Behaviors.BehaviorMethod.HasFixedResponse.get -> bool
 Keryx.Analyzers.Behaviors.BehaviorMethod.IsOpen.get -> bool
 Keryx.Analyzers.Behaviors.BehaviorMethod.Kind.get -> Keryx.Analyzers.Behaviors.BehaviorKind
 Keryx.Analyzers.Behaviors.BehaviorMethod.Kind.init -> void
